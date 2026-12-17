@@ -25,7 +25,7 @@ public final class HygieneReportWriter {
             writer.write(toJson(report));
             log.info("HygieneMojo: report written to " + outputFile.getAbsolutePath());
         } catch (IOException e) {
-            log.warn("HygieneMojo: could not write hygiene report â€” " + e.getMessage());
+            log.warn("HygieneMojo: could not write hygiene report — " + e.getMessage());
         }
     }
 

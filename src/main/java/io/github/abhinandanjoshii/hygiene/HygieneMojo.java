@@ -150,9 +150,9 @@ public class HygieneMojo extends AbstractMojo {
 
     private void printReport(List<Finding> findings) {
         getLog().info("");
-        getLog().info("â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€");
+        getLog().info("──────────────────────────────────────────");
         getLog().info("  HygieneMojo Report");
-        getLog().info("â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€");
+        getLog().info("──────────────────────────────────────────");
 
         if (findings.isEmpty()) {
             getLog().info("  All hygiene checks passed.");
@@ -170,10 +170,10 @@ public class HygieneMojo extends AbstractMojo {
         long warnings = findings.stream().filter(f -> f.severity() == Severity.WARNING).count();
         long infos    = findings.stream().filter(f -> f.severity() == Severity.INFO).count();
 
-        getLog().info("â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€");
+        getLog().info("──────────────────────────────────────────");
         getLog().info(String.format("  Summary: %d error(s)  %d warning(s)  %d info(s)",
                 errors, warnings, infos));
-        getLog().info("â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€");
+        getLog().info("──────────────────────────────────────────");
         getLog().info("");
     }
 
@@ -183,13 +183,13 @@ public class HygieneMojo extends AbstractMojo {
 
         if (failOnError && hasErrors) {
             throw new MojoFailureException(
-                    "HygieneMojo: build failed â€” ERROR-level hygiene violations detected. "
+                    "HygieneMojo: build failed — ERROR-level hygiene violations detected. "
                             + "Review the findings above and resolve them before releasing."
             );
         }
         if (failOnWarning && hasWarnings) {
             throw new MojoFailureException(
-                    "HygieneMojo: build failed â€” WARNING-level hygiene violations detected "
+                    "HygieneMojo: build failed — WARNING-level hygiene violations detected "
                             + "(failOnWarning=true). Review the findings above."
             );
         }

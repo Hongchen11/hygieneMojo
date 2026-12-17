@@ -42,7 +42,7 @@ public final class DependencyVersionPinningValidator implements HygieneValidator
                         "Version range detected: "
                                 + dep.getGroupId() + ":" + dep.getArtifactId()
                                 + ":" + version
-                                + " â€” version ranges break reproducible builds."
+                                + " — version ranges break reproducible builds."
                                 + " Use a pinned version instead."
                 ));
             }
@@ -53,7 +53,7 @@ public final class DependencyVersionPinningValidator implements HygieneValidator
                         getClass().getSimpleName(),
                         "Test library in compile scope: "
                                 + dep.getGroupId() + ":" + dep.getArtifactId()
-                                + " â€” declare with <scope>test</scope> to prevent"
+                                + " — declare with <scope>test</scope> to prevent"
                                 + " it bleeding into production artifacts."
                 ));
             }

@@ -57,7 +57,7 @@ public class SystemOutValidator implements HygieneValidator{
                             getClass().getSimpleName(),
                             "Console output call detected: "
                                     +file.getAbsolutePath() + ":" + (i+1)
-                                    +" â€” '" + pattern + "' should be replaced with a logger."
+                                    +" — '" + pattern + "' should be replaced with a logger."
                     ));
                 }
             }

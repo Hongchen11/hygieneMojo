@@ -45,7 +45,7 @@ public final class JavaVersionConsistencyValidator implements HygieneValidator {
                     getClass().getSimpleName(),
                     "Java version mismatch: maven.compiler.source=" + source
                             + " but maven.compiler.target=" + target
-                            + " â€” these must match to produce consistent bytecode."
+                            + " — these must match to produce consistent bytecode."
             ));
         }
 
@@ -56,7 +56,7 @@ public final class JavaVersionConsistencyValidator implements HygieneValidator {
                         getClass().getSimpleName(),
                         "Java version mismatch: java.version=" + java
                                 + " but maven.compiler.source=" + source
-                                + " â€” align these to avoid unexpected bytecode version."
+                                + " — align these to avoid unexpected bytecode version."
                 ));
             }
             if (target != null && !java.equals(target)) {
@@ -65,7 +65,7 @@ public final class JavaVersionConsistencyValidator implements HygieneValidator {
                         getClass().getSimpleName(),
                         "Java version mismatch: java.version=" + java
                                 + " but maven.compiler.target=" + target
-                                + " â€” align these to avoid unexpected bytecode version."
+                                + " — align these to avoid unexpected bytecode version."
                 ));
             }
         }
@@ -77,7 +77,7 @@ public final class JavaVersionConsistencyValidator implements HygieneValidator {
                         getClass().getSimpleName(),
                         "Java version mismatch: maven.compiler.release=" + release
                                 + " but maven.compiler.source=" + source
-                                + " â€” when using 'release', source and target are redundant."
+                                + " — when using 'release', source and target are redundant."
                                 + " Remove them or align values."
                 ));
             }
@@ -87,7 +87,7 @@ public final class JavaVersionConsistencyValidator implements HygieneValidator {
                         getClass().getSimpleName(),
                         "Java version mismatch: maven.compiler.release=" + release
                                 + " but maven.compiler.target=" + target
-                                + " â€” when using 'release', source and target are redundant."
+                                + " — when using 'release', source and target are redundant."
                                 + " Remove them or align values."
                 ));
             }

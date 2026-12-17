@@ -90,7 +90,7 @@ public class TodoCommentValidator implements HygieneValidator{
         StringBuilder sb = new StringBuilder();
         sb.append(total).append(" TODO/FIXME/HACK comments found");
         if (total > threshold) {
-            sb.append(" (threshold: ").append(threshold).append(" â€” consider tracking these as issues)");
+            sb.append(" (threshold: ").append(threshold).append(" — consider tracking these as issues)");
         }
         sb.append(".");
 
