@@ -58,9 +58,7 @@ public class TodoCommentValidator implements HygieneValidator{
     private void scanFile(File projectRoot, File file, Map<String, Integer> packageCounts, int[] totalCount){
         List<String> lines = ValidatorFileUtils.readLinesSilently(file);
 
-        String relativePath = projectRoot.toPath()
-                .toString()
-            .replace(File.separatorChar, '/');
+        String relativePath = ValidatorFileUtils.relativePath(projectRoot, file);
         String packageKey = derivePackageKey(relativePath);
 
         for(String line : lines) {

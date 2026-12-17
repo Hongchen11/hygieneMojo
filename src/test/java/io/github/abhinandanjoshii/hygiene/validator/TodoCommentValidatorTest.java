@@ -68,4 +68,13 @@ class TodoCommentValidatorTest {
 
         assertThat(validator.validate(context(root))).isEmpty();
     }
+
+    @Test
+    void summaryGroupsByPackage() throws Exception {
+        write(root, "src/main/java/com/acme/core/A.java", todos(3));
+        write(root, "src/main/java/com/acme/web/B.java", todos(1));
+
+        assertThat(validator.validate(context(root))).singleElement().satisfies(f ->
+                assertThat(f.message()).contains("com/acme/core: 3", "com/acme/web: 1"));
+    }
 }
