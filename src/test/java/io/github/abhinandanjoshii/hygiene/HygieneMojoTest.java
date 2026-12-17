@@ -44,6 +44,7 @@ class HygieneMojoTest {
         set("maxFileSizeMb", 10);
         set("failOnError", true);
         set("generateReport", true);
+        set("generateSarif", true);
         set("todoThreshold", 20);
         set("commitCheckCount", 20);
         set("entropyDetection", true);
@@ -163,5 +164,27 @@ class HygieneMojoTest {
                         "HardcodedSecretValidator", "SensitiveFileValidator", "LargeFileValidator",
                         "MergeConflictValidator", "TodoCommentValidator", "SystemOutValidator",
                         "ConventionalCommitValidator");
+    }
+
+    @Test
+    void writesSarifAlongsideJson() throws Exception {
+        cleanProject();
+        project.getModel().addDependency(dependency("com.example", "lib", "1.0-SNAPSHOT"));
+        set("failOnError", false);
+
+        mojo.execute();
+
+        String sarif = Files.readString(root.resolve("target/hygiene-report.sarif"));
+        assertThat(sarif).contains("\"version\": \"2.1.0\"", "HM-DEP-001");
+    }
+
+    @Test
+    void sarifCanBeDisabled() throws Exception {
+        cleanProject();
+        set("generateSarif", false);
+
+        mojo.execute();
+
+        assertThat(root.resolve("target/hygiene-report.sarif")).doesNotExist();
     }
 }

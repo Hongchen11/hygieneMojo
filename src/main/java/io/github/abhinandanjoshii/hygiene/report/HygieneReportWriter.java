@@ -34,12 +34,12 @@ public final class HygieneReportWriter {
         StringBuilder sb = new StringBuilder();
         sb.append("{\n");
 
-        sb.append("  \"project\": ").append(jsonString(
+        sb.append("  \"project\": ").append(Json.quote(
                 report.getProjectGroupId() + ":"
                         + report.getProjectArtifactId() + ":"
                         + report.getProjectVersion())).append(",\n");
 
-        sb.append("  \"timestamp\": ").append(jsonString(report.getTimestamp().toString())).append(",\n");
+        sb.append("  \"timestamp\": ").append(Json.quote(report.getTimestamp().toString())).append(",\n");
         sb.append("  \"passed\": ").append(report.isPassed()).append(",\n");
 
         sb.append("  \"summary\": {\n");
@@ -56,13 +56,13 @@ public final class HygieneReportWriter {
             for (int i = 0; i < report.getFindings().size(); i++) {
                 Finding f = report.getFindings().get(i);
                 sb.append("    {\n");
-                sb.append("      \"severity\": ").append(jsonString(f.severity().name())).append(",\n");
-                sb.append("      \"validator\": ").append(jsonString(f.validatorName())).append(",\n");
-                sb.append("      \"ruleId\": ").append(jsonString(f.ruleId())).append(",\n");
-                sb.append("      \"message\": ").append(jsonString(f.message()));
+                sb.append("      \"severity\": ").append(Json.quote(f.severity().name())).append(",\n");
+                sb.append("      \"validator\": ").append(Json.quote(f.validatorName())).append(",\n");
+                sb.append("      \"ruleId\": ").append(Json.quote(f.ruleId())).append(",\n");
+                sb.append("      \"message\": ").append(Json.quote(f.message()));
                 FindingLocation loc = f.location();
                 if (loc != null) {
-                    sb.append(",\n      \"location\": {\"file\": ").append(jsonString(loc.filePath()));
+                    sb.append(",\n      \"location\": {\"file\": ").append(Json.quote(loc.filePath()));
                     if (loc.hasRegion()) {
                         sb.append(", \"startLine\": ").append(loc.startLine())
                           .append(", \"endLine\": ").append(loc.endLine());
@@ -77,29 +77,6 @@ public final class HygieneReportWriter {
         }
 
         sb.append("\n}");
-        return sb.toString();
-    }
-
-    static String jsonString(String value) {
-        if (value == null) return "null";
-        StringBuilder sb = new StringBuilder("\"");
-        for (char c : value.toCharArray()) {
-            switch (c) {
-                case '"'  -> sb.append("\\\"");
-                case '\\' -> sb.append("\\\\");
-                case '\n' -> sb.append("\\n");
-                case '\r' -> sb.append("\\r");
-                case '\t' -> sb.append("\\t");
-                default   -> {
-                    if (c < 0x20) {
-                        sb.append(String.format("\\u%04x", (int) c));
-                    } else {
-                        sb.append(c);
-                    }
-                }
-            }
-        }
-        sb.append("\"");
         return sb.toString();
     }
 }

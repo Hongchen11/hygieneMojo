@@ -6,6 +6,7 @@ import io.github.abhinandanjoshii.hygiene.model.Severity;
 import io.github.abhinandanjoshii.hygiene.model.ValidationContext;
 import io.github.abhinandanjoshii.hygiene.report.HygieneReport;
 import io.github.abhinandanjoshii.hygiene.report.HygieneReportWriter;
+import io.github.abhinandanjoshii.hygiene.report.SarifReportWriter;
 import io.github.abhinandanjoshii.hygiene.validator.ConventionalCommitValidator;
 import io.github.abhinandanjoshii.hygiene.validator.DependencyVersionPinningValidator;
 import io.github.abhinandanjoshii.hygiene.validator.DuplicateDependencyValidator;
@@ -22,8 +23,10 @@ import io.github.abhinandanjoshii.hygiene.validator.SnapshotDependencyValidator;
 import io.github.abhinandanjoshii.hygiene.validator.SystemOutValidator;
 import io.github.abhinandanjoshii.hygiene.validator.TodoCommentValidator;
 import io.github.abhinandanjoshii.hygiene.validator.ValidationScope;
+import org.apache.maven.execution.MavenSession;
 import org.apache.maven.plugin.AbstractMojo;
 import org.apache.maven.plugin.MojoFailureException;
+import org.apache.maven.plugin.descriptor.PluginDescriptor;
 import org.apache.maven.plugins.annotations.Mojo;
 import org.apache.maven.plugins.annotations.Parameter;
 import org.apache.maven.project.MavenProject;
@@ -37,6 +40,12 @@ import java.util.List;
 public class HygieneMojo extends AbstractMojo {
     @Parameter(defaultValue = "${project}", readonly = true, required = true)
     private MavenProject project;
+
+    @Parameter(defaultValue = "${session}", readonly = true)
+    private MavenSession session;
+
+    @Parameter(defaultValue = "${plugin}", readonly = true)
+    private PluginDescriptor plugin;
 
     @Parameter(defaultValue = "${project.build.directory}", readonly = true)
     private File buildDirectory;
@@ -55,6 +64,9 @@ public class HygieneMojo extends AbstractMojo {
 
     @Parameter(property = "hygiene.generateReport", defaultValue = "true")
     private boolean generateReport;
+
+    @Parameter(property = "hygiene.generateSarif", defaultValue = "true")
+    private boolean generateSarif;
 
     @Parameter(property = "hygiene.todoThreshold", defaultValue = "20")
     private int todoThreshold;
@@ -123,7 +135,24 @@ public class HygieneMojo extends AbstractMojo {
             HygieneReportWriter.write(report, buildDirectory, getLog());
         }
 
+        if (generateSarif) {
+            SarifReportWriter.write(allFindings, pluginVersion(), buildDirectory,
+                    project.getBasedir(), sourceRoot(), getLog());
+        }
+
         enforcePolicy(allFindings);
+    }
+
+    private String pluginVersion() {
+        return plugin != null ? plugin.getVersion() : "unknown";
+    }
+
+    // the reactor root, which is the repo root when maven runs from the top in ci
+    private File sourceRoot() {
+        if (session != null && session.getExecutionRootDirectory() != null) {
+            return new File(session.getExecutionRootDirectory());
+        }
+        return project.getBasedir();
     }
 
     private HygieneConfiguration buildConfiguration() {
