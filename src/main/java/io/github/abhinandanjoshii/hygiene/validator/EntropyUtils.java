@@ -44,6 +44,17 @@ final class EntropyUtils {
         return findHighEntropySubstrings(text, HEX_CHARS, threshold - HEX_THRESHOLD_OFFSET);
     }
 
+    // charset constants like "0123456789abcdef" have every char distinct, so entropy maxes out.
+    // random tokens almost never contain a run of 6 consecutive code points
+    static boolean looksLikeAlphabet(String s) {
+        int run = 1;
+        for (int i = 1; i < s.length(); i++) {
+            run = s.charAt(i) == s.charAt(i - 1) + 1 ? run + 1 : 1;
+            if (run >= 6) return true;
+        }
+        return false;
+    }
+
     private static List<String> findHighEntropySubstrings(String text, String charset, double threshold) {
         List<String> results = new ArrayList<>();
         if (text == null) return results;
@@ -57,7 +68,9 @@ final class EntropyUtils {
             }
             if (current.length() >= MIN_LENGTH) {
                 String candidate = current.toString();
-                if (shannonEntropy(candidate) >= threshold) results.add(candidate);
+                if (shannonEntropy(candidate) >= threshold && !looksLikeAlphabet(candidate)) {
+                    results.add(candidate);
+                }
             }
             current.setLength(0);
         }

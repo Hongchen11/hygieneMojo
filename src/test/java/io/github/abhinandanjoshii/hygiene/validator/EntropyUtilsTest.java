@@ -68,4 +68,18 @@ class EntropyUtilsTest {
     void camelCaseIdentifierIsNotFlagged() {
         assertThat(EntropyUtils.findHighEntropyBase64("ThisIsJustAVeryLongCamelCaseIdentifierName", 4.5)).isEmpty();
     }
+
+    @Test
+    void characterSetConstantsAreNotFlagged() {
+        assertThat(EntropyUtils.findHighEntropyHex("HEX = \"0123456789abcdefABCDEF\";", 4.5)).isEmpty();
+        assertThat(EntropyUtils.findHighEntropyBase64(
+                "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/", 4.5)).isEmpty();
+    }
+
+    @Test
+    void alphabetDetection() {
+        assertThat(EntropyUtils.looksLikeAlphabet("xx0123456yy")).isTrue();
+        assertThat(EntropyUtils.looksLikeAlphabet(RANDOM_40)).isFalse();
+        assertThat(EntropyUtils.looksLikeAlphabet(HEX_40)).isFalse();
+    }
 }
