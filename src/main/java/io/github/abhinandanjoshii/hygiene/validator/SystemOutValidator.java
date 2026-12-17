@@ -9,20 +9,17 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class SystemOutValidator implements HygieneValidator{
 
     private static final Set<String> SCANNED_EXTENSIONS = Set.of(".java");
 
-    private static final List<String> CONSOLE_PATTERNS = List.of(
-            "System.out.print",
-            "System.out.println",
-            "System.out.printf",
-            "System.err.print",
-            "System.err.println",
-            "System.err.printf",
-            ".printStackTrace("
-    );
+    // require the call parens so the names inside string literals don't count
+    private static final Pattern CONSOLE_CALL = Pattern.compile(
+            "System\\s*\\.\\s*(out|err)\\s*\\.\\s*(print|println|printf|format)\\s*\\("
+                    + "|\\.\\s*printStackTrace\\s*\\(\\s*\\)");
 
     @Override
     public ValidationScope scope() {
@@ -58,19 +55,17 @@ public class SystemOutValidator implements HygieneValidator{
             String trimmed = lines.get(i).trim();
             if(isComment(trimmed)) continue;
 
-            for(String pattern : CONSOLE_PATTERNS){
-                if(trimmed.contains(pattern)){
-                    findings.add(Finding.of(Severity.WARNING,
-                            getClass().getSimpleName(),
-                            "Console output call detected: "
-                                    +file.getAbsolutePath() + ":" + (i+1)
-                                    +" — '" + pattern + "' should be replaced with a logger.",
-                            "HM-SRC-002",
-                            FindingLocation.at(ValidatorFileUtils.relativePath(projectRoot, file), i + 1)
-                    ));
-                    // print is a prefix of println/printf, stop at the first hit
-                    break;
-                }
+            Matcher m = CONSOLE_CALL.matcher(trimmed);
+            if (m.find()) {
+                String call = m.group().replaceAll("\\s+", "");
+                findings.add(Finding.of(Severity.WARNING,
+                        getClass().getSimpleName(),
+                        "Console output call detected: "
+                                + file.getAbsolutePath() + ":" + (i + 1)
+                                + " — '" + call + "' should be replaced with a logger.",
+                        "HM-SRC-002",
+                        FindingLocation.at(ValidatorFileUtils.relativePath(projectRoot, file), i + 1)
+                ));
             }
         }
     }

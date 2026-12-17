@@ -56,4 +56,20 @@ class SystemOutValidatorTest {
             assertThat(f.location()).isEqualTo(FindingLocation.at("src/main/java/A.java", 3));
         });
     }
+
+    @Test
+    void namesInsideStringLiteralsAreNotCalls() throws Exception {
+        write(root, "src/main/java/A.java",
+                "class A {\n  String[] p = {\"System.out.print\", \".printStackTrace(\"};\n}");
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @Test
+    void messageNamesTheCall() throws Exception {
+        write(root, "src/main/java/A.java", "class A { void f() {\n System.err.printf(\"%d\", 1);\n} }");
+
+        assertThat(validator.validate(context(root))).singleElement()
+                .satisfies(f -> assertThat(f.message()).contains("'System.err.printf('"));
+    }
 }
