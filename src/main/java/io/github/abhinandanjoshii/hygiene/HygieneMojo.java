@@ -21,6 +21,7 @@ import io.github.abhinandanjoshii.hygiene.validator.SensitiveFileValidator;
 import io.github.abhinandanjoshii.hygiene.validator.SnapshotDependencyValidator;
 import io.github.abhinandanjoshii.hygiene.validator.SystemOutValidator;
 import io.github.abhinandanjoshii.hygiene.validator.TodoCommentValidator;
+import io.github.abhinandanjoshii.hygiene.validator.ValidationScope;
 import org.apache.maven.plugin.AbstractMojo;
 import org.apache.maven.plugin.MojoFailureException;
 import org.apache.maven.plugins.annotations.Mojo;
@@ -105,6 +106,7 @@ public class HygieneMojo extends AbstractMojo {
                 .project(project)
                 .maxFileSizeMb(maxFileSizeMb)
                 .configuration(buildConfiguration())
+                .executionRoot(project.isExecutionRoot())
                 .build();
 
         List<Finding> allFindings = runValidators(context);
@@ -161,9 +163,14 @@ public class HygieneMojo extends AbstractMojo {
         );
     }
 
-    private List<Finding> runValidators(ValidationContext context) {
+    List<Finding> runValidators(ValidationContext context) {
         List<Finding> all = new ArrayList<>();
         for (HygieneValidator validator : buildValidators()) {
+            if (validator.scope() == ValidationScope.ROOT_ONLY && !context.isExecutionRoot()) {
+                getLog().debug("HygieneMojo: skipping " + validator.getClass().getSimpleName()
+                        + " in module, it runs once at the reactor root");
+                continue;
+            }
             try {
                 all.addAll(validator.validate(context));
             } catch (Exception e) {

@@ -9,11 +9,13 @@ public final class ValidationContext {
     private final MavenProject       project;
     private final int                maxFileSizeMb;
     private final HygieneConfiguration configuration;
+    private final boolean executionRoot;
 
     private ValidationContext(Builder builder) {
         this.project       = Objects.requireNonNull(builder.project,        "project must not be null");
         this.maxFileSizeMb = builder.maxFileSizeMb;
         this.configuration = Objects.requireNonNull(builder.configuration,  "configuration must not be null");
+        this.executionRoot = builder.executionRoot;
     }
 
     public MavenProject getProject() {
@@ -32,6 +34,10 @@ public final class ValidationContext {
         return configuration;
     }
 
+    public boolean isExecutionRoot() {
+        return executionRoot;
+    }
+
     public static Builder builder() {
         return new Builder();
     }
@@ -40,6 +46,7 @@ public final class ValidationContext {
         private MavenProject         project;
         private int                  maxFileSizeMb = 10;
         private HygieneConfiguration configuration = new HygieneConfiguration();
+        private boolean              executionRoot = true;
 
         private Builder() {}
 
@@ -59,6 +66,11 @@ public final class ValidationContext {
 
         public Builder configuration(HygieneConfiguration configuration) {
             this.configuration = Objects.requireNonNull(configuration);
+            return this;
+        }
+
+        public Builder executionRoot(boolean executionRoot) {
+            this.executionRoot = executionRoot;
             return this;
         }
 

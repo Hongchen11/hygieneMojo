@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Set;
 
 public class SystemOutValidator implements HygieneValidator{
+
     private static final Set<String> SCANNED_EXTENSIONS = Set.of(".java");
 
     private static final List<String> CONSOLE_PATTERNS = List.of(
@@ -22,6 +23,11 @@ public class SystemOutValidator implements HygieneValidator{
             "System.err.printf",
             ".printStackTrace("
     );
+
+    @Override
+    public ValidationScope scope() {
+        return ValidationScope.ROOT_ONLY;
+    }
 
     @Override
     public List<Finding> validate(ValidationContext context) {
@@ -37,7 +43,7 @@ public class SystemOutValidator implements HygieneValidator{
         for(File entry : entries){
             if(entry.isDirectory()){
                 if(ValidatorFileUtils.shouldSkipDirectory(entry, context)) continue;
-                if(isTestSourceDirectory(projectRoot, entry)) continue;
+                if (ValidatorFileUtils.isTestSourceDirectory(projectRoot, entry)) continue;
                 scanDirectory(projectRoot, entry, findings, context);
             } else if (ValidatorFileUtils.hasExtension(entry.getName(), SCANNED_EXTENSIONS)){
                 scanFile(projectRoot, entry, findings);
@@ -74,13 +80,5 @@ public class SystemOutValidator implements HygieneValidator{
                 || trimmed.startsWith("*")
                 || trimmed.startsWith("/*")
                 || trimmed.startsWith("<!--");
-    }
-
-    private static boolean isTestSourceDirectory(File projectRoot, File directory) {
-        String relative = projectRoot.toPath()
-                .relativize(directory.toPath())
-                .toString()
-                .replace(File.separatorChar, '/');
-        return relative.startsWith("src/test");
     }
 }

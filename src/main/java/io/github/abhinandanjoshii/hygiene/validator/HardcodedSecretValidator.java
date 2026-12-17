@@ -42,6 +42,11 @@ public final class HardcodedSecretValidator implements HygieneValidator {
     );
 
     @Override
+    public ValidationScope scope() {
+        return ValidationScope.ROOT_ONLY;
+    }
+
+    @Override
     public List<Finding> validate(ValidationContext context) {
         Set<String> extensions = HygieneConfiguration.merge(
                 DEFAULT_SCANNED_EXTENSIONS,
@@ -63,7 +68,7 @@ public final class HardcodedSecretValidator implements HygieneValidator {
             if (entry.isDirectory()) {
                 if (ValidatorFileUtils.shouldSkipDirectory(entry, context)) continue;
                 // test fixtures are full of fake credentials, too noisy to scan
-                if (isTestSourceDirectory(projectRoot, entry)) continue;
+                if (ValidatorFileUtils.isTestSourceDirectory(projectRoot, entry)) continue;
                 scanDirectory(projectRoot, entry, extensions, findings, context);
             } else if (ValidatorFileUtils.hasExtension(entry.getName(), extensions)) {
                 scanFile(projectRoot, entry, findings, context);
@@ -153,14 +158,6 @@ public final class HardcodedSecretValidator implements HygieneValidator {
             if (lower.contains(indicator.toLowerCase())) return true;
         }
         return false;
-    }
-
-    private static boolean isTestSourceDirectory(File projectRoot, File directory) {
-        String rel = projectRoot.toPath()
-                .relativize(directory.toPath())
-                .toString()
-                .replace(File.separatorChar, '/');
-        return rel.startsWith("src/test");
     }
 
     private static String patternLabel(Pattern p) {

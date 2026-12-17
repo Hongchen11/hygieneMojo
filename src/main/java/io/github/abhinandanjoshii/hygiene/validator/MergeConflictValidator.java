@@ -19,6 +19,11 @@ public final class MergeConflictValidator implements HygieneValidator {
     );
 
     @Override
+    public ValidationScope scope() {
+        return ValidationScope.ROOT_ONLY;
+    }
+
+    @Override
     public List<Finding> validate(ValidationContext context) {
         Set<String> extensions = HygieneConfiguration.merge(
                 DEFAULT_SCANNED_EXTENSIONS,

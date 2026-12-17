@@ -12,6 +12,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 public class TodoCommentValidator implements HygieneValidator{
+
     private static final Set<String> SCANNED_EXTENSIONS = Set.of(
             ".java", ".xml", ".yml", ".yaml", ".properties",
             ".json", ".md", ".sql", ".groovy", ".kt"
@@ -20,6 +21,11 @@ public class TodoCommentValidator implements HygieneValidator{
     // whole words only, otherwise BUG matches DEBUG and XXX matches xxxl
     private static final Pattern TODO_MARKER =
             Pattern.compile("\\b(TODO|FIXME|HACK|XXX|NOSONAR|BUG)\\b");
+
+    @Override
+    public ValidationScope scope() {
+        return ValidationScope.ROOT_ONLY;
+    }
 
     @Override
     public List<Finding> validate(ValidationContext context) {
@@ -48,7 +54,7 @@ public class TodoCommentValidator implements HygieneValidator{
         for( File entry : entries){
             if(entry.isDirectory()){
                 if(ValidatorFileUtils.shouldSkipDirectory(entry, context)) continue;
-                if(isTestSourceDirectory(projectRoot, entry)) continue;
+                if (ValidatorFileUtils.isTestSourceDirectory(projectRoot, entry)) continue;
                 scanDirectory(projectRoot, entry, packageCounts, totalCount, context);
             } else if(ValidatorFileUtils.hasExtension(entry.getName(), SCANNED_EXTENSIONS)){
                 scanFile(projectRoot, entry, packageCounts,totalCount);
@@ -96,13 +102,5 @@ public class TodoCommentValidator implements HygieneValidator{
                         .append(": ").append(e.getValue()));
 
         return sb.toString();
-    }
-
-    private static boolean isTestSourceDirectory(File projectRoot, File directory) {
-        String relative = projectRoot.toPath()
-                .relativize(directory.toPath())
-                .toString()
-                .replace(File.separatorChar, '/');
-        return relative.startsWith("src/test");
     }
 }

@@ -37,6 +37,11 @@ public final class GitignoreValidator implements HygieneValidator {
     );
 
     @Override
+    public ValidationScope scope() {
+        return ValidationScope.ROOT_ONLY;
+    }
+
+    @Override
     public List<Finding> validate(ValidationContext context) {
         File root = context.getProjectRoot();
         File gitignoreFile = new File(root, ".gitignore");

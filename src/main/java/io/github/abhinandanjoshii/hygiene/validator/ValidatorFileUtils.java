@@ -42,6 +42,12 @@ final class ValidatorFileUtils {
                 .replace(File.separatorChar, '/');
     }
 
+    // src/test at any depth so module test dirs are skipped when scanning from the reactor root
+    static boolean isTestSourceDirectory(File projectRoot, File directory) {
+        String rel = "/" + relativePath(projectRoot, directory) + "/";
+        return rel.contains("/src/test/");
+    }
+
     static List<String> readLinesSilently(File file) {
         try {
             return Files.readAllLines(file.toPath());

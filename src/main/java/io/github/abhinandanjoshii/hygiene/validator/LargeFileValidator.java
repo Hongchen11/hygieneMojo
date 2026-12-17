@@ -10,7 +10,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class LargeFileValidator implements HygieneValidator {
+
     private static final long BYTES_PER_MB = 1024L * 1024L;
+
+    @Override
+    public ValidationScope scope() {
+        return ValidationScope.ROOT_ONLY;
+    }
 
     @Override
     public List<Finding> validate(ValidationContext context) {

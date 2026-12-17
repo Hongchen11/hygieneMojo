@@ -21,6 +21,7 @@ public final class TestProjects {
         project.setArtifactId("demo");
         project.setVersion("1.0.0");
         project.setFile(root.resolve("pom.xml").toFile());
+        project.setExecutionRoot(true);
         return project;
     }
 

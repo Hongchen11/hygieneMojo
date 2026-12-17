@@ -66,4 +66,13 @@ class ValidatorFileUtilsTest {
         assertThat(ValidatorFileUtils.relativePath(root.toFile(), root.resolve("src/main/A.java").toFile()))
                 .isEqualTo("src/main/A.java");
     }
+
+    @Test
+    void testSourceDirectoriesAtAnyDepth() {
+        assertThat(ValidatorFileUtils.isTestSourceDirectory(root.toFile(), root.resolve("src/test").toFile())).isTrue();
+        assertThat(ValidatorFileUtils.isTestSourceDirectory(root.toFile(), root.resolve("src/test/java").toFile())).isTrue();
+        assertThat(ValidatorFileUtils.isTestSourceDirectory(root.toFile(), root.resolve("module-a/src/test").toFile())).isTrue();
+        assertThat(ValidatorFileUtils.isTestSourceDirectory(root.toFile(), root.resolve("src/main").toFile())).isFalse();
+        assertThat(ValidatorFileUtils.isTestSourceDirectory(root.toFile(), root.resolve("src/testing").toFile())).isFalse();
+    }
 }

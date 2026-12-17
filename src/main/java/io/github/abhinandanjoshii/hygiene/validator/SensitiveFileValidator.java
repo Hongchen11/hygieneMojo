@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Set;
 
 public final class SensitiveFileValidator implements HygieneValidator {
+
     private static final Set<String> DEFAULT_SENSITIVE_FILENAMES = Set.of(
             ".env", ".env.local", ".env.production", ".env.staging", ".env.development",
             "application-local.properties", "application-local.yml", "application-local.yaml",
@@ -22,6 +23,11 @@ public final class SensitiveFileValidator implements HygieneValidator {
     private static final Set<String> DEFAULT_SENSITIVE_EXTENSIONS = Set.of(
             ".pem", ".key", ".p12", ".pfx", ".jks", ".keystore", ".cer", ".der"
     );
+
+    @Override
+    public ValidationScope scope() {
+        return ValidationScope.ROOT_ONLY;
+    }
 
     @Override
     public List<Finding> validate(ValidationContext context) {

@@ -29,6 +29,11 @@ public final class ConventionalCommitValidator implements HygieneValidator {
     private static final int MAX_SUBJECT = 72;
 
     @Override
+    public ValidationScope scope() {
+        return ValidationScope.ROOT_ONLY;
+    }
+
+    @Override
     public List<Finding> validate(ValidationContext context) {
         HygieneConfiguration cfg = context.getConfiguration();
         if (!cfg.isValidateCommits()) return List.of();

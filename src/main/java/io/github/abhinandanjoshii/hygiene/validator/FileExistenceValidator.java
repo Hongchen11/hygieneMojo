@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class FileExistenceValidator implements HygieneValidator {
+
     private static final List<String> DEFAULT_README_CANDIDATES =
             List.of("README.md", "README", "readme.md", "README.rst", "README.txt");
 
@@ -17,6 +18,11 @@ public final class FileExistenceValidator implements HygieneValidator {
             List.of("LICENSE", "LICENSE.txt", "LICENSE.md", "COPYING");
 
     private record DocumentGroup(String label, String ruleId, List<String> candidates) {}
+
+    @Override
+    public ValidationScope scope() {
+        return ValidationScope.ROOT_ONLY;
+    }
 
     @Override
     public List<Finding> validate(ValidationContext context) {

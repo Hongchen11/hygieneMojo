@@ -169,4 +169,13 @@ class HardcodedSecretValidatorTest {
         assertThat(HardcodedSecretValidator.assignedValue("no separator")).isNull();
         assertThat(HardcodedSecretValidator.assignedValue("trailing=")).isNull();
     }
+
+    @Test
+    void moduleTestSourcesAreSkippedFromReactorRoot() throws Exception {
+        write(root, "module-a/src/test/resources/application.properties", "db.password=mysecret123\n");
+        write(root, "module-a/src/main/resources/application.properties", "db.password=mysecret123\n");
+
+        assertThat(validator.validate(context(root))).singleElement()
+                .satisfies(f -> assertThat(f.location().filePath()).startsWith("module-a/src/main"));
+    }
 }
