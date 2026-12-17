@@ -87,4 +87,11 @@ class DependencyVersionPinningValidatorTest {
                 .extracting(Finding::ruleId)
                 .containsExactly("HM-DEP-002", "HM-DEP-003");
     }
+
+    @Test
+    void springBootTestInCompileScopeIsWarning() {
+        assertThat(run(dependency("org.springframework.boot", "spring-boot-test", "3.4.0")))
+                .singleElement()
+                .satisfies(f -> assertThat(f.ruleId()).isEqualTo("HM-DEP-003"));
+    }
 }

@@ -81,8 +81,11 @@ public final class DependencyVersionPinningValidator implements HygieneValidator
         String groupId = dep.getGroupId();
         if (groupId == null) return false;
 
+        // some entries are groupId:artifactId so match against both forms
+        String coordinates = groupId + ":" + dep.getArtifactId();
         for (String prefix : TEST_ONLY_GROUP_PREFIXES) {
-            if (groupId.startsWith(prefix)) return true;
+            String candidate = prefix.contains(":") ? coordinates : groupId;
+            if (candidate.startsWith(prefix)) return true;
         }
         return false;
     }
