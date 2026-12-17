@@ -1,6 +1,7 @@
 package io.github.abhinandanjoshii.hygiene.report;
 
 import io.github.abhinandanjoshii.hygiene.model.Finding;
+import io.github.abhinandanjoshii.hygiene.model.FindingLocation;
 import org.apache.maven.plugin.logging.Log;
 
 import java.io.File;
@@ -57,8 +58,18 @@ public final class HygieneReportWriter {
                 sb.append("    {\n");
                 sb.append("      \"severity\": ").append(jsonString(f.severity().name())).append(",\n");
                 sb.append("      \"validator\": ").append(jsonString(f.validatorName())).append(",\n");
-                sb.append("      \"message\": ").append(jsonString(f.message())).append("\n");
-                sb.append("    }");
+                sb.append("      \"ruleId\": ").append(jsonString(f.ruleId())).append(",\n");
+                sb.append("      \"message\": ").append(jsonString(f.message()));
+                FindingLocation loc = f.location();
+                if (loc != null) {
+                    sb.append(",\n      \"location\": {\"file\": ").append(jsonString(loc.filePath()));
+                    if (loc.hasRegion()) {
+                        sb.append(", \"startLine\": ").append(loc.startLine())
+                          .append(", \"endLine\": ").append(loc.endLine());
+                    }
+                    sb.append("}");
+                }
+                sb.append("\n    }");
                 if (i < report.getFindings().size() - 1) sb.append(",");
                 sb.append("\n");
             }
@@ -69,7 +80,7 @@ public final class HygieneReportWriter {
         return sb.toString();
     }
 
-    private static String jsonString(String value) {
+    static String jsonString(String value) {
         if (value == null) return "null";
         StringBuilder sb = new StringBuilder("\"");
         for (char c : value.toCharArray()) {
