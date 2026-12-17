@@ -45,4 +45,15 @@ class SystemOutValidatorTest {
 
         assertThat(validator.validate(context(root))).isEmpty();
     }
+
+    @Test
+    void printlnIsReportedOnce() throws Exception {
+        write(root, "src/main/java/A.java", "class A {\n  void f() {\n    System.out.println(\"hi\");\n  }\n}");
+
+        assertThat(validator.validate(context(root))).singleElement().satisfies(f -> {
+            assertThat(f.severity()).isEqualTo(Severity.WARNING);
+            assertThat(f.ruleId()).isEqualTo("HM-SRC-002");
+            assertThat(f.location()).isEqualTo(FindingLocation.at("src/main/java/A.java", 3));
+        });
+    }
 }

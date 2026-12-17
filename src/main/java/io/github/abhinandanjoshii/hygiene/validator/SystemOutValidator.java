@@ -62,6 +62,8 @@ public class SystemOutValidator implements HygieneValidator{
                             "HM-SRC-002",
                             FindingLocation.at(ValidatorFileUtils.relativePath(projectRoot, file), i + 1)
                     ));
+                    // print is a prefix of println/printf, stop at the first hit
+                    break;
                 }
             }
         }
