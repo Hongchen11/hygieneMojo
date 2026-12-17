@@ -1,6 +1,7 @@
 package io.github.abhinandanjoshii.hygiene.validator;
 
 import io.github.abhinandanjoshii.hygiene.model.Finding;
+import io.github.abhinandanjoshii.hygiene.model.FindingLocation;
 import io.github.abhinandanjoshii.hygiene.model.Severity;
 import io.github.abhinandanjoshii.hygiene.model.ValidationContext;
 
@@ -39,12 +40,12 @@ public class SystemOutValidator implements HygieneValidator{
                 if(isTestSourceDirectory(projectRoot, entry)) continue;
                 scanDirectory(projectRoot, entry, findings, context);
             } else if (ValidatorFileUtils.hasExtension(entry.getName(), SCANNED_EXTENSIONS)){
-                scanFile(entry, findings);
+                scanFile(projectRoot, entry, findings);
             }
         }
     }
 
-    private void scanFile(File file, List<Finding> findings){
+    private void scanFile(File projectRoot, File file, List<Finding> findings){
         List<String> lines = ValidatorFileUtils.readLinesSilently(file);
 
         for(int i = 0 ; i < lines.size(); i++){
@@ -57,7 +58,9 @@ public class SystemOutValidator implements HygieneValidator{
                             getClass().getSimpleName(),
                             "Console output call detected: "
                                     +file.getAbsolutePath() + ":" + (i+1)
-                                    +" — '" + pattern + "' should be replaced with a logger."
+                                    +" — '" + pattern + "' should be replaced with a logger.",
+                            "HM-SRC-002",
+                            FindingLocation.at(ValidatorFileUtils.relativePath(projectRoot, file), i + 1)
                     ));
                 }
             }

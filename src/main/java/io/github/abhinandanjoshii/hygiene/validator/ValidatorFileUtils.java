@@ -34,6 +34,14 @@ final class ValidatorFileUtils {
         return false;
     }
 
+    static String relativePath(File root, File file) {
+        if (root == null) return file.getPath().replace(File.separatorChar, '/');
+        return root.toPath().toAbsolutePath().normalize()
+                .relativize(file.toPath().toAbsolutePath().normalize())
+                .toString()
+                .replace(File.separatorChar, '/');
+    }
+
     static List<String> readLinesSilently(File file) {
         try {
             return Files.readAllLines(file.toPath());

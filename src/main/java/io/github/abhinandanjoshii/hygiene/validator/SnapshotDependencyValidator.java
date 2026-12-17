@@ -31,7 +31,9 @@ public final class SnapshotDependencyValidator implements HygieneValidator {
                                 + dep.getGroupId() + ":"
                                 + dep.getArtifactId() + ":"
                                 + version
-                                + " — SNAPSHOT versions produce non-reproducible builds."
+                                + " — SNAPSHOT versions produce non-reproducible builds.",
+                        "HM-DEP-001",
+                        PomLocations.of(context, dep, "version")
                 ));
             }
         }

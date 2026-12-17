@@ -1,6 +1,7 @@
 package io.github.abhinandanjoshii.hygiene.validator;
 
 import io.github.abhinandanjoshii.hygiene.model.Finding;
+import io.github.abhinandanjoshii.hygiene.model.FindingLocation;
 import io.github.abhinandanjoshii.hygiene.model.Severity;
 import io.github.abhinandanjoshii.hygiene.model.ValidationContext;
 
@@ -39,7 +40,9 @@ public final class LargeFileValidator implements HygieneValidator {
                                     "Large file detected: %s (%.2f MB) — consider using Git LFS or removing from version control.",
                                     entry.getAbsolutePath(),
                                     (double) size / BYTES_PER_MB
-                            )
+                            ),
+                            "HM-BLD-002",
+                            FindingLocation.file(ValidatorFileUtils.relativePath(context.getProjectRoot(), entry))
                     ));
                 }
             }

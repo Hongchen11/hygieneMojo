@@ -9,6 +9,8 @@ import java.util.List;
 import java.util.Properties;
 
 public final class JavaVersionConsistencyValidator implements HygieneValidator {
+
+    private static final String RULE_ID = "HM-BLD-001";
     private static final String PROP_SOURCE  = "maven.compiler.source";
     private static final String PROP_TARGET  = "maven.compiler.target";
     private static final String PROP_RELEASE = "maven.compiler.release";
@@ -34,7 +36,8 @@ public final class JavaVersionConsistencyValidator implements HygieneValidator {
                     getClass().getSimpleName(),
                     "No Java version properties found in pom.xml."
                             + " Consider declaring <maven.compiler.release>21</maven.compiler.release>"
-                            + " (or source/target) to ensure consistent bytecode across environments."
+                            + " (or source/target) to ensure consistent bytecode across environments.",
+                    RULE_ID, PomLocations.pom(context)
             ));
             return List.copyOf(findings);
         }
@@ -45,7 +48,8 @@ public final class JavaVersionConsistencyValidator implements HygieneValidator {
                     getClass().getSimpleName(),
                     "Java version mismatch: maven.compiler.source=" + source
                             + " but maven.compiler.target=" + target
-                            + " — these must match to produce consistent bytecode."
+                            + " — these must match to produce consistent bytecode.",
+                    RULE_ID, PomLocations.pom(context)
             ));
         }
 
@@ -56,7 +60,8 @@ public final class JavaVersionConsistencyValidator implements HygieneValidator {
                         getClass().getSimpleName(),
                         "Java version mismatch: java.version=" + java
                                 + " but maven.compiler.source=" + source
-                                + " — align these to avoid unexpected bytecode version."
+                                + " — align these to avoid unexpected bytecode version.",
+                    RULE_ID, PomLocations.pom(context)
                 ));
             }
             if (target != null && !java.equals(target)) {
@@ -65,7 +70,8 @@ public final class JavaVersionConsistencyValidator implements HygieneValidator {
                         getClass().getSimpleName(),
                         "Java version mismatch: java.version=" + java
                                 + " but maven.compiler.target=" + target
-                                + " — align these to avoid unexpected bytecode version."
+                                + " — align these to avoid unexpected bytecode version.",
+                    RULE_ID, PomLocations.pom(context)
                 ));
             }
         }
@@ -78,7 +84,8 @@ public final class JavaVersionConsistencyValidator implements HygieneValidator {
                         "Java version mismatch: maven.compiler.release=" + release
                                 + " but maven.compiler.source=" + source
                                 + " — when using 'release', source and target are redundant."
-                                + " Remove them or align values."
+                                + " Remove them or align values.",
+                    RULE_ID, PomLocations.pom(context)
                 ));
             }
             if (target != null && !release.equals(target)) {
@@ -88,7 +95,8 @@ public final class JavaVersionConsistencyValidator implements HygieneValidator {
                         "Java version mismatch: maven.compiler.release=" + release
                                 + " but maven.compiler.target=" + target
                                 + " — when using 'release', source and target are redundant."
-                                + " Remove them or align values."
+                                + " Remove them or align values.",
+                    RULE_ID, PomLocations.pom(context)
                 ));
             }
         }

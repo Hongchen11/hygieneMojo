@@ -1,6 +1,7 @@
 package io.github.abhinandanjoshii.hygiene.validator;
 
 import io.github.abhinandanjoshii.hygiene.model.Finding;
+import io.github.abhinandanjoshii.hygiene.model.FindingLocation;
 import io.github.abhinandanjoshii.hygiene.model.HygieneConfiguration;
 import io.github.abhinandanjoshii.hygiene.model.Severity;
 import io.github.abhinandanjoshii.hygiene.model.ValidationContext;
@@ -65,7 +66,9 @@ public final class SensitiveFileValidator implements HygieneValidator {
                             getClass().getSimpleName(),
                             "Sensitive file present and not excluded by .gitignore: "
                                     + entry.getAbsolutePath()
-                                    + " — add '" + entry.getName() + "' to .gitignore."
+                                    + " — add '" + entry.getName() + "' to .gitignore.",
+                            "HM-SEC-003",
+                            FindingLocation.file(relativePath)
                     ));
                 }
             }

@@ -43,7 +43,9 @@ public final class DependencyVersionPinningValidator implements HygieneValidator
                                 + dep.getGroupId() + ":" + dep.getArtifactId()
                                 + ":" + version
                                 + " — version ranges break reproducible builds."
-                                + " Use a pinned version instead."
+                                + " Use a pinned version instead.",
+                        "HM-DEP-002",
+                        PomLocations.of(context, dep, "version")
                 ));
             }
 
@@ -54,7 +56,9 @@ public final class DependencyVersionPinningValidator implements HygieneValidator
                         "Test library in compile scope: "
                                 + dep.getGroupId() + ":" + dep.getArtifactId()
                                 + " — declare with <scope>test</scope> to prevent"
-                                + " it bleeding into production artifacts."
+                                + " it bleeding into production artifacts.",
+                        "HM-DEP-003",
+                        PomLocations.of(context, dep, "scope")
                 ));
             }
         }

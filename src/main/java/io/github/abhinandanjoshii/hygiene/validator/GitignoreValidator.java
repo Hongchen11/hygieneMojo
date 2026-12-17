@@ -1,6 +1,7 @@
 package io.github.abhinandanjoshii.hygiene.validator;
 
 import io.github.abhinandanjoshii.hygiene.model.Finding;
+import io.github.abhinandanjoshii.hygiene.model.FindingLocation;
 import io.github.abhinandanjoshii.hygiene.model.Severity;
 import io.github.abhinandanjoshii.hygiene.model.ValidationContext;
 
@@ -11,6 +12,8 @@ import java.util.List;
 import java.util.Set;
 
 public final class GitignoreValidator implements HygieneValidator {
+
+    static final String RULE_ID = "HM-GOV-003";
     private record PatternGroup(String label, List<String> alternatives, Severity severity) {}
 
     private static final List<PatternGroup> DEFAULT_PATTERN_GROUPS = List.of(
@@ -42,13 +45,15 @@ public final class GitignoreValidator implements HygieneValidator {
             return List.of(Finding.of(
                     Severity.WARNING,
                     getClass().getSimpleName(),
-                    ".gitignore not found — no files are excluded from version control."
+                    ".gitignore not found — no files are excluded from version control.",
+                    RULE_ID
             ));
         }
 
         List<String> lines = ValidatorFileUtils.readGitignoreLines(root);
         Set<String> activeEntries = parseActiveEntries(lines);
 
+        FindingLocation location = FindingLocation.file(".gitignore");
         List<Finding> findings = new ArrayList<>();
 
         for (PatternGroup group : DEFAULT_PATTERN_GROUPS) {
@@ -59,7 +64,8 @@ public final class GitignoreValidator implements HygieneValidator {
                         group.severity(),
                         getClass().getSimpleName(),
                         ".gitignore is missing a pattern for: " + group.label()
-                                + ". Add one of: " + group.alternatives()
+                                + ". Add one of: " + group.alternatives(),
+                        RULE_ID, location
                 ));
             }
         }
@@ -70,7 +76,8 @@ public final class GitignoreValidator implements HygieneValidator {
                 findings.add(Finding.of(
                         Severity.WARNING,
                         getClass().getSimpleName(),
-                        ".gitignore is missing configured required pattern: '" + pattern + "'"
+                        ".gitignore is missing configured required pattern: '" + pattern + "'",
+                        RULE_ID, location
                 ));
             }
         }

@@ -1,6 +1,7 @@
 package io.github.abhinandanjoshii.hygiene.validator;
 
 import io.github.abhinandanjoshii.hygiene.model.Finding;
+import io.github.abhinandanjoshii.hygiene.model.FindingLocation;
 import io.github.abhinandanjoshii.hygiene.model.HygieneConfiguration;
 import io.github.abhinandanjoshii.hygiene.model.Severity;
 import io.github.abhinandanjoshii.hygiene.model.ValidationContext;
@@ -60,12 +61,12 @@ public final class HardcodedSecretValidator implements HygieneValidator {
                 if (isTestSourceDirectory(projectRoot, entry)) continue;
                 scanDirectory(projectRoot, entry, extensions, findings, context);
             } else if (ValidatorFileUtils.hasExtension(entry.getName(), extensions)) {
-                scanFile(entry, findings);
+                scanFile(projectRoot, entry, findings);
             }
         }
     }
 
-    private void scanFile(File file, List<Finding> findings) {
+    private void scanFile(File projectRoot, File file, List<Finding> findings) {
         List<String> lines = ValidatorFileUtils.readLinesSilently(file);
 
         for (int i = 0; i < lines.size(); i++) {
@@ -81,7 +82,9 @@ public final class HardcodedSecretValidator implements HygieneValidator {
                             getClass().getSimpleName(),
                             "Potential hardcoded secret at "
                                     + file.getAbsolutePath() + ":" + (i + 1)
-                                    + " — matched pattern: " + patternLabel(pattern)
+                                    + " — matched pattern: " + patternLabel(pattern),
+                            "HM-SEC-001",
+                            FindingLocation.at(ValidatorFileUtils.relativePath(projectRoot, file), i + 1)
                     ));
                     break;
                 }

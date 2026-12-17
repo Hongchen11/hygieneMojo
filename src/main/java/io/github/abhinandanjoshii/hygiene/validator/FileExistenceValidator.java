@@ -16,7 +16,7 @@ public final class FileExistenceValidator implements HygieneValidator {
     private static final List<String> DEFAULT_LICENSE_CANDIDATES =
             List.of("LICENSE", "LICENSE.txt", "LICENSE.md", "COPYING");
 
-    private record DocumentGroup(String label, List<String> candidates) {}
+    private record DocumentGroup(String label, String ruleId, List<String> candidates) {}
 
     @Override
     public List<Finding> validate(ValidationContext context) {
@@ -24,10 +24,10 @@ public final class FileExistenceValidator implements HygieneValidator {
         File root = context.getProjectRoot();
 
         List<DocumentGroup> groups = List.of(
-                new DocumentGroup("README",
+                new DocumentGroup("README", "HM-GOV-001",
                         HygieneConfiguration.overrideOrDefault(
                                 DEFAULT_README_CANDIDATES, cfg.getReadmeCandidates())),
-                new DocumentGroup("LICENSE",
+                new DocumentGroup("LICENSE", "HM-GOV-002",
                         HygieneConfiguration.overrideOrDefault(
                                 DEFAULT_LICENSE_CANDIDATES, cfg.getLicenseCandidates()))
         );
@@ -42,7 +42,8 @@ public final class FileExistenceValidator implements HygieneValidator {
                 findings.add(Finding.of(
                         Severity.WARNING,
                         getClass().getSimpleName(),
-                        group.label() + " not found. Expected one of: " + group.candidates()
+                        group.label() + " not found. Expected one of: " + group.candidates(),
+                        group.ruleId()
                 ));
             }
         }

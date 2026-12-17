@@ -37,7 +37,7 @@ public class TodoCommentValidator implements HygieneValidator{
 
         Severity severity = total > threshold ? Severity.WARNING : Severity.INFO;
 
-        return List.of(Finding.of(severity, getClass().getSimpleName(), summary));
+        return List.of(Finding.of(severity, getClass().getSimpleName(), summary, "HM-SRC-003"));
     }
 
     private void scanDirectory(File projectRoot, File directory, Map<String, Integer> packageCounts, int[] totalCount, ValidationContext context){

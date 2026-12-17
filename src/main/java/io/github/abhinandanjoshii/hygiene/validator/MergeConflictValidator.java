@@ -1,6 +1,7 @@
 package io.github.abhinandanjoshii.hygiene.validator;
 
 import io.github.abhinandanjoshii.hygiene.model.Finding;
+import io.github.abhinandanjoshii.hygiene.model.FindingLocation;
 import io.github.abhinandanjoshii.hygiene.model.HygieneConfiguration;
 import io.github.abhinandanjoshii.hygiene.model.Severity;
 import io.github.abhinandanjoshii.hygiene.model.ValidationContext;
@@ -45,12 +46,12 @@ public final class MergeConflictValidator implements HygieneValidator {
                     scanDirectory(entry, extensions, findings, context);
                 }
             } else if (ValidatorFileUtils.hasExtension(entry.getName(), extensions)) {
-                scanFile(entry, findings);
+                scanFile(context.getProjectRoot(), entry, findings);
             }
         }
     }
 
-    private void scanFile(File file, List<Finding> findings) {
+    private void scanFile(File projectRoot, File file, List<Finding> findings) {
         List<String> lines = ValidatorFileUtils.readLinesSilently(file);
 
         for (int i = 0; i < lines.size(); i++) {
@@ -62,7 +63,9 @@ public final class MergeConflictValidator implements HygieneValidator {
                             getClass().getSimpleName(),
                             "Unresolved merge conflict marker at "
                                     + file.getAbsolutePath() + ":" + (i + 1)
-                                    + " — '" + line.trim() + "'"
+                                    + " — '" + line.trim() + "'",
+                            "HM-SRC-001",
+                            FindingLocation.at(ValidatorFileUtils.relativePath(projectRoot, file), i + 1)
                     ));
                     break;
                 }
