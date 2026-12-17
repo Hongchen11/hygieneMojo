@@ -1,0 +1,44 @@
+# Changelog
+
+All notable changes to this project are documented here.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
+
+## [0.5.0] - Unreleased
+
+### Added
+
+- **SARIF 2.1.0 report** at `target/hygiene-report.sarif`, ready for GitHub Code Scanning (`generateSarif`, on by default).
+- **Rule IDs** (`HM-GOV-001` ... `HM-SCM-001`) on every finding, in the console output and in both reports.
+- **File and line locations** on findings, including pom line numbers for dependency and plugin findings.
+- **DuplicateDependencyValidator** (`HM-DEP-004`): the same dependency declared twice in `<dependencies>` or `<dependencyManagement>`.
+- **PluginVersionPinningValidator** (`HM-DEP-005`): build plugins without a version. INFO when Maven supplies the version, WARNING otherwise.
+- **ConventionalCommitValidator** (`HM-SCM-001`): opt-in check of recent commit subjects (`validateCommits`, `commitCheckCount`, `allowedCommitTypes`).
+- **Entropy-based secret detection** (`HM-SEC-002`): high-entropy assigned values are reported as WARNING (`entropyDetection`, `entropyThreshold`).
+- **Multi-module support**: repository-wide checks run once at the reactor root, and model checks run per module.
+- `hygiene:check` now binds to the `validate` phase by default.
+- Unit test suite (JUnit Jupiter, AssertJ), integration tests with `maven-invoker-plugin`, JaCoCo coverage.
+- GitHub Actions CI on JDK 17 and 21, including a self-check of this repository with the freshly built plugin.
+
+### Changed
+
+- Minimum Java version is now **17** (was 21).
+- The JSON report includes `ruleId` and `location` for each finding.
+- Duplicate and plugin-version checks read the raw `pom.xml`, because Maven's effective model already hides both problems.
+- TODO markers are matched as whole uppercase words.
+- GPG signing, javadoc/source jars and Central publishing moved into a `release` profile, so `mvn verify` works without a signing key.
+
+### Fixed
+
+- `TodoCommentValidator` grouped every file under the project root path instead of its package.
+- `TodoCommentValidator` counted `BUG` inside `DEBUG` and `XXX` inside words like `xxxl`.
+- `SystemOutValidator` reported `println`/`printf` calls twice and matched call names inside string literals.
+- `MergeConflictValidator` treated Markdown heading underlines and long `====` separator lines as conflict markers.
+- `DependencyVersionPinningValidator` never matched `spring-boot-test`, because the entry was compared against the groupId alone.
+- Double-encoded em dashes and box-drawing characters in console output.
+- Test-source directories inside modules (`module/src/test`) are now skipped when scanning from the reactor root.
+
+## [0.4.0]
+
+- `SystemOutValidator` and `TodoCommentValidator`.
+- `JavaVersionConsistencyValidator` and `DependencyVersionPinningValidator`.
+- JSON report at `target/hygiene-report.json`.
