@@ -1,6 +1,7 @@
 package io.github.abhinandanjoshii.hygiene.validator;
 
 import io.github.abhinandanjoshii.hygiene.model.Finding;
+import io.github.abhinandanjoshii.hygiene.model.FindingLocation;
 import io.github.abhinandanjoshii.hygiene.model.Severity;
 import io.github.abhinandanjoshii.hygiene.model.ValidationContext;
 
@@ -10,32 +11,9 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/**
- * Validates that a {@code .gitignore} file exists and contains essential ignore patterns.
- *
- * <p>Built-in required patterns cover Maven build output, IDE files, compiled classes,
- * logs, and environment files. Recommended patterns cover credential files and local
- * config overrides.</p>
- *
- * <h2>Configuration</h2>
- * <pre>{@code
- * <configuration>
- *   <additionalRequiredGitignorePatterns>
- *     <pattern>.terraform/</pattern>
- *     <pattern>*.tfstate</pattern>
- *   </additionalRequiredGitignorePatterns>
- * </configuration>
- * }</pre>
- *
- * @since 0.3.0
- */
 public final class GitignoreValidator implements HygieneValidator {
 
-    /**
-     * Default constructor. Instantiated by HygieneMojo at runtime.
-     */
-    public GitignoreValidator() {}
-
+    static final String RULE_ID = "HM-GOV-003";
     private record PatternGroup(String label, List<String> alternatives, Severity severity) {}
 
     private static final List<PatternGroup> DEFAULT_PATTERN_GROUPS = List.of(
@@ -58,12 +36,11 @@ public final class GitignoreValidator implements HygieneValidator {
                             "application-local.yml"),                       Severity.INFO)
     );
 
-    /**
-     * Checks that {@code .gitignore} exists and covers all required and recommended patterns.
-     *
-     * @param context read-only project context
-     * @return findings for missing patterns; empty if all patterns are present
-     */
+    @Override
+    public ValidationScope scope() {
+        return ValidationScope.ROOT_ONLY;
+    }
+
     @Override
     public List<Finding> validate(ValidationContext context) {
         File root = context.getProjectRoot();
@@ -73,13 +50,15 @@ public final class GitignoreValidator implements HygieneValidator {
             return List.of(Finding.of(
                     Severity.WARNING,
                     getClass().getSimpleName(),
-                    ".gitignore not found — no files are excluded from version control."
+                    ".gitignore not found — no files are excluded from version control.",
+                    RULE_ID
             ));
         }
 
         List<String> lines = ValidatorFileUtils.readGitignoreLines(root);
         Set<String> activeEntries = parseActiveEntries(lines);
 
+        FindingLocation location = FindingLocation.file(".gitignore");
         List<Finding> findings = new ArrayList<>();
 
         for (PatternGroup group : DEFAULT_PATTERN_GROUPS) {
@@ -90,7 +69,8 @@ public final class GitignoreValidator implements HygieneValidator {
                         group.severity(),
                         getClass().getSimpleName(),
                         ".gitignore is missing a pattern for: " + group.label()
-                                + ". Add one of: " + group.alternatives()
+                                + ". Add one of: " + group.alternatives(),
+                        RULE_ID, location
                 ));
             }
         }
@@ -101,7 +81,8 @@ public final class GitignoreValidator implements HygieneValidator {
                 findings.add(Finding.of(
                         Severity.WARNING,
                         getClass().getSimpleName(),
-                        ".gitignore is missing configured required pattern: '" + pattern + "'"
+                        ".gitignore is missing configured required pattern: '" + pattern + "'",
+                        RULE_ID, location
                 ));
             }
         }

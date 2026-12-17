@@ -9,8 +9,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
-// TODO : Add Javadocs to each
 public class TodoCommentValidator implements HygieneValidator{
 
     private static final Set<String> SCANNED_EXTENSIONS = Set.of(
@@ -18,9 +18,14 @@ public class TodoCommentValidator implements HygieneValidator{
             ".json", ".md", ".sql", ".groovy", ".kt"
     );
 
-    private static final List<String> TODO_MARKERS = List.of(
-            "TODO", "FIXME", "HACK", "XXX", "NOSONAR" , "BUG"
-    );
+    // whole words only, otherwise BUG matches DEBUG and XXX matches xxxl
+    private static final Pattern TODO_MARKER =
+            Pattern.compile("\\b(TODO|FIXME|HACK|XXX|NOSONAR|BUG)\\b");
+
+    @Override
+    public ValidationScope scope() {
+        return ValidationScope.ROOT_ONLY;
+    }
 
     @Override
     public List<Finding> validate(ValidationContext context) {
@@ -39,7 +44,7 @@ public class TodoCommentValidator implements HygieneValidator{
 
         Severity severity = total > threshold ? Severity.WARNING : Severity.INFO;
 
-        return List.of(Finding.of(severity, getClass().getSimpleName(), summary));
+        return List.of(Finding.of(severity, getClass().getSimpleName(), summary, "HM-SRC-003"));
     }
 
     private void scanDirectory(File projectRoot, File directory, Map<String, Integer> packageCounts, int[] totalCount, ValidationContext context){
@@ -49,7 +54,7 @@ public class TodoCommentValidator implements HygieneValidator{
         for( File entry : entries){
             if(entry.isDirectory()){
                 if(ValidatorFileUtils.shouldSkipDirectory(entry, context)) continue;
-                if(isTestSourceDirectory(projectRoot, entry)) continue;
+                if (ValidatorFileUtils.isTestSourceDirectory(projectRoot, entry)) continue;
                 scanDirectory(projectRoot, entry, packageCounts, totalCount, context);
             } else if(ValidatorFileUtils.hasExtension(entry.getName(), SCANNED_EXTENSIONS)){
                 scanFile(projectRoot, entry, packageCounts,totalCount);
@@ -60,19 +65,13 @@ public class TodoCommentValidator implements HygieneValidator{
     private void scanFile(File projectRoot, File file, Map<String, Integer> packageCounts, int[] totalCount){
         List<String> lines = ValidatorFileUtils.readLinesSilently(file);
 
-        String relativePath = projectRoot.toPath()
-                .toString()
-            .replace(File.separatorChar, '/');
+        String relativePath = ValidatorFileUtils.relativePath(projectRoot, file);
         String packageKey = derivePackageKey(relativePath);
 
-        for(String line : lines) {
-            String upper = line.toUpperCase();
-            for(String marker : TODO_MARKERS){
-                if(upper.contains(marker)){
-                    totalCount[0]++;
-                    packageCounts.merge(packageKey, 1, Integer::sum);
-                    break;
-                }
+        for (String line : lines) {
+            if (TODO_MARKER.matcher(line).find()) {
+                totalCount[0]++;
+                packageCounts.merge(packageKey, 1, Integer::sum);
             }
         }
     }
@@ -92,7 +91,7 @@ public class TodoCommentValidator implements HygieneValidator{
         StringBuilder sb = new StringBuilder();
         sb.append(total).append(" TODO/FIXME/HACK comments found");
         if (total > threshold) {
-            sb.append(" (threshold: ").append(threshold).append(" â€” consider tracking these as issues)");
+            sb.append(" (threshold: ").append(threshold).append(" — consider tracking these as issues)");
         }
         sb.append(".");
 
@@ -103,13 +102,5 @@ public class TodoCommentValidator implements HygieneValidator{
                         .append(": ").append(e.getValue()));
 
         return sb.toString();
-    }
-
-    private static boolean isTestSourceDirectory(File projectRoot, File directory) {
-        String relative = projectRoot.toPath()
-                .relativize(directory.toPath())
-                .toString()
-                .replace(File.separatorChar, '/');
-        return relative.startsWith("src/test");
     }
 }

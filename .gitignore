@@ -11,3 +11,9 @@ out/
 *.zip
 *.tar
 *.tar.gz
+*.class
+.env
+*.pem
+*.key
+application-local.properties
+application-local.yml

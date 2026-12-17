@@ -9,9 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
-// TODO : Add Javadocs to each
 public final class DependencyVersionPinningValidator implements HygieneValidator {
-
     private static final Set<String> TEST_ONLY_GROUP_PREFIXES = Set.of(
             "junit",
             "org.junit",
@@ -21,9 +19,8 @@ public final class DependencyVersionPinningValidator implements HygieneValidator
             "org.testng",
             "org.easymock",
             "com.github.tomakehurst",
-            "com.h2database", // maybe we may use future use in case of unit tests
+            "com.h2database",
             "org.springframework.boot:spring-boot-test"
-            // TODO : Add more prefixes for prod cases
     );
 
     @Override
@@ -45,8 +42,10 @@ public final class DependencyVersionPinningValidator implements HygieneValidator
                         "Version range detected: "
                                 + dep.getGroupId() + ":" + dep.getArtifactId()
                                 + ":" + version
-                                + " â€” version ranges break reproducible builds."
-                                + " Use a pinned version instead."
+                                + " — version ranges break reproducible builds."
+                                + " Use a pinned version instead.",
+                        "HM-DEP-002",
+                        PomLocations.of(context, dep, "version")
                 ));
             }
 
@@ -56,8 +55,10 @@ public final class DependencyVersionPinningValidator implements HygieneValidator
                         getClass().getSimpleName(),
                         "Test library in compile scope: "
                                 + dep.getGroupId() + ":" + dep.getArtifactId()
-                                + " â€” declare with <scope>test</scope> to prevent"
-                                + " it bleeding into production artifacts."
+                                + " — declare with <scope>test</scope> to prevent"
+                                + " it bleeding into production artifacts.",
+                        "HM-DEP-003",
+                        PomLocations.of(context, dep, "scope")
                 ));
             }
         }
@@ -71,7 +72,6 @@ public final class DependencyVersionPinningValidator implements HygieneValidator
         return first == '[' || first == '(';
     }
 
-
     private static boolean isTestLibraryInCompileScope(Dependency dep) {
         String scope = dep.getScope();
         if ("test".equalsIgnoreCase(scope) || "provided".equalsIgnoreCase(scope)) {
@@ -81,8 +81,11 @@ public final class DependencyVersionPinningValidator implements HygieneValidator
         String groupId = dep.getGroupId();
         if (groupId == null) return false;
 
+        // some entries are groupId:artifactId so match against both forms
+        String coordinates = groupId + ":" + dep.getArtifactId();
         for (String prefix : TEST_ONLY_GROUP_PREFIXES) {
-            if (groupId.startsWith(prefix)) return true;
+            String candidate = prefix.contains(":") ? coordinates : groupId;
+            if (candidate.startsWith(prefix)) return true;
         }
         return false;
     }

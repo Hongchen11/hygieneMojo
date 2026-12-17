@@ -1,0 +1,78 @@
+package io.github.abhinandanjoshii.hygiene.validator;
+
+import io.github.abhinandanjoshii.hygiene.model.HygieneConfiguration;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Set;
+
+import static io.github.abhinandanjoshii.hygiene.TestProjects.context;
+import static io.github.abhinandanjoshii.hygiene.TestProjects.write;
+import static org.assertj.core.api.Assertions.assertThat;
+
+class ValidatorFileUtilsTest {
+
+    @TempDir
+    Path root;
+
+    @Test
+    void defaultSkipDirectories() {
+        for (String dir : List.of("target", ".git", ".idea", ".mvn", "node_modules")) {
+            assertThat(ValidatorFileUtils.shouldSkipDirectory(root.resolve(dir).toFile(), context(root))).isTrue();
+        }
+        assertThat(ValidatorFileUtils.shouldSkipDirectory(root.resolve("src").toFile(), context(root))).isFalse();
+    }
+
+    @Test
+    void configuredSkipDirectories() {
+        HygieneConfiguration cfg = new HygieneConfiguration();
+        cfg.setAdditionalSkipDirectories(List.of("vendor"));
+
+        assertThat(ValidatorFileUtils.shouldSkipDirectory(root.resolve("vendor").toFile(), context(root, cfg))).isTrue();
+    }
+
+    @Test
+    void extensionMatching() {
+        assertThat(ValidatorFileUtils.hasExtension("App.java", Set.of(".java", ".kt"))).isTrue();
+        assertThat(ValidatorFileUtils.hasExtension("App.javax", Set.of(".java"))).isFalse();
+    }
+
+    @Test
+    void readLinesOfMissingFileIsEmpty() {
+        assertThat(ValidatorFileUtils.readLinesSilently(root.resolve("nope.txt").toFile())).isEmpty();
+    }
+
+    @Test
+    void readLinesOfBinaryFileIsEmpty() throws Exception {
+        Path bin = root.resolve("blob.bin");
+        Files.write(bin, new byte[]{(byte) 0xC3, (byte) 0x28, (byte) 0xFF, 0x00});
+
+        assertThat(ValidatorFileUtils.readLinesSilently(bin.toFile())).isEmpty();
+    }
+
+    @Test
+    void gitignoreLines() throws Exception {
+        assertThat(ValidatorFileUtils.readGitignoreLines(root.toFile())).isEmpty();
+
+        write(root, ".gitignore", "target/\n*.log\n");
+        assertThat(ValidatorFileUtils.readGitignoreLines(root.toFile())).containsExactly("target/", "*.log");
+    }
+
+    @Test
+    void relativePathUsesForwardSlashes() {
+        assertThat(ValidatorFileUtils.relativePath(root.toFile(), root.resolve("src/main/A.java").toFile()))
+                .isEqualTo("src/main/A.java");
+    }
+
+    @Test
+    void testSourceDirectoriesAtAnyDepth() {
+        assertThat(ValidatorFileUtils.isTestSourceDirectory(root.toFile(), root.resolve("src/test").toFile())).isTrue();
+        assertThat(ValidatorFileUtils.isTestSourceDirectory(root.toFile(), root.resolve("src/test/java").toFile())).isTrue();
+        assertThat(ValidatorFileUtils.isTestSourceDirectory(root.toFile(), root.resolve("module-a/src/test").toFile())).isTrue();
+        assertThat(ValidatorFileUtils.isTestSourceDirectory(root.toFile(), root.resolve("src/main").toFile())).isFalse();
+        assertThat(ValidatorFileUtils.isTestSourceDirectory(root.toFile(), root.resolve("src/testing").toFile())).isFalse();
+    }
+}

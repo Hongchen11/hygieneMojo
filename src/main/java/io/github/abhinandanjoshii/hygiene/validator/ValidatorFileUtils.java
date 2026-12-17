@@ -10,21 +10,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 
-/**
- * Internal filesystem utilities shared across validators.
- *
- * <p>Centralises skip-directory logic, file extension matching, and file reading
- * so each validator does not duplicate these concerns.</p>
- *
- * @since 0.3.0
- */
 final class ValidatorFileUtils {
-
-    /**
-     * Built-in directories never descended into during any scan.
-     * Merged with {@link io.github.abhinandanjoshii.hygiene.model.HygieneConfiguration#getAdditionalSkipDirectories()}
-     * at runtime via {@link #shouldSkipDirectory(File, ValidationContext)}.
-     */
     static final Set<String> DEFAULT_SKIP_DIRS = Set.of(
             "target",
             ".git",
@@ -33,31 +19,14 @@ final class ValidatorFileUtils {
             "node_modules"
     );
 
-    private ValidatorFileUtils() {
-        // utility class — no instantiation
-    }
+    private ValidatorFileUtils() {}
 
-    /**
-     * Returns {@code true} if {@code dir} should not be descended into,
-     * considering both built-in defaults and user-configured additional directories.
-     *
-     * @param dir     a directory file
-     * @param context the validation context carrying user configuration
-     * @return {@code true} if the directory should be skipped
-     */
     static boolean shouldSkipDirectory(File dir, ValidationContext context) {
         if (DEFAULT_SKIP_DIRS.contains(dir.getName())) return true;
         List<String> extra = context.getConfiguration().getAdditionalSkipDirectories();
         return extra != null && extra.contains(dir.getName());
     }
 
-    /**
-     * Returns {@code true} if {@code fileName} ends with any of the given {@code extensions}.
-     *
-     * @param fileName   filename to test
-     * @param extensions set of extensions including leading dot (e.g. {@code .java})
-     * @return {@code true} if matched
-     */
     static boolean hasExtension(String fileName, Set<String> extensions) {
         for (String ext : extensions) {
             if (fileName.endsWith(ext)) return true;
@@ -65,13 +34,20 @@ final class ValidatorFileUtils {
         return false;
     }
 
-    /**
-     * Reads all lines from {@code file}, returning an empty list on any I/O error.
-     * Binary files that trigger {@link MalformedInputException} are silently skipped.
-     *
-     * @param file file to read
-     * @return list of lines, or empty list on failure
-     */
+    static String relativePath(File root, File file) {
+        if (root == null) return file.getPath().replace(File.separatorChar, '/');
+        return root.toPath().toAbsolutePath().normalize()
+                .relativize(file.toPath().toAbsolutePath().normalize())
+                .toString()
+                .replace(File.separatorChar, '/');
+    }
+
+    // src/test at any depth so module test dirs are skipped when scanning from the reactor root
+    static boolean isTestSourceDirectory(File projectRoot, File directory) {
+        String rel = "/" + relativePath(projectRoot, directory) + "/";
+        return rel.contains("/src/test/");
+    }
+
     static List<String> readLinesSilently(File file) {
         try {
             return Files.readAllLines(file.toPath());
@@ -82,13 +58,6 @@ final class ValidatorFileUtils {
         }
     }
 
-    /**
-     * Reads {@code .gitignore} lines from the project root.
-     * Returns an empty list if the file does not exist or cannot be read.
-     *
-     * @param projectRoot project base directory
-     * @return list of raw gitignore lines, or empty list
-     */
     static List<String> readGitignoreLines(File projectRoot) {
         File gitignore = new File(projectRoot, ".gitignore");
         if (!gitignore.exists() || !gitignore.isFile()) {

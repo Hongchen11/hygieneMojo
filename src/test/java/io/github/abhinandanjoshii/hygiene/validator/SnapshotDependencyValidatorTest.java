@@ -1,0 +1,80 @@
+package io.github.abhinandanjoshii.hygiene.validator;
+
+import io.github.abhinandanjoshii.hygiene.model.Finding;
+import io.github.abhinandanjoshii.hygiene.model.FindingLocation;
+import io.github.abhinandanjoshii.hygiene.model.Severity;
+import org.apache.maven.model.Dependency;
+import org.apache.maven.project.MavenProject;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Path;
+import java.util.List;
+
+import static io.github.abhinandanjoshii.hygiene.TestProjects.context;
+import static io.github.abhinandanjoshii.hygiene.TestProjects.dependency;
+import static io.github.abhinandanjoshii.hygiene.TestProjects.locationIn;
+import static io.github.abhinandanjoshii.hygiene.TestProjects.project;
+import static org.assertj.core.api.Assertions.assertThat;
+
+class SnapshotDependencyValidatorTest {
+
+    @TempDir
+    Path root;
+
+    private final SnapshotDependencyValidator validator = new SnapshotDependencyValidator();
+
+    private List<Finding> run(Dependency... deps) {
+        MavenProject project = project(root);
+        for (Dependency d : deps) project.getModel().addDependency(d);
+        return validator.validate(context(project));
+    }
+
+    @Test
+    void noDependenciesNoFindings() {
+        assertThat(run()).isEmpty();
+    }
+
+    @Test
+    void releaseDependenciesPass() {
+        assertThat(run(
+                dependency("org.slf4j", "slf4j-api", "2.0.16"),
+                dependency("com.google.guava", "guava", "33.0.0-jre")
+        )).isEmpty();
+    }
+
+    @Test
+    void snapshotDependencyIsError() {
+        List<Finding> findings = run(dependency("com.example", "lib", "1.0.0-SNAPSHOT"));
+
+        assertThat(findings).singleElement().satisfies(f -> {
+            assertThat(f.severity()).isEqualTo(Severity.ERROR);
+            assertThat(f.ruleId()).isEqualTo("HM-DEP-001");
+            assertThat(f.message()).contains("com.example:lib:1.0.0-SNAPSHOT");
+            assertThat(f.location()).isEqualTo(FindingLocation.file("pom.xml"));
+        });
+    }
+
+    @Test
+    void everySnapshotIsReported() {
+        assertThat(run(
+                dependency("com.example", "a", "1.0-SNAPSHOT"),
+                dependency("com.example", "b", "2.0"),
+                dependency("com.example", "c", "3.0-SNAPSHOT")
+        )).hasSize(2);
+    }
+
+    @Test
+    void nullVersionDoesNotCrash() {
+        assertThat(run(dependency("com.example", "managed", null))).isEmpty();
+    }
+
+    @Test
+    void usesPomLineWhenModelTracksLocations() {
+        Dependency dep = dependency("com.example", "lib", "1.0.0-SNAPSHOT");
+        dep.setLocation("version", locationIn(root.resolve("pom.xml"), 27));
+
+        assertThat(run(dep)).singleElement()
+                .satisfies(f -> assertThat(f.location()).isEqualTo(FindingLocation.at("pom.xml", 27)));
+    }
+}

@@ -1,0 +1,10 @@
+target/
+.env
+*.class
+*.log
+*.iml
+.idea/
+*.pem
+*.key
+application-local.properties
+application-local.yml

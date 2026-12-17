@@ -8,9 +8,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
 
-// TODO : Add Javadocs to each
 public final class JavaVersionConsistencyValidator implements HygieneValidator {
 
+    private static final String RULE_ID = "HM-BLD-001";
     private static final String PROP_SOURCE  = "maven.compiler.source";
     private static final String PROP_TARGET  = "maven.compiler.target";
     private static final String PROP_RELEASE = "maven.compiler.release";
@@ -36,7 +36,8 @@ public final class JavaVersionConsistencyValidator implements HygieneValidator {
                     getClass().getSimpleName(),
                     "No Java version properties found in pom.xml."
                             + " Consider declaring <maven.compiler.release>21</maven.compiler.release>"
-                            + " (or source/target) to ensure consistent bytecode across environments."
+                            + " (or source/target) to ensure consistent bytecode across environments.",
+                    RULE_ID, PomLocations.pom(context)
             ));
             return List.copyOf(findings);
         }
@@ -47,7 +48,8 @@ public final class JavaVersionConsistencyValidator implements HygieneValidator {
                     getClass().getSimpleName(),
                     "Java version mismatch: maven.compiler.source=" + source
                             + " but maven.compiler.target=" + target
-                            + " â€” these must match to produce consistent bytecode."
+                            + " — these must match to produce consistent bytecode.",
+                    RULE_ID, PomLocations.pom(context)
             ));
         }
 
@@ -58,7 +60,8 @@ public final class JavaVersionConsistencyValidator implements HygieneValidator {
                         getClass().getSimpleName(),
                         "Java version mismatch: java.version=" + java
                                 + " but maven.compiler.source=" + source
-                                + " â€” align these to avoid unexpected bytecode version."
+                                + " — align these to avoid unexpected bytecode version.",
+                    RULE_ID, PomLocations.pom(context)
                 ));
             }
             if (target != null && !java.equals(target)) {
@@ -67,7 +70,8 @@ public final class JavaVersionConsistencyValidator implements HygieneValidator {
                         getClass().getSimpleName(),
                         "Java version mismatch: java.version=" + java
                                 + " but maven.compiler.target=" + target
-                                + " â€” align these to avoid unexpected bytecode version."
+                                + " — align these to avoid unexpected bytecode version.",
+                    RULE_ID, PomLocations.pom(context)
                 ));
             }
         }
@@ -79,8 +83,9 @@ public final class JavaVersionConsistencyValidator implements HygieneValidator {
                         getClass().getSimpleName(),
                         "Java version mismatch: maven.compiler.release=" + release
                                 + " but maven.compiler.source=" + source
-                                + " â€” when using 'release', source and target are redundant."
-                                + " Remove them or align values."
+                                + " — when using 'release', source and target are redundant."
+                                + " Remove them or align values.",
+                    RULE_ID, PomLocations.pom(context)
                 ));
             }
             if (target != null && !release.equals(target)) {
@@ -89,8 +94,9 @@ public final class JavaVersionConsistencyValidator implements HygieneValidator {
                         getClass().getSimpleName(),
                         "Java version mismatch: maven.compiler.release=" + release
                                 + " but maven.compiler.target=" + target
-                                + " â€” when using 'release', source and target are redundant."
-                                + " Remove them or align values."
+                                + " — when using 'release', source and target are redundant."
+                                + " Remove them or align values.",
+                    RULE_ID, PomLocations.pom(context)
                 ));
             }
         }
@@ -98,11 +104,10 @@ public final class JavaVersionConsistencyValidator implements HygieneValidator {
         return List.copyOf(findings);
     }
 
-
     private static String normalize(String raw) {
         if (raw == null || raw.isBlank()) return null;
         String trimmed = raw.trim();
-        // Normalise "1.8" -> "8", "1.11" -> "11"  (old-style Java version naming)
+        // old-style naming: 1.8 -> 8
         if (trimmed.startsWith("1.") && trimmed.length() > 2) {
             return trimmed.substring(2);
         }

@@ -6,7 +6,10 @@ import io.github.abhinandanjoshii.hygiene.model.Severity;
 import io.github.abhinandanjoshii.hygiene.model.ValidationContext;
 import io.github.abhinandanjoshii.hygiene.report.HygieneReport;
 import io.github.abhinandanjoshii.hygiene.report.HygieneReportWriter;
+import io.github.abhinandanjoshii.hygiene.report.SarifReportWriter;
+import io.github.abhinandanjoshii.hygiene.validator.ConventionalCommitValidator;
 import io.github.abhinandanjoshii.hygiene.validator.DependencyVersionPinningValidator;
+import io.github.abhinandanjoshii.hygiene.validator.DuplicateDependencyValidator;
 import io.github.abhinandanjoshii.hygiene.validator.FileExistenceValidator;
 import io.github.abhinandanjoshii.hygiene.validator.GitignoreValidator;
 import io.github.abhinandanjoshii.hygiene.validator.HardcodedSecretValidator;
@@ -14,12 +17,17 @@ import io.github.abhinandanjoshii.hygiene.validator.HygieneValidator;
 import io.github.abhinandanjoshii.hygiene.validator.JavaVersionConsistencyValidator;
 import io.github.abhinandanjoshii.hygiene.validator.LargeFileValidator;
 import io.github.abhinandanjoshii.hygiene.validator.MergeConflictValidator;
+import io.github.abhinandanjoshii.hygiene.validator.PluginVersionPinningValidator;
 import io.github.abhinandanjoshii.hygiene.validator.SensitiveFileValidator;
 import io.github.abhinandanjoshii.hygiene.validator.SnapshotDependencyValidator;
 import io.github.abhinandanjoshii.hygiene.validator.SystemOutValidator;
 import io.github.abhinandanjoshii.hygiene.validator.TodoCommentValidator;
+import io.github.abhinandanjoshii.hygiene.validator.ValidationScope;
+import org.apache.maven.execution.MavenSession;
 import org.apache.maven.plugin.AbstractMojo;
 import org.apache.maven.plugin.MojoFailureException;
+import org.apache.maven.plugin.descriptor.PluginDescriptor;
+import org.apache.maven.plugins.annotations.LifecyclePhase;
 import org.apache.maven.plugins.annotations.Mojo;
 import org.apache.maven.plugins.annotations.Parameter;
 import org.apache.maven.project.MavenProject;
@@ -29,63 +37,16 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Entry point for the {@code hygiene:check} goal.
- *
- * <p>Runs all registered {@link HygieneValidator} implementations, collects
- * {@link Finding} results, prints a structured report, writes
- * {@code target/hygiene-report.json}, and enforces the build-failure policy.</p>
- *
- * <h2>Full pom.xml configuration reference</h2>
- * <pre>{@code
- * <plugin>
- *   <groupId>io.github.abhinandanjoshii</groupId>
- *   <artifactId>hygiene-maven-plugin</artifactId>
- *   <version>0.4.0</version>
- *   <configuration>
- *     <failOnError>true</failOnError>
- *     <failOnWarning>false</failOnWarning>
- *     <skip>false</skip>
- *     <maxFileSizeMb>10</maxFileSizeMb>
- *     <todoThreshold>20</todoThreshold>
- *     <generateReport>true</generateReport>
- *     <additionalScannedExtensions>
- *       <extension>.tf</extension>
- *       <extension>.sh</extension>
- *     </additionalScannedExtensions>
- *     <additionalSensitiveFilenames>
- *       <filename>db-credentials.conf</filename>
- *     </additionalSensitiveFilenames>
- *     <additionalSensitiveExtensions>
- *       <extension>.vault</extension>
- *     </additionalSensitiveExtensions>
- *     <readmeCandidates>
- *       <candidate>README.md</candidate>
- *       <candidate>README.rst</candidate>
- *     </readmeCandidates>
- *     <licenseCandidates>
- *       <candidate>LICENSE</candidate>
- *       <candidate>COPYING</candidate>
- *     </licenseCandidates>
- *     <additionalSkipDirectories>
- *       <directory>.terraform</directory>
- *     </additionalSkipDirectories>
- *     <additionalRequiredGitignorePatterns>
- *       <pattern>*.tfstate</pattern>
- *     </additionalRequiredGitignorePatterns>
- *   </configuration>
- * </plugin>
- * }</pre>
- */
-@Mojo(name = "check", threadSafe = true)
+@Mojo(name = "check", defaultPhase = LifecyclePhase.VALIDATE, threadSafe = true)
 public class HygieneMojo extends AbstractMojo {
-
-    // -------------------------------------------------------------------------
-    // Maven-injected fields
-    // -------------------------------------------------------------------------
-
     @Parameter(defaultValue = "${project}", readonly = true, required = true)
     private MavenProject project;
+
+    @Parameter(defaultValue = "${session}", readonly = true)
+    private MavenSession session;
+
+    @Parameter(defaultValue = "${plugin}", readonly = true)
+    private PluginDescriptor plugin;
 
     @Parameter(defaultValue = "${project.build.directory}", readonly = true)
     private File buildDirectory;
@@ -93,20 +54,20 @@ public class HygieneMojo extends AbstractMojo {
     @Parameter(property = "hygiene.maxFileSizeMb", defaultValue = "10")
     private int maxFileSizeMb;
 
-    /** When {@code true}, any ERROR finding fails the build. Default: {@code true}. */
     @Parameter(property = "hygiene.failOnError", defaultValue = "true")
     private boolean failOnError;
 
-    /** When {@code true}, any WARNING finding also fails the build. Default: {@code false}. */
     @Parameter(property = "hygiene.failOnWarning", defaultValue = "false")
     private boolean failOnWarning;
 
-    /** When {@code true}, skips all checks. */
     @Parameter(property = "hygiene.skip", defaultValue = "false")
     private boolean skip;
 
     @Parameter(property = "hygiene.generateReport", defaultValue = "true")
     private boolean generateReport;
+
+    @Parameter(property = "hygiene.generateSarif", defaultValue = "true")
+    private boolean generateSarif;
 
     @Parameter(property = "hygiene.todoThreshold", defaultValue = "20")
     private int todoThreshold;
@@ -132,6 +93,21 @@ public class HygieneMojo extends AbstractMojo {
     @Parameter
     private List<String> additionalRequiredGitignorePatterns = new ArrayList<>();
 
+    @Parameter(property = "hygiene.validateCommits", defaultValue = "false")
+    private boolean validateCommits;
+
+    @Parameter(property = "hygiene.commitCheckCount", defaultValue = "20")
+    private int commitCheckCount;
+
+    @Parameter
+    private List<String> allowedCommitTypes = new ArrayList<>();
+
+    @Parameter(property = "hygiene.entropyDetection", defaultValue = "true")
+    private boolean entropyDetection;
+
+    @Parameter(property = "hygiene.entropyThreshold", defaultValue = "4.5")
+    private double entropyThreshold;
+
     @Override
     public void execute() throws MojoFailureException {
         if (skip) {
@@ -143,6 +119,7 @@ public class HygieneMojo extends AbstractMojo {
                 .project(project)
                 .maxFileSizeMb(maxFileSizeMb)
                 .configuration(buildConfiguration())
+                .executionRoot(project.isExecutionRoot())
                 .build();
 
         List<Finding> allFindings = runValidators(context);
@@ -159,7 +136,24 @@ public class HygieneMojo extends AbstractMojo {
             HygieneReportWriter.write(report, buildDirectory, getLog());
         }
 
+        if (generateSarif) {
+            SarifReportWriter.write(allFindings, pluginVersion(), buildDirectory,
+                    project.getBasedir(), sourceRoot(), getLog());
+        }
+
         enforcePolicy(allFindings);
+    }
+
+    private String pluginVersion() {
+        return plugin != null ? plugin.getVersion() : "unknown";
+    }
+
+    // the reactor root, which is the repo root when maven runs from the top in ci
+    private File sourceRoot() {
+        if (session != null && session.getExecutionRootDirectory() != null) {
+            return new File(session.getExecutionRootDirectory());
+        }
+        return project.getBasedir();
     }
 
     private HygieneConfiguration buildConfiguration() {
@@ -172,14 +166,21 @@ public class HygieneMojo extends AbstractMojo {
         cfg.setAdditionalSkipDirectories(additionalSkipDirectories);
         cfg.setAdditionalRequiredGitignorePatterns(additionalRequiredGitignorePatterns);
         cfg.setTodoThreshold(todoThreshold);
+        cfg.setValidateCommits(validateCommits);
+        cfg.setCommitCheckCount(commitCheckCount);
+        cfg.setAllowedCommitTypes(allowedCommitTypes);
+        cfg.setEntropyDetection(entropyDetection);
+        cfg.setEntropyThreshold(entropyThreshold);
         return cfg;
     }
 
-    private List<HygieneValidator> buildValidators() {
+    List<HygieneValidator> buildValidators() {
         return List.of(
                 new FileExistenceValidator(),
                 new SnapshotDependencyValidator(),
                 new DependencyVersionPinningValidator(),
+                new DuplicateDependencyValidator(),
+                new PluginVersionPinningValidator(),
                 new JavaVersionConsistencyValidator(),
                 new LargeFileValidator(),
                 new MergeConflictValidator(),
@@ -187,13 +188,19 @@ public class HygieneMojo extends AbstractMojo {
                 new SensitiveFileValidator(),
                 new GitignoreValidator(),
                 new SystemOutValidator(),
-                new TodoCommentValidator()
+                new TodoCommentValidator(),
+                new ConventionalCommitValidator()
         );
     }
 
-    private List<Finding> runValidators(ValidationContext context) {
+    List<Finding> runValidators(ValidationContext context) {
         List<Finding> all = new ArrayList<>();
         for (HygieneValidator validator : buildValidators()) {
+            if (validator.scope() == ValidationScope.ROOT_ONLY && !context.isExecutionRoot()) {
+                getLog().debug("HygieneMojo: skipping " + validator.getClass().getSimpleName()
+                        + " in module, it runs once at the reactor root");
+                continue;
+            }
             try {
                 all.addAll(validator.validate(context));
             } catch (Exception e) {
@@ -206,9 +213,9 @@ public class HygieneMojo extends AbstractMojo {
 
     private void printReport(List<Finding> findings) {
         getLog().info("");
-        getLog().info("â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€");
+        getLog().info("──────────────────────────────────────────");
         getLog().info("  HygieneMojo Report");
-        getLog().info("â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€");
+        getLog().info("──────────────────────────────────────────");
 
         if (findings.isEmpty()) {
             getLog().info("  All hygiene checks passed.");
@@ -226,10 +233,10 @@ public class HygieneMojo extends AbstractMojo {
         long warnings = findings.stream().filter(f -> f.severity() == Severity.WARNING).count();
         long infos    = findings.stream().filter(f -> f.severity() == Severity.INFO).count();
 
-        getLog().info("â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€");
+        getLog().info("──────────────────────────────────────────");
         getLog().info(String.format("  Summary: %d error(s)  %d warning(s)  %d info(s)",
                 errors, warnings, infos));
-        getLog().info("â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€");
+        getLog().info("──────────────────────────────────────────");
         getLog().info("");
     }
 
@@ -239,13 +246,13 @@ public class HygieneMojo extends AbstractMojo {
 
         if (failOnError && hasErrors) {
             throw new MojoFailureException(
-                    "HygieneMojo: build failed â€” ERROR-level hygiene violations detected. "
+                    "HygieneMojo: build failed — ERROR-level hygiene violations detected. "
                             + "Review the findings above and resolve them before releasing."
             );
         }
         if (failOnWarning && hasWarnings) {
             throw new MojoFailureException(
-                    "HygieneMojo: build failed â€” WARNING-level hygiene violations detected "
+                    "HygieneMojo: build failed — WARNING-level hygiene violations detected "
                             + "(failOnWarning=true). Review the findings above."
             );
         }

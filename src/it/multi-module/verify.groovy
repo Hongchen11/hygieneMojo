@@ -1,0 +1,32 @@
+import groovy.json.JsonSlurper
+
+def log = new File(basedir, 'build.log').text
+assert log.contains('BUILD SUCCESS')
+
+def json = new JsonSlurper()
+def root = json.parse(new File(basedir, 'target/hygiene-report.json'))
+def moduleA = json.parse(new File(basedir, 'module-a/target/hygiene-report.json'))
+def moduleB = json.parse(new File(basedir, 'module-b/target/hygiene-report.json'))
+
+def repoWide = ['FileExistenceValidator', 'GitignoreValidator', 'HardcodedSecretValidator',
+                'SensitiveFileValidator', 'LargeFileValidator', 'MergeConflictValidator',
+                'TodoCommentValidator', 'SystemOutValidator', 'ConventionalCommitValidator']
+
+// modules have no README/LICENSE/.gitignore, so if repo-wide checks ran there they would complain
+[moduleA, moduleB].each { report ->
+    assert report.findings.every { !(it.validator in repoWide) } : "repo-wide check ran in a module: ${report.findings}"
+}
+
+// the root ran the repo-wide checks and found nothing, test resources included
+assert root.findings.every { it.ruleId != 'HM-SEC-001' }
+assert root.findings.every { it.ruleId != 'HM-GOV-001' && it.ruleId != 'HM-GOV-002' }
+
+assert moduleA.findings.every { it.ruleId != 'HM-DEP-001' }
+assert moduleB.findings.count { it.ruleId == 'HM-DEP-001' } == 1
+
+// sarif paths are relative to the reactor root so code scanning can find the file
+def sarifB = json.parse(new File(basedir, 'module-b/target/hygiene-report.sarif'))
+def snapshot = sarifB.runs[0].results.find { it.ruleId == 'HM-DEP-001' }
+assert snapshot.locations[0].physicalLocation.artifactLocation.uri == 'module-b/pom.xml'
+
+return true
