@@ -37,7 +37,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Double-encoded em dashes and box-drawing characters in console output.
 - Test-source directories inside modules (`module/src/test`) are now skipped when scanning from the reactor root.
 
-## [0.4.0]
+## [0.4.0] - not published to Maven Central
 
 - `SystemOutValidator` and `TodoCommentValidator`.
 - `JavaVersionConsistencyValidator` and `DependencyVersionPinningValidator`.
