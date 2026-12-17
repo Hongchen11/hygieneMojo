@@ -15,6 +15,9 @@ public final class HygieneConfiguration {
     private List<String> additionalSkipDirectories          = new ArrayList<>();
     private List<String> additionalRequiredGitignorePatterns = new ArrayList<>();
     private int todoThreshold = 20;
+    private boolean validateCommits = false;
+    private int commitCheckCount = 20;
+    private List<String> allowedCommitTypes = new ArrayList<>();
 
     public List<String> getAdditionalScannedExtensions() {
         return Collections.unmodifiableList(additionalScannedExtensions);
@@ -78,6 +81,31 @@ public final class HygieneConfiguration {
 
     public void setTodoThreshold(int v) {
         this.todoThreshold = v;
+    }
+
+    public boolean isValidateCommits() {
+        return validateCommits;
+    }
+
+    public void setValidateCommits(boolean v) {
+        this.validateCommits = v;
+    }
+
+    public int getCommitCheckCount() {
+        return commitCheckCount;
+    }
+
+    public void setCommitCheckCount(int v) {
+        if (v < 1) throw new IllegalArgumentException("commitCheckCount must be >= 1, got: " + v);
+        this.commitCheckCount = v;
+    }
+
+    public List<String> getAllowedCommitTypes() {
+        return Collections.unmodifiableList(allowedCommitTypes);
+    }
+
+    public void setAllowedCommitTypes(List<String> v) {
+        this.allowedCommitTypes = v != null ? new ArrayList<>(v) : new ArrayList<>();
     }
 
     public static Set<String> merge(Set<String> defaults, List<String> additional) {
