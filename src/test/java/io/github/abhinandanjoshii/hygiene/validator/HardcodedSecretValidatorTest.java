@@ -86,4 +86,87 @@ class HardcodedSecretValidatorTest {
         cfg.setAdditionalScannedExtensions(List.of(".tf"));
         assertThat(validator.validate(context(root, cfg))).hasSize(1);
     }
+
+    @Test
+    void highEntropyValueIsWarning() throws Exception {
+        write(root, "app.properties", "client.credential = " + EntropyUtilsTest.RANDOM_40 + "\n");
+
+        assertThat(validator.validate(context(root))).singleElement().satisfies(f -> {
+            assertThat(f.severity()).isEqualTo(Severity.WARNING);
+            assertThat(f.ruleId()).isEqualTo("HM-SEC-002");
+            assertThat(f.message()).contains("bits/char").doesNotContain(EntropyUtilsTest.RANDOM_40);
+            assertThat(f.location()).isEqualTo(FindingLocation.at("app.properties", 1));
+        });
+    }
+
+    @Test
+    void lowEntropyValueIsNotFlagged() throws Exception {
+        write(root, "app.properties", "greeting = ThisIsJustAVeryLongCamelCaseIdentifierName\n");
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @Test
+    void regexHitIsNotReportedTwice() throws Exception {
+        write(root, "app.properties", "api_key=" + EntropyUtilsTest.RANDOM_40 + "\n");
+
+        assertThat(validator.validate(context(root))).singleElement()
+                .satisfies(f -> assertThat(f.severity()).isEqualTo(Severity.ERROR));
+    }
+
+    @Test
+    void entropyDetectionCanBeDisabled() throws Exception {
+        write(root, "app.properties", "client.credential = " + EntropyUtilsTest.RANDOM_40 + "\n");
+        HygieneConfiguration cfg = new HygieneConfiguration();
+        cfg.setEntropyDetection(false);
+
+        assertThat(validator.validate(context(root, cfg))).isEmpty();
+    }
+
+    @Test
+    void thresholdIsConfigurable() throws Exception {
+        write(root, "app.properties", "client.credential = " + EntropyUtilsTest.RANDOM_32 + "\n");
+        HygieneConfiguration strict = new HygieneConfiguration();
+        strict.setEntropyThreshold(5.5);
+
+        assertThat(validator.validate(context(root))).hasSize(1);
+        assertThat(validator.validate(context(root, strict))).isEmpty();
+    }
+
+    @Test
+    void lineWithoutAssignmentIsIgnored() throws Exception {
+        write(root, "notes.json", "[\"" + EntropyUtilsTest.RANDOM_40 + "\"]\n");
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @Test
+    void lockfilesAreNotEntropyScanned() throws Exception {
+        write(root, "package-lock.json", "\"integrity\": \"sha512-" + EntropyUtilsTest.RANDOM_40 + "\"\n");
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @Test
+    void uuidValueIsNotFlagged() throws Exception {
+        write(root, "app.yml", "instance-id: " + EntropyUtilsTest.UUID + "\n");
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @Test
+    void hexDigestIsFlaggedAsPossibleSecret() throws Exception {
+        write(root, "app.properties", "signing.digest=" + EntropyUtilsTest.HEX_40 + "\n");
+
+        assertThat(validator.validate(context(root))).singleElement()
+                .satisfies(f -> assertThat(f.ruleId()).isEqualTo("HM-SEC-002"));
+    }
+
+    @Test
+    void assignedValueTakesTextAfterFirstSeparator() {
+        assertThat(HardcodedSecretValidator.assignedValue("a.b = c:d")).isEqualTo(" c:d");
+        assertThat(HardcodedSecretValidator.assignedValue("key: v=1")).isEqualTo(" v=1");
+        assertThat(HardcodedSecretValidator.assignedValue("no separator")).isNull();
+        assertThat(HardcodedSecretValidator.assignedValue("trailing=")).isNull();
+    }
 }

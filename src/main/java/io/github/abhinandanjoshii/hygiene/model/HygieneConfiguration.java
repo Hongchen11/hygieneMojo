@@ -18,6 +18,8 @@ public final class HygieneConfiguration {
     private boolean validateCommits = false;
     private int commitCheckCount = 20;
     private List<String> allowedCommitTypes = new ArrayList<>();
+    private boolean entropyDetection = true;
+    private double entropyThreshold = 4.5;
 
     public List<String> getAdditionalScannedExtensions() {
         return Collections.unmodifiableList(additionalScannedExtensions);
@@ -106,6 +108,23 @@ public final class HygieneConfiguration {
 
     public void setAllowedCommitTypes(List<String> v) {
         this.allowedCommitTypes = v != null ? new ArrayList<>(v) : new ArrayList<>();
+    }
+
+    public boolean isEntropyDetection() {
+        return entropyDetection;
+    }
+
+    public void setEntropyDetection(boolean v) {
+        this.entropyDetection = v;
+    }
+
+    public double getEntropyThreshold() {
+        return entropyThreshold;
+    }
+
+    public void setEntropyThreshold(double v) {
+        if (!(v > 0)) throw new IllegalArgumentException("entropyThreshold must be > 0, got: " + v);
+        this.entropyThreshold = v;
     }
 
     public static Set<String> merge(Set<String> defaults, List<String> additional) {
