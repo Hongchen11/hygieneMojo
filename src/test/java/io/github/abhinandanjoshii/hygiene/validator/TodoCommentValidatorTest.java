@@ -77,4 +77,18 @@ class TodoCommentValidatorTest {
         assertThat(validator.validate(context(root))).singleElement().satisfies(f ->
                 assertThat(f.message()).contains("com/acme/core: 3", "com/acme/web: 1"));
     }
+
+    @Test
+    void markersInsideOtherWordsDoNotCount() throws Exception {
+        write(root, "src/main/java/A.java", "class A {\n  boolean debug = true;\n  String xxxl = \"size\";\n}");
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @Test
+    void lowercaseWordsAreNotMarkers() throws Exception {
+        write(root, "docs/notes.md", "fixed a bug in the todo list\n");
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
 }

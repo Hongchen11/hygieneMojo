@@ -9,6 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 public class TodoCommentValidator implements HygieneValidator{
     private static final Set<String> SCANNED_EXTENSIONS = Set.of(
@@ -16,9 +17,9 @@ public class TodoCommentValidator implements HygieneValidator{
             ".json", ".md", ".sql", ".groovy", ".kt"
     );
 
-    private static final List<String> TODO_MARKERS = List.of(
-            "TODO", "FIXME", "HACK", "XXX", "NOSONAR" , "BUG"
-    );
+    // whole words only, otherwise BUG matches DEBUG and XXX matches xxxl
+    private static final Pattern TODO_MARKER =
+            Pattern.compile("\\b(TODO|FIXME|HACK|XXX|NOSONAR|BUG)\\b");
 
     @Override
     public List<Finding> validate(ValidationContext context) {
@@ -61,14 +62,10 @@ public class TodoCommentValidator implements HygieneValidator{
         String relativePath = ValidatorFileUtils.relativePath(projectRoot, file);
         String packageKey = derivePackageKey(relativePath);
 
-        for(String line : lines) {
-            String upper = line.toUpperCase();
-            for(String marker : TODO_MARKERS){
-                if(upper.contains(marker)){
-                    totalCount[0]++;
-                    packageCounts.merge(packageKey, 1, Integer::sum);
-                    break;
-                }
+        for (String line : lines) {
+            if (TODO_MARKER.matcher(line).find()) {
+                totalCount[0]++;
+                packageCounts.merge(packageKey, 1, Integer::sum);
             }
         }
     }
