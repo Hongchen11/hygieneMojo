@@ -12,11 +12,6 @@ import java.util.List;
 import java.util.Set;
 
 public final class MergeConflictValidator implements HygieneValidator {
-    private static final List<String> CONFLICT_MARKERS = List.of(
-            "<<<<<<<",
-            "=======",
-            ">>>>>>>"
-    );
 
     private static final Set<String> DEFAULT_SCANNED_EXTENSIONS = Set.of(
             ".java", ".xml", ".yml", ".yaml", ".properties",
@@ -53,23 +48,41 @@ public final class MergeConflictValidator implements HygieneValidator {
 
     private void scanFile(File projectRoot, File file, List<Finding> findings) {
         List<String> lines = ValidatorFileUtils.readLinesSilently(file);
+        boolean inConflict = false;
 
         for (int i = 0; i < lines.size(); i++) {
-            String line = lines.get(i);
-            for (String marker : CONFLICT_MARKERS) {
-                if (line.stripLeading().startsWith(marker)) {
-                    findings.add(Finding.of(
-                            Severity.ERROR,
-                            getClass().getSimpleName(),
-                            "Unresolved merge conflict marker at "
-                                    + file.getAbsolutePath() + ":" + (i + 1)
-                                    + " — '" + line.trim() + "'",
-                            "HM-SRC-001",
-                            FindingLocation.at(ValidatorFileUtils.relativePath(projectRoot, file), i + 1)
-                    ));
-                    break;
-                }
+            String line = lines.get(i).stripLeading();
+            boolean marker;
+            if (isMarker(line, '<')) {
+                marker = true;
+                inConflict = true;
+            } else if (isMarker(line, '>')) {
+                marker = true;
+                inConflict = false;
+            } else {
+                // a bare ======= is also a markdown heading underline, only trust it inside a block
+                marker = inConflict && (line.strip().equals("=======") || isMarker(line, '|'));
+            }
+
+            if (marker) {
+                findings.add(Finding.of(
+                        Severity.ERROR,
+                        getClass().getSimpleName(),
+                        "Unresolved merge conflict marker at "
+                                + file.getAbsolutePath() + ":" + (i + 1)
+                                + " — '" + line.trim() + "'",
+                        "HM-SRC-001",
+                        FindingLocation.at(ValidatorFileUtils.relativePath(projectRoot, file), i + 1)
+                ));
             }
         }
+    }
+
+    static boolean isMarker(String line, char c) {
+        if (line.length() < 7) return false;
+        for (int i = 0; i < 7; i++) {
+            if (line.charAt(i) != c) return false;
+        }
+        return line.length() == 7 || line.charAt(7) == ' ';
     }
 }

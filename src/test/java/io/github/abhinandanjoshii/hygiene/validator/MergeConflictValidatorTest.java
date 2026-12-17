@@ -80,4 +80,39 @@ class MergeConflictValidatorTest {
 
         assertThat(validator.validate(context(root))).isEmpty();
     }
+
+    @Test
+    void markdownSetextHeadingIsNotAConflict() throws Exception {
+        write(root, "README.md", "Install\n" + SEP + "\n\nrun mvn install\n");
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @Test
+    void longSeparatorLinesAreNotConflicts() throws Exception {
+        write(root, "app.properties", "=".repeat(40) + "\nkey=value\n");
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @Test
+    void diff3BaseMarkerIsReported() throws Exception {
+        write(root, "A.java", String.join("\n", OURS + " HEAD", "a", "|".repeat(7) + " base", "b", SEP, "c", THEIRS + " x"));
+
+        assertThat(validator.validate(context(root))).hasSize(4);
+    }
+
+    @Test
+    void strayClosingMarkerIsReported() throws Exception {
+        write(root, "A.java", "class A {}\n" + THEIRS + " feature\n");
+
+        assertThat(validator.validate(context(root))).hasSize(1);
+    }
+
+    @Test
+    void eightCharacterRunIsNotAMarker() throws Exception {
+        write(root, "notes.txt", "<".repeat(8) + "\n" + ">".repeat(8) + "\n");
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
 }
