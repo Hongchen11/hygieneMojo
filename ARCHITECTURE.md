@@ -1,10 +1,10 @@
-# HygieneMojo Plugin - Architecture & Project Plan
+# HygieneMojo Plugin - Architecture
 
 ## Overview
 
 HygieneMojo is an open-source Maven plugin designed to identify project hygiene, build-quality, and release-readiness issues in Maven projects.
 
-The plugin acts as a quality gate by analyzing project structure, metadata, dependencies, and build configuration before artifacts are released.
+The plugin acts as a quality gate by analyzing project structure, metadata, dependencies, source files, and build configuration before artifacts are released.
 
 ### Goal
 
@@ -17,22 +17,17 @@ mvn hygiene:check
 Example output:
 
 ```text
-README found ✓
-LICENSE found ✓
-No SNAPSHOT dependencies ✓
-No duplicate dependencies ✓
-
-BUILD SUCCESS
-```
-
-or
-
-```text
-README missing ⚠
-LICENSE missing ✗
-SNAPSHOT dependency detected ✗
-
-BUILD FAILED
+[INFO]   HygieneMojo Report
+[INFO] ──────────────────────────────────────────
+[WARNING]   [HM-GOV-002 FileExistenceValidator] LICENSE not found. Expected one of: [LICENSE, LICENSE.txt, LICENSE.md, COPYING]
+[WARNING]   [HM-DEP-004 DuplicateDependencyValidator] Duplicate dependency in <dependencies>: org.slf4j:slf4j-api:jar declared 2 times with versions [2.0.1, 2.0.9] — Maven keeps only the last declaration.
+[INFO]   [HM-DEP-005 PluginVersionPinningValidator] Plugin without explicit version: org.apache.maven.plugins:maven-jar-plugin — version is inherited from the Maven distribution and changes when Maven is upgraded.
+[WARNING]   [HM-DEP-005 PluginVersionPinningValidator] Plugin without explicit version: org.codehaus.mojo:exec-maven-plugin — Maven resolves whatever is newest, pin the version for reproducible builds.
+[INFO] ──────────────────────────────────────────
+[INFO]   Summary: 0 error(s)  3 warning(s)  1 info(s)
+[INFO] ──────────────────────────────────────────
+[INFO] HygieneMojo: report written to /work/demo/target/hygiene-report.json
+[INFO] HygieneMojo: SARIF report written to /work/demo/target/hygiene-report.sarif
 ```
 
 ---
@@ -43,11 +38,12 @@ Many Maven projects accumulate issues that are not caught by the standard build 
 
 * Missing documentation
 * Missing licensing information
-* SNAPSHOT dependencies in release builds
+* SNAPSHOT dependencies and version ranges in release builds
 * Missing plugin versions
 * Duplicate dependency declarations
 * Large accidentally committed files
-* Repository hygiene issues
+* Committed credentials and sensitive files
+* Unresolved merge conflict markers
 
 These issues often surface late in the release process and may impact maintainability, reproducibility, legal compliance, and build quality.
 
@@ -65,75 +61,13 @@ HygieneMojo aims to detect these issues early and provide clear, actionable feed
 
 ---
 
-# Initial Feature Set
+# Design Principles
 
-## v0.1
-
-Checks:
-
-* README existence
-* LICENSE existence
-
----
-
-## v0.2
-
-Checks:
-
-* SNAPSHOT dependency detection
-
----
-
-## v0.3
-
-Checks:
-
-* Large file detection
-
----
-
-## v0.4
-
-Checks:
-
-* Missing plugin version detection
-
----
-
-## v0.5
-
-Checks:
-
-* Duplicate dependency detection
-
----
-
-## v1.0
-
-Features:
-
-* Consolidated reporting
-* Severity classification
-* Configurable validation rules
-* CI/CD friendly output
-* Stable Maven Central release
-
----
-
-# Command Interface
-
-Primary goal:
-
-```bash
-mvn hygiene:check
-```
-
-Future goals:
-
-```bash
-mvn hygiene:report
-mvn hygiene:validate
-```
+* **Validators are pure.** A validator reads the project and returns findings. It never logs, never mutates shared state, and never decides the build outcome.
+* **Run everything, then decide.** Every validator runs before the build result is determined, so one execution shows every problem.
+* **No runtime dependencies.** The plugin ships with nothing beyond the Maven APIs (all `provided`). JSON and SARIF are written by hand.
+* **Local and deterministic.** No network calls, no telemetry. The only external process is `git`, and only when commit validation is enabled.
+* **Never echo secrets.** Secret findings report the file and line, never the value.
 
 ---
 
@@ -142,35 +76,62 @@ mvn hygiene:validate
 ## Execution Flow
 
 ```text
-Developer
+mvn hygiene:check   (or any build reaching the validate phase)
     |
     v
-mvn hygiene:check
+HygieneMojo.execute()
+    |
+    +-- skip=true? --> stop
     |
     v
-HygieneMojo
+Build HygieneConfiguration from @Parameter fields
     |
     v
-Build Project Context
+Build ValidationContext (project, config, maxFileSizeMb, executionRoot)
     |
     v
-Run Checkers
-    |
-    +--> README Checker
-    +--> License Checker
-    +--> Snapshot Checker
-    +--> Large File Checker
-    +--> Plugin Version Checker
-    +--> Dependency Checker
+For each registered HygieneValidator
+    |-- ROOT_ONLY validator in a non-root module? --> skip
+    |-- validate(context) --> List<Finding>
+    |-- exception? --> log it, continue with the next validator
     |
     v
-Collect Findings
+Print report to the Maven log
     |
     v
-Generate Report
+Write target/hygiene-report.json     (generateReport)
+Write target/hygiene-report.sarif    (generateSarif)
     |
     v
-Pass / Fail Build
+Enforce policy: failOnError / failOnWarning --> MojoFailureException
+```
+
+Reports are written before the policy is enforced, so a failed build still leaves both reports behind for CI to upload.
+
+## Package Layout
+
+```text
+io.github.abhinandanjoshii.hygiene
+├── HygieneMojo                     the `check` goal, orchestration and build policy
+├── model
+│   ├── Finding                     severity, validator, message, ruleId, location
+│   ├── FindingLocation             file path (module-relative) + optional line range
+│   ├── Severity                    INFO, WARNING, ERROR
+│   ├── HygieneConfiguration        user configuration handed to validators
+│   └── ValidationContext           project + configuration + executionRoot
+├── report
+│   ├── HygieneReport               findings + summary counts
+│   ├── HygieneReportWriter         target/hygiene-report.json
+│   ├── SarifReportWriter           target/hygiene-report.sarif
+│   └── Json                        string escaping shared by both writers
+└── validator
+    ├── HygieneValidator            the validator contract
+    ├── ValidationScope             ROOT_ONLY or PER_MODULE
+    ├── *Validator                  one class per policy concern (14)
+    ├── ValidatorFileUtils          directory skipping, file reading, relative paths
+    ├── PomModels                   access to the raw (pre-inheritance) pom
+    ├── PomLocations                pom line numbers for model elements
+    └── EntropyUtils                Shannon entropy for secret detection
 ```
 
 ---
@@ -179,122 +140,181 @@ Pass / Fail Build
 
 ## HygieneMojo
 
-Primary plugin entry point.
+The plugin entry point, registered as the `check` goal and bound to the `validate` phase by default.
 
 Responsibilities:
 
-* Receive execution request from Maven.
-* Build project context.
-* Execute all enabled checkers.
-* Aggregate findings.
-* Generate final report.
-* Determine build outcome.
+* Receive Maven-injected parameters and turn them into a `HygieneConfiguration`.
+* Build the `ValidationContext`.
+* Run every registered validator, honouring its scope.
+* Print findings. The Maven log level (INFO/WARN/ERROR) carries the severity, so the message itself doesn't repeat it.
+* Write the JSON and SARIF reports.
+* Fail the build according to `failOnError` and `failOnWarning`.
+
+Validators are registered explicitly in `buildValidators()`. There is no classpath scanning or SPI yet.
 
 ---
 
-## Project Context
+## ValidationContext
 
-Centralized representation of project information required by checkers.
+The single read-only object passed to every validator.
 
-Examples:
+* `getProject()`: the `MavenProject`, giving access to the effective model and the raw model.
+* `getProjectRoot()`: the module base directory.
+* `getConfiguration()`: the `HygieneConfiguration`.
+* `getMaxFileSizeMb()`: the large-file threshold.
+* `isExecutionRoot()`: whether this module is where Maven was started (see Multi-Module Builds).
 
-* Project root directory
-* pom.xml metadata
-* Dependency information
-* Plugin information
-* Build configuration
-
-The context is created once and shared with all checkers.
+It is created once per module execution with a builder that validates its inputs.
 
 ---
 
-## Checkers
+## HygieneConfiguration
 
-Each checker is responsible for a single validation rule.
+Plain configuration holder populated by the mojo. Two conventions apply to list settings:
 
-Examples:
+* `additional*` lists **extend** a validator's built-in defaults, via `HygieneConfiguration.merge`.
+* `readmeCandidates` and `licenseCandidates` **replace** the defaults when non-empty, via `overrideOrDefault`.
 
-### README Checker
+Numeric setters reject invalid values (`commitCheckCount < 1`, `entropyThreshold <= 0`).
 
-Validates:
+---
 
-```text
-README.md exists
+## HygieneValidator
+
+```java
+public interface HygieneValidator {
+
+    List<Finding> validate(ValidationContext context);
+
+    default ValidationScope scope() {
+        return ValidationScope.PER_MODULE;
+    }
+}
 ```
 
----
-
-### License Checker
-
-Validates:
-
-```text
-LICENSE exists
-```
+Each validator handles exactly one policy concern and returns an immutable list of findings. It is easy to test in isolation: build a context around a temporary directory, call `validate`, and assert on the findings.
 
 ---
 
-### Snapshot Checker
+# Validators
 
-Validates:
+| Rule ID | Validator | Scope | Reads | Default severity |
+|---------|-----------|-------|-------|------------------|
+| `HM-GOV-001` | FileExistenceValidator (README) | root | filesystem | WARNING |
+| `HM-GOV-002` | FileExistenceValidator (LICENSE) | root | filesystem | WARNING |
+| `HM-GOV-003` | GitignoreValidator | root | `.gitignore` | WARNING / INFO |
+| `HM-DEP-001` | SnapshotDependencyValidator | module | effective model | ERROR |
+| `HM-DEP-002` | DependencyVersionPinningValidator (ranges) | module | effective model | ERROR |
+| `HM-DEP-003` | DependencyVersionPinningValidator (test scope) | module | effective model | WARNING |
+| `HM-DEP-004` | DuplicateDependencyValidator | module | raw model | WARNING |
+| `HM-DEP-005` | PluginVersionPinningValidator | module | raw + effective model | WARNING / INFO |
+| `HM-SEC-001` | HardcodedSecretValidator (regex) | root | source files | ERROR |
+| `HM-SEC-002` | HardcodedSecretValidator (entropy) | root | source files | WARNING |
+| `HM-SEC-003` | SensitiveFileValidator | root | filesystem + `.gitignore` | ERROR |
+| `HM-SRC-001` | MergeConflictValidator | root | source files | ERROR |
+| `HM-SRC-002` | SystemOutValidator | root | `*.java` | WARNING |
+| `HM-SRC-003` | TodoCommentValidator | root | source files | INFO / WARNING |
+| `HM-BLD-001` | JavaVersionConsistencyValidator | module | effective model properties | WARNING / INFO |
+| `HM-BLD-002` | LargeFileValidator | root | filesystem | WARNING |
+| `HM-SCM-001` | ConventionalCommitValidator (opt-in) | root | `git log` | WARNING / INFO |
+
+Rule IDs are stable identifiers. The prefix groups them by category: `GOV` governance, `DEP` dependencies, `SEC` security, `SRC` source, `BLD` build, `SCM` source control. New rules take the next free number in their category, and existing IDs are never reused.
+
+## Effective Model vs Raw Model
+
+Maven exposes two views of a pom:
+
+* The **effective model** (`project.getModel()`, `project.getDependencies()`) is the result after inheritance, interpolation and default injection. It is the right view for "what will the build actually use", such as SNAPSHOT versions or version ranges.
+* The **raw model** (`project.getOriginalModel()`, via `PomModels.raw`) is what the user actually wrote in this `pom.xml`.
+
+Two checks need the raw model, because the effective model hides the problem:
+
+* **Duplicate dependencies.** Maven merges duplicates and keeps only the last declaration, so the effective model never contains one.
+* **Missing plugin versions.** Maven fills in versions for lifecycle plugins and resolves the rest, so every effective plugin has a version.
+
+`PluginVersionPinningValidator` uses both views. It finds unversioned plugins in the raw model, then checks the effective `<pluginManagement>`:
+
+* A version managed by the user or a parent POM is fine.
+* A version supplied only by Maven's super POM or lifecycle bindings is reported as INFO, because it changes when Maven is upgraded.
+* Anything else is reported as WARNING.
+
+## File-Scanning Validators
+
+Validators that walk the tree share `ValidatorFileUtils`:
+
+* `target`, `.git`, `.idea`, `.mvn` and `node_modules` are always skipped, plus anything in `additionalSkipDirectories`.
+* `src/test` at any depth is skipped by the secret, console-output and TODO scans, because test fixtures legitimately contain fake credentials and debug output.
+* Files that can't be decoded as text (binaries) are skipped without an error.
+* Paths in findings are relative to the module root and always use `/`.
+
+## Secret Detection Pipeline
+
+`HardcodedSecretValidator` processes each line of each scanned file:
 
 ```text
-No SNAPSHOT dependencies exist
+line
+  |-- comment (//, #, *, <!--)?          --> skip
+  |-- placeholder (${, changeme, ...)?   --> skip
+  |-- regex pattern match?               --> ERROR HM-SEC-001, next line
+  |-- entropy enabled and not a lockfile?
+        take the value after the first '=' or ':'
+        find base64 runs >= 20 chars with entropy >= threshold
+        find hex runs    >= 20 chars with entropy >= threshold - 1.5
+        drop runs that look like character-set constants (6+ consecutive code points)
+        any left?                        --> WARNING HM-SEC-002 (one per line)
 ```
+
+Regex matches are high-confidence and fail the build. Entropy is probabilistic (it can flag hashes or other random-looking values), so it stays at WARNING. Note that a 20-character string can never exceed log2(20) ≈ 4.32 bits/char, so short IDs such as AWS key IDs rely on the regex.
+
+## Commit Validation
+
+`ConventionalCommitValidator` is disabled unless `validateCommits=true`. It runs `git log --no-merges --format=%s -n <count>` with `LC_ALL=C`, so git's messages are in English and can be parsed reliably. It returns a single INFO finding when the directory is not a git work tree or git is unavailable, and nothing for a repository with no commits yet. Git-generated `Merge ...` and `Revert "..."` subjects are ignored. The parsing is in a package-private method so it can be tested without a repository.
 
 ---
 
-### Large File Checker
+# Multi-Module Builds
 
-Validates:
+In a reactor build the mojo runs once per module. Repository-wide checks scan the whole tree from wherever they start, so running them in every module would repeat the same findings, and a module without its own README would report it as missing.
 
-```text
-Repository files remain within configured limits
-```
+Each validator therefore declares a `ValidationScope`:
 
----
-
-### Plugin Version Checker
-
-Validates:
+* `ROOT_ONLY`: runs only where `MavenProject.isExecutionRoot()` is true. These are the file existence, `.gitignore`, secret, sensitive-file, large-file, merge-conflict, `System.out`, TODO and commit validators.
+* `PER_MODULE`: runs in every module. These are the model checks: SNAPSHOTs, version ranges, test scope, duplicates, plugin versions and Java version.
 
 ```text
-Build plugins define explicit versions
+parent (execution root)      ROOT_ONLY + PER_MODULE   scans the whole tree, including modules
+├── module-a                 PER_MODULE only
+└── module-b                 PER_MODULE only
 ```
 
----
-
-### Dependency Checker
-
-Validates:
-
-```text
-Duplicate dependency declarations are not present
-```
+Running `mvn -pl module-b` from the root leaves the root project out of the reactor, so repository-wide checks don't run in that invocation.
 
 ---
 
 # Findings Model
 
-Checkers do not print output directly.
-
-Instead, each checker produces findings.
-
-Example:
-
-```text
-README missing
-Severity: WARNING
+```java
+public record Finding(
+        Severity severity,
+        String validatorName,
+        String message,
+        String ruleId,             // nullable
+        FindingLocation location   // nullable
+) {}
 ```
 
-or
+`Finding.of(...)` factories exist for 3, 4 and 5 arguments. Severity, validator name and message are required and must not be blank.
 
-```text
-SNAPSHOT dependency detected
-Severity: ERROR
+```java
+public record FindingLocation(String filePath, int startLine, int endLine) {}
 ```
 
-All findings are collected and reported centrally.
+* `FindingLocation.at(path, line)`: a single line.
+* `FindingLocation.range(path, start, end)`: a line range.
+* `FindingLocation.file(path)`: the whole file (`startLine == 0`), used for sensitive files, large files and pom-level findings without a line.
+
+Backslashes are normalized to `/` on construction. Dependency and plugin findings get real pom line numbers from Maven's input-location tracking (`PomLocations`). When an element was inherited, the location points at the parent pom that declared it.
 
 ---
 
@@ -302,78 +322,118 @@ All findings are collected and reported centrally.
 
 ## INFO
 
-Informational recommendations.
+Informational observations. Never fail the build.
 
-Examples:
-
-* Missing CONTRIBUTORS file
-* Suggested repository improvements
-
----
+Examples: TODO count below the threshold, a lifecycle plugin version supplied by Maven, missing recommended `.gitignore` patterns.
 
 ## WARNING
 
-Issues that should be addressed but do not necessarily block a build.
+Issues that should be addressed but do not block the build unless `failOnWarning=true`.
 
-Examples:
-
-* Missing README
-* Large file detected
-
----
+Examples: missing README or LICENSE, duplicate dependencies, large files, high-entropy strings, non-conventional commits.
 
 ## ERROR
 
-Issues that may impact release quality, legal compliance, or build reproducibility.
+Issues that affect release quality, security or reproducibility. They fail the build while `failOnError=true` (the default).
 
-Examples:
-
-* Missing LICENSE
-* SNAPSHOT dependencies in release builds
+Examples: SNAPSHOT dependencies, version ranges, hardcoded secrets, unignored sensitive files, merge conflict markers.
 
 ---
 
-# Reporting Strategy
+# Reporting
 
-All checks execute before the build result is determined.
+## Console
 
-Workflow:
+One line per finding in the format `[RULE-ID ValidatorName] message`, followed by a summary of counts.
 
-```text
-Run all checks
-Collect findings
-Generate summary
-Determine build outcome
+## JSON — `target/hygiene-report.json`
+
+```json
+{
+  "project": "com.example:demo:1.0.0",
+  "timestamp": "2026-12-17T10:00:00Z",
+  "passed": false,
+  "summary": { "errors": 1, "warnings": 0, "infos": 0 },
+  "findings": [
+    {
+      "severity": "ERROR",
+      "validator": "SnapshotDependencyValidator",
+      "ruleId": "HM-DEP-001",
+      "message": "SNAPSHOT dependency detected: ...",
+      "location": {"file": "pom.xml", "startLine": 27, "endLine": 27}
+    }
+  ]
+}
 ```
 
-Benefits:
+`passed` is true when there are no ERROR findings. `location` is omitted when a finding has none.
 
-* Complete visibility in a single execution
-* Reduced iteration cycles
-* Improved developer experience
+## SARIF 2.1.0 — `target/hygiene-report.sarif`
+
+Built for GitHub Code Scanning:
+
+* `tool.driver.version` is the plugin's own version, taken from the plugin descriptor.
+* `tool.driver.rules` lists each rule ID that occurs, once, with a name, short description and default level. Results refer to rules by `ruleIndex`.
+* Severities map to SARIF levels: ERROR → `error`, WARNING → `warning`, INFO → `note`.
+* Every result has a location, because Code Scanning rejects results without one. Findings without a file fall back to the module's `pom.xml`.
+* URIs are relative to the directory Maven was started from (`%SRCROOT%`), not to the module, so module findings resolve to the right file in the repository.
 
 ---
 
-# Configuration Strategy
+# Configuration
 
-Validation behavior should be configurable through plugin configuration.
-
-Potential configuration options:
-
-* Enabled checks
-* Disabled checks
-* Maximum file size
-* Severity overrides
-* Build failure policies
-
-Example:
+Every parameter has a `hygiene.*` property, so it can be set in the pom or on the command line. The full table is in the [README](README.md#configuration).
 
 ```xml
 <configuration>
-    <failOnWarning>false</failOnWarning>
     <failOnError>true</failOnError>
-    <maxFileSizeMb>100</maxFileSizeMb>
+    <failOnWarning>false</failOnWarning>
+    <maxFileSizeMb>10</maxFileSizeMb>
+    <entropyThreshold>4.5</entropyThreshold>
+    <validateCommits>false</validateCommits>
 </configuration>
+```
+
+---
+
+# Adding a Validator
+
+1. Implement `HygieneValidator` in the `validator` package and return `List.copyOf(findings)`.
+2. Pick a rule ID in the right category and pass it to `Finding.of(...)`, with a `FindingLocation` whenever there is a file to point at.
+3. Override `scope()` to return `ROOT_ONLY` if the check scans the repository rather than the module's model.
+4. Read the raw model through `PomModels.raw` if the check is about what the user wrote rather than what Maven resolved.
+5. Register it in `HygieneMojo.buildValidators()` and add its rule to the catalog in `SarifReportWriter`.
+6. Add a `*ValidatorTest` and, if it changes build behaviour, assertions in an integration test under `src/it`.
+7. Add it to the validator tables in the README and this document.
+
+---
+
+# Testing Strategy
+
+* **Unit tests** (`src/test`, JUnit Jupiter + AssertJ): one test class per validator, model class and report writer. Validators are tested against `@TempDir` projects built with the `TestProjects` helper. Report tests parse the output with Jackson (test scope only) to prove the JSON is valid.
+* **Integration tests** (`src/it`, `maven-invoker-plugin`): real Maven builds of fixture projects, checked by `verify.groovy`.
+  * `clean-project` passes with no findings.
+  * `dirty-project` fails, with every expected rule ID and correct SARIF locations.
+  * `multi-module` checks scoping and that SARIF paths are relative to the reactor root.
+
+  Violations such as conflict markers, secrets and `.env` are generated by `setup.groovy` at test time, so this repository never contains them.
+* **Coverage**: JaCoCo report at `target/site/jacoco`.
+* **Self-check**: CI installs the freshly built plugin and runs `hygiene:check` against this repository.
+
+```bash
+mvn verify    # unit tests + integration tests + coverage
+```
+
+---
+
+# Build and Release
+
+* Java 17 baseline (`maven.compiler.release=17`), Maven 3.6.3+.
+* CI (`.github/workflows/ci.yml`) runs `mvn clean install` on JDK 17 and 21. It then runs the self-check, uploads coverage to Codecov, and uploads the SARIF report to Code Scanning.
+* Source and javadoc jars, GPG signing and Central publishing are in the `release` profile, so normal builds need no signing key:
+
+```bash
+mvn clean deploy -P release
 ```
 
 ---
@@ -383,135 +443,50 @@ Example:
 ```text
 hygieneMojo
 │
+├── .github/workflows/ci.yml
 ├── src
-│   ├── main
-│   └── test
-│
-├── docs
+│   ├── main/java/io/github/abhinandanjoshii/hygiene
+│   │   ├── model
+│   │   ├── report
+│   │   └── validator
+│   ├── test/java/io/github/abhinandanjoshii/hygiene
+│   └── it
+│       ├── clean-project
+│       ├── dirty-project
+│       ├── multi-module
+│       └── settings.xml
 │
 ├── README.md
-├── LICENSE
+├── CHANGELOG.md
 ├── ARCHITECTURE.md
+├── LICENSE
 └── pom.xml
 ```
 
 ---
 
-# Development Roadmap
+# Release History
 
-## Milestone 1
+| Version | Highlights |
+|---------|------------|
+| 0.1 | Plugin skeleton, README/LICENSE, SNAPSHOT dependency and large file checks |
+| 0.2 | Merge conflict, hardcoded secret, sensitive file and `.gitignore` checks |
+| 0.3 | Interface-based validator pipeline, `Finding` and `Severity` model, configuration |
+| 0.4 | `System.out`, TODO, Java version and dependency pinning validators, JSON report |
+| 0.5 | Rule IDs and locations, SARIF, duplicate dependency, plugin version and commit validators, entropy detection, multi-module support, tests and CI |
 
-Project Foundation
-
-Deliverables:
-
-* Repository initialization
-* Architecture documentation
-* Project roadmap
-* Naming and branding decisions
-
----
-
-## Milestone 2
-
-Plugin Skeleton
-
-Deliverables:
-
-* Maven plugin packaging
-* Goal registration
-* Successful plugin execution
+See [CHANGELOG.md](CHANGELOG.md) for details.
 
 ---
 
-## Milestone 3
+# Roadmap
 
-Documentation Checks
-
-Deliverables:
-
-* README validation
-* LICENSE validation
-
----
-
-## Milestone 4
-
-Reporting Engine
-
-Deliverables:
-
-* Findings model
-* Report generation
-* Severity handling
-
----
-
-## Milestone 5
-
-Dependency Validation
-
-Deliverables:
-
-* SNAPSHOT detection
-* Duplicate dependency detection
-
----
-
-## Milestone 6
-
-Build Configuration Validation
-
-Deliverables:
-
-* Plugin version verification
-* Build configuration analysis
-
----
-
-## Milestone 7
-
-Repository Validation
-
-Deliverables:
-
-* Large file detection
-* Additional repository hygiene checks
-
----
-
-## Milestone 8
-
-Testing & Quality Assurance
-
-Deliverables:
-
-* Integration tests
-* Example projects
-* Validation scenarios
-
----
-
-## Milestone 9
-
-CI/CD Integration
-
-Deliverables:
-
-* GitHub Actions workflows
-* Automated verification pipeline
-
----
-
-## Milestone 10
-
-Release
-
-Deliverables:
-
-* Version 1.0.0
-* Maven Central publication
-* Public documentation
+* Repository compliance profiles and organization-wide policy packs
+* SBOM and license compliance validation
+* Release artifact governance
+* Custom rule definitions through a validator SPI
+* Per-rule severity overrides and suppressions
+* A Gradle port
 
 ---
 
