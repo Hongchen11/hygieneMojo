@@ -6,7 +6,9 @@ import io.github.abhinandanjoshii.hygiene.model.Severity;
 import io.github.abhinandanjoshii.hygiene.model.ValidationContext;
 import io.github.abhinandanjoshii.hygiene.report.HygieneReport;
 import io.github.abhinandanjoshii.hygiene.report.HygieneReportWriter;
+import io.github.abhinandanjoshii.hygiene.validator.ConventionalCommitValidator;
 import io.github.abhinandanjoshii.hygiene.validator.DependencyVersionPinningValidator;
+import io.github.abhinandanjoshii.hygiene.validator.DuplicateDependencyValidator;
 import io.github.abhinandanjoshii.hygiene.validator.FileExistenceValidator;
 import io.github.abhinandanjoshii.hygiene.validator.GitignoreValidator;
 import io.github.abhinandanjoshii.hygiene.validator.HardcodedSecretValidator;
@@ -14,6 +16,7 @@ import io.github.abhinandanjoshii.hygiene.validator.HygieneValidator;
 import io.github.abhinandanjoshii.hygiene.validator.JavaVersionConsistencyValidator;
 import io.github.abhinandanjoshii.hygiene.validator.LargeFileValidator;
 import io.github.abhinandanjoshii.hygiene.validator.MergeConflictValidator;
+import io.github.abhinandanjoshii.hygiene.validator.PluginVersionPinningValidator;
 import io.github.abhinandanjoshii.hygiene.validator.SensitiveFileValidator;
 import io.github.abhinandanjoshii.hygiene.validator.SnapshotDependencyValidator;
 import io.github.abhinandanjoshii.hygiene.validator.SystemOutValidator;
@@ -76,6 +79,21 @@ public class HygieneMojo extends AbstractMojo {
     @Parameter
     private List<String> additionalRequiredGitignorePatterns = new ArrayList<>();
 
+    @Parameter(property = "hygiene.validateCommits", defaultValue = "false")
+    private boolean validateCommits;
+
+    @Parameter(property = "hygiene.commitCheckCount", defaultValue = "20")
+    private int commitCheckCount;
+
+    @Parameter
+    private List<String> allowedCommitTypes = new ArrayList<>();
+
+    @Parameter(property = "hygiene.entropyDetection", defaultValue = "true")
+    private boolean entropyDetection;
+
+    @Parameter(property = "hygiene.entropyThreshold", defaultValue = "4.5")
+    private double entropyThreshold;
+
     @Override
     public void execute() throws MojoFailureException {
         if (skip) {
@@ -116,14 +134,21 @@ public class HygieneMojo extends AbstractMojo {
         cfg.setAdditionalSkipDirectories(additionalSkipDirectories);
         cfg.setAdditionalRequiredGitignorePatterns(additionalRequiredGitignorePatterns);
         cfg.setTodoThreshold(todoThreshold);
+        cfg.setValidateCommits(validateCommits);
+        cfg.setCommitCheckCount(commitCheckCount);
+        cfg.setAllowedCommitTypes(allowedCommitTypes);
+        cfg.setEntropyDetection(entropyDetection);
+        cfg.setEntropyThreshold(entropyThreshold);
         return cfg;
     }
 
-    private List<HygieneValidator> buildValidators() {
+    List<HygieneValidator> buildValidators() {
         return List.of(
                 new FileExistenceValidator(),
                 new SnapshotDependencyValidator(),
                 new DependencyVersionPinningValidator(),
+                new DuplicateDependencyValidator(),
+                new PluginVersionPinningValidator(),
                 new JavaVersionConsistencyValidator(),
                 new LargeFileValidator(),
                 new MergeConflictValidator(),
@@ -131,7 +156,8 @@ public class HygieneMojo extends AbstractMojo {
                 new SensitiveFileValidator(),
                 new GitignoreValidator(),
                 new SystemOutValidator(),
-                new TodoCommentValidator()
+                new TodoCommentValidator(),
+                new ConventionalCommitValidator()
         );
     }
 
