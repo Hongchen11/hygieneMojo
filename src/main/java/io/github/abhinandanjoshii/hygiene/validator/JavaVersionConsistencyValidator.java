@@ -8,9 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
 
-// TODO : Add Javadocs to each
 public final class JavaVersionConsistencyValidator implements HygieneValidator {
-
     private static final String PROP_SOURCE  = "maven.compiler.source";
     private static final String PROP_TARGET  = "maven.compiler.target";
     private static final String PROP_RELEASE = "maven.compiler.release";
@@ -98,11 +96,10 @@ public final class JavaVersionConsistencyValidator implements HygieneValidator {
         return List.copyOf(findings);
     }
 
-
     private static String normalize(String raw) {
         if (raw == null || raw.isBlank()) return null;
         String trimmed = raw.trim();
-        // Normalise "1.8" -> "8", "1.11" -> "11"  (old-style Java version naming)
+        // old-style naming: 1.8 -> 8
         if (trimmed.startsWith("1.") && trimmed.length() > 2) {
             return trimmed.substring(2);
         }

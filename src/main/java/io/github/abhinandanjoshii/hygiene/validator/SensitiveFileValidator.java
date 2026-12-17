@@ -10,37 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
-/**
- * Detects sensitive files present in the project directory that are not excluded
- * by {@code .gitignore}.
- *
- * <p>A file is only flagged if it exists AND is not already covered by an entry
- * in the project's {@code .gitignore} — avoiding noise for projects that
- * legitimately have these files but correctly ignore them.</p>
- *
- * <h2>Configuration</h2>
- * <pre>{@code
- * <configuration>
- *   <additionalSensitiveFilenames>
- *     <filename>db-credentials.conf</filename>
- *     <filename>vault-token.txt</filename>
- *   </additionalSensitiveFilenames>
- *   <additionalSensitiveExtensions>
- *     <extension>.vault</extension>
- *     <extension>.gpg</extension>
- *   </additionalSensitiveExtensions>
- * </configuration>
- * }</pre>
- *
- * @since 0.3.0
- */
 public final class SensitiveFileValidator implements HygieneValidator {
-
-    /**
-     * Default constructor. Instantiated by HygieneMojo at runtime.
-     */
-    public SensitiveFileValidator() {}
-
     private static final Set<String> DEFAULT_SENSITIVE_FILENAMES = Set.of(
             ".env", ".env.local", ".env.production", ".env.staging", ".env.development",
             "application-local.properties", "application-local.yml", "application-local.yaml",
@@ -52,12 +22,6 @@ public final class SensitiveFileValidator implements HygieneValidator {
             ".pem", ".key", ".p12", ".pfx", ".jks", ".keystore", ".cer", ".der"
     );
 
-    /**
-     * Scans the project root for sensitive files not excluded by {@code .gitignore}.
-     *
-     * @param context read-only project context
-     * @return one ERROR finding per unignored sensitive file; empty if none found
-     */
     @Override
     public List<Finding> validate(ValidationContext context) {
         HygieneConfiguration cfg = context.getConfiguration();
@@ -117,9 +81,6 @@ public final class SensitiveFileValidator implements HygieneValidator {
         return false;
     }
 
-    /**
-     * Package-private for unit testing without instantiation.
-     */
     static boolean isGitignored(String fileName, String relativePath,
                                 List<String> gitignoreLines) {
         for (String rawEntry : gitignoreLines) {

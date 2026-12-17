@@ -8,40 +8,9 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Detects files committed to the repository that exceed a configurable size threshold.
- *
- * <p>Large files bloat repository size and slow down {@code git clone} and CI pipeline
- * times. Consider using Git LFS for binary assets or removing large generated files
- * from version control entirely.</p>
- *
- * <h2>Configuration</h2>
- * <pre>{@code
- * <configuration>
- *   <maxFileSizeMb>50</maxFileSizeMb>
- *   <additionalSkipDirectories>
- *     <directory>large-assets</directory>
- *   </additionalSkipDirectories>
- * </configuration>
- * }</pre>
- *
- * @since 0.3.0
- */
 public final class LargeFileValidator implements HygieneValidator {
-
-    /**
-     * Default constructor. Instantiated by HygieneMojo at runtime.
-     */
-    public LargeFileValidator() {}
-
     private static final long BYTES_PER_MB = 1024L * 1024L;
 
-    /**
-     * Scans the project root recursively for files exceeding the configured size threshold.
-     *
-     * @param context read-only project context
-     * @return one WARNING finding per oversized file; empty if none found
-     */
     @Override
     public List<Finding> validate(ValidationContext context) {
         long thresholdBytes = (long) context.getMaxFileSizeMb() * BYTES_PER_MB;

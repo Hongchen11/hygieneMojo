@@ -29,61 +29,8 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Entry point for the {@code hygiene:check} goal.
- *
- * <p>Runs all registered {@link HygieneValidator} implementations, collects
- * {@link Finding} results, prints a structured report, writes
- * {@code target/hygiene-report.json}, and enforces the build-failure policy.</p>
- *
- * <h2>Full pom.xml configuration reference</h2>
- * <pre>{@code
- * <plugin>
- *   <groupId>io.github.abhinandanjoshii</groupId>
- *   <artifactId>hygiene-maven-plugin</artifactId>
- *   <version>0.4.0</version>
- *   <configuration>
- *     <failOnError>true</failOnError>
- *     <failOnWarning>false</failOnWarning>
- *     <skip>false</skip>
- *     <maxFileSizeMb>10</maxFileSizeMb>
- *     <todoThreshold>20</todoThreshold>
- *     <generateReport>true</generateReport>
- *     <additionalScannedExtensions>
- *       <extension>.tf</extension>
- *       <extension>.sh</extension>
- *     </additionalScannedExtensions>
- *     <additionalSensitiveFilenames>
- *       <filename>db-credentials.conf</filename>
- *     </additionalSensitiveFilenames>
- *     <additionalSensitiveExtensions>
- *       <extension>.vault</extension>
- *     </additionalSensitiveExtensions>
- *     <readmeCandidates>
- *       <candidate>README.md</candidate>
- *       <candidate>README.rst</candidate>
- *     </readmeCandidates>
- *     <licenseCandidates>
- *       <candidate>LICENSE</candidate>
- *       <candidate>COPYING</candidate>
- *     </licenseCandidates>
- *     <additionalSkipDirectories>
- *       <directory>.terraform</directory>
- *     </additionalSkipDirectories>
- *     <additionalRequiredGitignorePatterns>
- *       <pattern>*.tfstate</pattern>
- *     </additionalRequiredGitignorePatterns>
- *   </configuration>
- * </plugin>
- * }</pre>
- */
 @Mojo(name = "check", threadSafe = true)
 public class HygieneMojo extends AbstractMojo {
-
-    // -------------------------------------------------------------------------
-    // Maven-injected fields
-    // -------------------------------------------------------------------------
-
     @Parameter(defaultValue = "${project}", readonly = true, required = true)
     private MavenProject project;
 
@@ -93,15 +40,12 @@ public class HygieneMojo extends AbstractMojo {
     @Parameter(property = "hygiene.maxFileSizeMb", defaultValue = "10")
     private int maxFileSizeMb;
 
-    /** When {@code true}, any ERROR finding fails the build. Default: {@code true}. */
     @Parameter(property = "hygiene.failOnError", defaultValue = "true")
     private boolean failOnError;
 
-    /** When {@code true}, any WARNING finding also fails the build. Default: {@code false}. */
     @Parameter(property = "hygiene.failOnWarning", defaultValue = "false")
     private boolean failOnWarning;
 
-    /** When {@code true}, skips all checks. */
     @Parameter(property = "hygiene.skip", defaultValue = "false")
     private boolean skip;
 

@@ -9,9 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
-// TODO : Add Javadocs to each
 public final class DependencyVersionPinningValidator implements HygieneValidator {
-
     private static final Set<String> TEST_ONLY_GROUP_PREFIXES = Set.of(
             "junit",
             "org.junit",
@@ -21,9 +19,8 @@ public final class DependencyVersionPinningValidator implements HygieneValidator
             "org.testng",
             "org.easymock",
             "com.github.tomakehurst",
-            "com.h2database", // maybe we may use future use in case of unit tests
+            "com.h2database",
             "org.springframework.boot:spring-boot-test"
-            // TODO : Add more prefixes for prod cases
     );
 
     @Override
@@ -70,7 +67,6 @@ public final class DependencyVersionPinningValidator implements HygieneValidator
         char first = version.trim().charAt(0);
         return first == '[' || first == '(';
     }
-
 
     private static boolean isTestLibraryInCompileScope(Dependency dep) {
         String scope = dep.getScope();

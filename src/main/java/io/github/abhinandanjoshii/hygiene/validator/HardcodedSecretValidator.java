@@ -11,34 +11,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-/**
- * Detects hardcoded credentials and secrets in project source and configuration files.
- *
- * <p>Uses regex patterns to identify common credential patterns including passwords,
- * API keys, tokens, AWS access key prefixes, Bearer tokens, private keys, and PEM
- * block headers.</p>
- *
- * <p>Reports file path and line number only — never prints the secret value itself.</p>
- *
- * <h2>Configuration</h2>
- * <pre>{@code
- * <configuration>
- *   <additionalScannedExtensions>
- *     <extension>.tf</extension>
- *     <extension>.sh</extension>
- *   </additionalScannedExtensions>
- * </configuration>
- * }</pre>
- *
- * @since 0.3.0
- */
 public final class HardcodedSecretValidator implements HygieneValidator {
-
-    /**
-     * Default constructor. Instantiated by HygieneMojo at runtime.
-     */
-    public HardcodedSecretValidator() {}
-
     private static final List<Pattern> SECRET_PATTERNS = List.of(
             Pattern.compile("(?i)(password|passwd|pwd)\\s*[:=]\\s*['\"]?[^\\s'\"${}]{6,}"),
             Pattern.compile("(?i)(api_key|apikey|api-key)\\s*[:=]\\s*['\"]?[^\\s'\"${}]{8,}"),
@@ -50,11 +23,6 @@ public final class HardcodedSecretValidator implements HygieneValidator {
             Pattern.compile("(?i)-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----")
     );
 
-    /**
-     * Strings that indicate a value is a placeholder, environment variable reference,
-     * or Spring expression — not a real hardcoded secret. Lines containing any of these
-     * are skipped to reduce false positives.
-     */
     private static final List<String> PLACEHOLDER_INDICATORS = List.of(
             "${", "#{", "<your", "your-", "your_",
             "example", "placeholder", "changeme", "change_me",
@@ -62,18 +30,11 @@ public final class HardcodedSecretValidator implements HygieneValidator {
             "@Value", "System.getenv", "System.getProperty"
     );
 
-    /** Built-in extensions. User additions merged at runtime from configuration. */
     private static final Set<String> DEFAULT_SCANNED_EXTENSIONS = Set.of(
             ".java", ".xml", ".yml", ".yaml", ".properties",
             ".json", ".env", ".config", ".conf", ".ini", ".gradle"
     );
 
-    /**
-     * Scans the project root recursively for hardcoded secrets.
-     *
-     * @param context read-only project context
-     * @return one ERROR finding per matched line; empty if none found
-     */
     @Override
     public List<Finding> validate(ValidationContext context) {
         Set<String> extensions = HygieneConfiguration.merge(
@@ -95,9 +56,7 @@ public final class HardcodedSecretValidator implements HygieneValidator {
         for (File entry : entries) {
             if (entry.isDirectory()) {
                 if (ValidatorFileUtils.shouldSkipDirectory(entry, context)) continue;
-                // Test fixtures legitimately contain mock credentials (e.g. test API keys,
-                // dummy passwords in test application.properties). Scanning them produces
-                // high false-positive noise with no actionable signal.
+                // test fixtures are full of fake credentials, too noisy to scan
                 if (isTestSourceDirectory(projectRoot, entry)) continue;
                 scanDirectory(projectRoot, entry, extensions, findings, context);
             } else if (ValidatorFileUtils.hasExtension(entry.getName(), extensions)) {

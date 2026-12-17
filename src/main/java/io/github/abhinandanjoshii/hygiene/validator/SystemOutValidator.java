@@ -9,9 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
-// TODO : Add Javadocs to each
 public class SystemOutValidator implements HygieneValidator{
-
     private static final Set<String> SCANNED_EXTENSIONS = Set.of(".java");
 
     private static final List<String> CONSOLE_PATTERNS = List.of(
@@ -61,7 +59,6 @@ public class SystemOutValidator implements HygieneValidator{
                                     +file.getAbsolutePath() + ":" + (i+1)
                                     +" â€” '" + pattern + "' should be replaced with a logger."
                     ));
-
                 }
             }
         }

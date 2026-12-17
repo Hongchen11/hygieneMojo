@@ -10,32 +10,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/**
- * Validates that a {@code .gitignore} file exists and contains essential ignore patterns.
- *
- * <p>Built-in required patterns cover Maven build output, IDE files, compiled classes,
- * logs, and environment files. Recommended patterns cover credential files and local
- * config overrides.</p>
- *
- * <h2>Configuration</h2>
- * <pre>{@code
- * <configuration>
- *   <additionalRequiredGitignorePatterns>
- *     <pattern>.terraform/</pattern>
- *     <pattern>*.tfstate</pattern>
- *   </additionalRequiredGitignorePatterns>
- * </configuration>
- * }</pre>
- *
- * @since 0.3.0
- */
 public final class GitignoreValidator implements HygieneValidator {
-
-    /**
-     * Default constructor. Instantiated by HygieneMojo at runtime.
-     */
-    public GitignoreValidator() {}
-
     private record PatternGroup(String label, List<String> alternatives, Severity severity) {}
 
     private static final List<PatternGroup> DEFAULT_PATTERN_GROUPS = List.of(
@@ -58,12 +33,6 @@ public final class GitignoreValidator implements HygieneValidator {
                             "application-local.yml"),                       Severity.INFO)
     );
 
-    /**
-     * Checks that {@code .gitignore} exists and covers all required and recommended patterns.
-     *
-     * @param context read-only project context
-     * @return findings for missing patterns; empty if all patterns are present
-     */
     @Override
     public List<Finding> validate(ValidationContext context) {
         File root = context.getProjectRoot();
