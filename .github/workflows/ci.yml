@@ -39,7 +39,17 @@ jobs:
         if: matrix.java == 21
         run: |
           VERSION=$(mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout)
-          mvn -B -ntp "io.github.abhinandanjoshii:hygiene-maven-plugin:${VERSION}:check"
+          mvn -B -ntp "io.github.abhinandanjoshii:hygiene-maven-plugin:${VERSION}:check" -Dhygiene.validateLicenses=true
+
+      # informational, a newly published advisory should not block an unrelated pr
+      - name: Vulnerability check
+        if: matrix.java == 21
+        run: |
+          VERSION=$(mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout)
+          mvn -B -ntp "io.github.abhinandanjoshii:hygiene-maven-plugin:${VERSION}:check" \
+            -Dhygiene.profile=SECURITY_ONLY -Dhygiene.checkVulnerabilities=true \
+            -Dhygiene.generateReport=false -Dhygiene.generateSarif=false
+        continue-on-error: true
 
       - name: Upload coverage to Codecov
         if: matrix.java == 21

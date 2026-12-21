@@ -1,8 +1,10 @@
 package io.github.abhinandanjoshii.hygiene.model;
 
+import org.apache.maven.model.Dependency;
 import org.apache.maven.project.MavenProject;
 
 import java.io.File;
+import java.util.List;
 import java.util.Objects;
 
 public final class ValidationContext {
@@ -10,12 +12,18 @@ public final class ValidationContext {
     private final int                maxFileSizeMb;
     private final HygieneConfiguration configuration;
     private final boolean executionRoot;
+    private final File localRepositoryDir;
+    private final List<MavenProject> reactorProjects;
+    private final boolean offline;
 
     private ValidationContext(Builder builder) {
         this.project       = Objects.requireNonNull(builder.project,        "project must not be null");
         this.maxFileSizeMb = builder.maxFileSizeMb;
         this.configuration = Objects.requireNonNull(builder.configuration,  "configuration must not be null");
         this.executionRoot = builder.executionRoot;
+        this.localRepositoryDir = builder.localRepositoryDir;
+        this.reactorProjects = builder.reactorProjects;
+        this.offline = builder.offline;
     }
 
     public MavenProject getProject() {
@@ -38,6 +46,21 @@ public final class ValidationContext {
         return executionRoot;
     }
 
+    // null when maven did not provide one
+    public File getLocalRepositoryDir() {
+        return localRepositoryDir;
+    }
+
+    public boolean isReactorModule(Dependency dep) {
+        return reactorProjects.stream().anyMatch(p -> p.getGroupId().equals(dep.getGroupId())
+                && p.getArtifactId().equals(dep.getArtifactId())
+                && p.getVersion().equals(dep.getVersion()));
+    }
+
+    public boolean isOffline() {
+        return offline;
+    }
+
     public static Builder builder() {
         return new Builder();
     }
@@ -47,6 +70,9 @@ public final class ValidationContext {
         private int                  maxFileSizeMb = 10;
         private HygieneConfiguration configuration = new HygieneConfiguration();
         private boolean              executionRoot = true;
+        private File                 localRepositoryDir;
+        private List<MavenProject>   reactorProjects = List.of();
+        private boolean              offline;
 
         private Builder() {}
 
@@ -71,6 +97,21 @@ public final class ValidationContext {
 
         public Builder executionRoot(boolean executionRoot) {
             this.executionRoot = executionRoot;
+            return this;
+        }
+
+        public Builder localRepositoryDir(File localRepositoryDir) {
+            this.localRepositoryDir = localRepositoryDir;
+            return this;
+        }
+
+        public Builder reactorProjects(List<MavenProject> reactorProjects) {
+            this.reactorProjects = reactorProjects != null ? List.copyOf(reactorProjects) : List.of();
+            return this;
+        }
+
+        public Builder offline(boolean offline) {
+            this.offline = offline;
             return this;
         }
 

@@ -130,6 +130,10 @@
                     <pomIncludes>
                         <pomInclude>*/pom.xml</pomInclude>
                     </pomIncludes>
+                    <!-- builds the rule jar that custom-rule-project puts on the plugin classpath -->
+                    <setupIncludes>
+                        <setupInclude>custom-rule/pom.xml</setupInclude>
+                    </setupIncludes>
                     <settingsFile>src/it/settings.xml</settingsFile>
                     <localRepositoryPath>${project.build.directory}/local-repo</localRepositoryPath>
                     <preBuildHookScript>setup</preBuildHookScript>

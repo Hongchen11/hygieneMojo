@@ -2,29 +2,37 @@ package io.github.abhinandanjoshii.hygiene;
 
 import io.github.abhinandanjoshii.hygiene.model.Finding;
 import io.github.abhinandanjoshii.hygiene.model.HygieneConfiguration;
+import io.github.abhinandanjoshii.hygiene.model.PolicyProfile;
+import io.github.abhinandanjoshii.hygiene.model.ProfileOverrides;
 import io.github.abhinandanjoshii.hygiene.model.Severity;
 import io.github.abhinandanjoshii.hygiene.model.ValidationContext;
 import io.github.abhinandanjoshii.hygiene.report.HygieneReport;
 import io.github.abhinandanjoshii.hygiene.report.HygieneReportWriter;
 import io.github.abhinandanjoshii.hygiene.report.SarifReportWriter;
+import io.github.abhinandanjoshii.hygiene.spi.HygieneRule;
 import io.github.abhinandanjoshii.hygiene.validator.ConventionalCommitValidator;
 import io.github.abhinandanjoshii.hygiene.validator.DependencyVersionPinningValidator;
 import io.github.abhinandanjoshii.hygiene.validator.DuplicateDependencyValidator;
 import io.github.abhinandanjoshii.hygiene.validator.FileExistenceValidator;
+import io.github.abhinandanjoshii.hygiene.validator.GitDiff;
 import io.github.abhinandanjoshii.hygiene.validator.GitignoreValidator;
 import io.github.abhinandanjoshii.hygiene.validator.HardcodedSecretValidator;
 import io.github.abhinandanjoshii.hygiene.validator.HygieneValidator;
 import io.github.abhinandanjoshii.hygiene.validator.JavaVersionConsistencyValidator;
 import io.github.abhinandanjoshii.hygiene.validator.LargeFileValidator;
+import io.github.abhinandanjoshii.hygiene.validator.LicenseComplianceValidator;
 import io.github.abhinandanjoshii.hygiene.validator.MergeConflictValidator;
 import io.github.abhinandanjoshii.hygiene.validator.PluginVersionPinningValidator;
+import io.github.abhinandanjoshii.hygiene.validator.SbomExistenceValidator;
 import io.github.abhinandanjoshii.hygiene.validator.SensitiveFileValidator;
 import io.github.abhinandanjoshii.hygiene.validator.SnapshotDependencyValidator;
 import io.github.abhinandanjoshii.hygiene.validator.SystemOutValidator;
 import io.github.abhinandanjoshii.hygiene.validator.TodoCommentValidator;
 import io.github.abhinandanjoshii.hygiene.validator.ValidationScope;
+import io.github.abhinandanjoshii.hygiene.validator.VulnerabilityCheckValidator;
 import org.apache.maven.execution.MavenSession;
 import org.apache.maven.plugin.AbstractMojo;
+import org.apache.maven.plugin.MojoExecutionException;
 import org.apache.maven.plugin.MojoFailureException;
 import org.apache.maven.plugin.descriptor.PluginDescriptor;
 import org.apache.maven.plugins.annotations.LifecyclePhase;
@@ -33,9 +41,16 @@ import org.apache.maven.plugins.annotations.Parameter;
 import org.apache.maven.project.MavenProject;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Optional;
+import java.util.ServiceConfigurationError;
+import java.util.ServiceLoader;
+import java.util.Set;
 
 @Mojo(name = "check", defaultPhase = LifecyclePhase.VALIDATE, threadSafe = true)
 public class HygieneMojo extends AbstractMojo {
@@ -108,21 +123,54 @@ public class HygieneMojo extends AbstractMojo {
     @Parameter(property = "hygiene.entropyThreshold", defaultValue = "4.5")
     private double entropyThreshold;
 
+    @Parameter(property = "hygiene.enableSpiRules", defaultValue = "true")
+    private boolean enableSpiRules;
+
+    @Parameter(property = "hygiene.validateLicenses", defaultValue = "false")
+    private boolean validateLicenses;
+
+    @Parameter
+    private List<String> allowedLicenses = new ArrayList<>();
+
+    @Parameter
+    private List<String> deniedLicenses = new ArrayList<>();
+
+    @Parameter(property = "hygiene.checkVulnerabilities", defaultValue = "false")
+    private boolean checkVulnerabilities;
+
+    @Parameter(property = "hygiene.osvApiUrl", defaultValue = "https://api.osv.dev")
+    private String osvApiUrl;
+
+    @Parameter(property = "hygiene.osvTimeoutSeconds", defaultValue = "30")
+    private int osvTimeoutSeconds;
+
+    @Parameter(property = "hygiene.baseline", defaultValue = "false")
+    private boolean baseline;
+
+    @Parameter(property = "hygiene.baselineBranch", defaultValue = "main")
+    private String baselineBranch;
+
+    @Parameter(property = "hygiene.profile", defaultValue = "DEFAULT")
+    private String profile;
+
+    @Parameter(property = "hygiene.validateSbom", defaultValue = "false")
+    private boolean validateSbom;
+
     @Override
-    public void execute() throws MojoFailureException {
+    public void execute() throws MojoExecutionException, MojoFailureException {
         if (skip) {
             getLog().info("HygieneMojo: skipping (hygiene.skip=true)");
             return;
         }
 
-        ValidationContext context = ValidationContext.builder()
-                .project(project)
-                .maxFileSizeMb(maxFileSizeMb)
-                .configuration(buildConfiguration())
-                .executionRoot(project.isExecutionRoot())
-                .build();
+        ValidationContext context = buildContext();
 
         List<Finding> allFindings = runValidators(context);
+        if (enableSpiRules) {
+            allFindings.addAll(runSpiRules(context));
+        }
+        allFindings = applyBaseline(allFindings, context);
+        allFindings = ProfileOverrides.apply(allFindings, context.getConfiguration().getProfile());
         printReport(allFindings);
 
         if (generateReport) {
@@ -144,6 +192,22 @@ public class HygieneMojo extends AbstractMojo {
         enforcePolicy(allFindings);
     }
 
+    private ValidationContext buildContext() throws MojoExecutionException {
+        try {
+            return ValidationContext.builder()
+                    .project(project)
+                    .maxFileSizeMb(maxFileSizeMb)
+                    .configuration(buildConfiguration())
+                    .executionRoot(project.isExecutionRoot())
+                    .localRepositoryDir(localRepositoryDir())
+                    .reactorProjects(session != null ? session.getProjects() : List.of())
+                    .offline(session != null && session.isOffline())
+                    .build();
+        } catch (IllegalArgumentException e) {
+            throw new MojoExecutionException("HygieneMojo: invalid configuration: " + e.getMessage(), e);
+        }
+    }
+
     private String pluginVersion() {
         return plugin != null ? plugin.getVersion() : "unknown";
     }
@@ -154,6 +218,11 @@ public class HygieneMojo extends AbstractMojo {
             return new File(session.getExecutionRootDirectory());
         }
         return project.getBasedir();
+    }
+
+    private File localRepositoryDir() {
+        if (session == null || session.getLocalRepository() == null) return null;
+        return new File(session.getLocalRepository().getBasedir());
     }
 
     private HygieneConfiguration buildConfiguration() {
@@ -171,6 +240,16 @@ public class HygieneMojo extends AbstractMojo {
         cfg.setAllowedCommitTypes(allowedCommitTypes);
         cfg.setEntropyDetection(entropyDetection);
         cfg.setEntropyThreshold(entropyThreshold);
+        cfg.setValidateLicenses(validateLicenses);
+        cfg.setAllowedLicenses(allowedLicenses);
+        cfg.setDeniedLicenses(deniedLicenses);
+        cfg.setCheckVulnerabilities(checkVulnerabilities);
+        cfg.setOsvApiUrl(osvApiUrl);
+        cfg.setOsvTimeoutSeconds(osvTimeoutSeconds);
+        cfg.setBaseline(baseline);
+        cfg.setBaselineBranch(baselineBranch);
+        cfg.setProfile(PolicyProfile.parse(profile));
+        cfg.setValidateSbom(validateSbom);
         return cfg;
     }
 
@@ -189,7 +268,10 @@ public class HygieneMojo extends AbstractMojo {
                 new GitignoreValidator(),
                 new SystemOutValidator(),
                 new TodoCommentValidator(),
-                new ConventionalCommitValidator()
+                new ConventionalCommitValidator(),
+                new LicenseComplianceValidator(),
+                new VulnerabilityCheckValidator(),
+                new SbomExistenceValidator()
         );
     }
 
@@ -209,6 +291,85 @@ public class HygieneMojo extends AbstractMojo {
             }
         }
         return all;
+    }
+
+    List<Finding> runSpiRules(ValidationContext context) {
+        List<Finding> all = new ArrayList<>();
+        int rules = 0;
+        // the plugin realm holds the <dependencies> declared on the plugin, the context loader may not
+        Iterator<HygieneRule> it =
+                ServiceLoader.load(HygieneRule.class, HygieneRule.class.getClassLoader()).iterator();
+        while (true) {
+            HygieneRule rule;
+            try {
+                if (!it.hasNext()) break;
+                rule = it.next();
+            } catch (ServiceConfigurationError e) {
+                getLog().error("HygieneMojo: could not load an SPI rule: " + e.getMessage(), e);
+                continue;
+            }
+            rules++;
+            all.addAll(runSpiRule(rule, context));
+        }
+        if (rules > 0) {
+            getLog().info("HygieneMojo: " + all.size() + " finding(s) from " + rules + " SPI rule(s)");
+        }
+        return all;
+    }
+
+    private List<Finding> runSpiRule(HygieneRule rule, ValidationContext context) {
+        try {
+            if (rule.scope() == ValidationScope.ROOT_ONLY && !context.isExecutionRoot()) {
+                getLog().debug("HygieneMojo: skipping SPI rule " + rule.ruleId()
+                        + " in module, it runs once at the reactor root");
+                return List.of();
+            }
+            List<Finding> findings = rule.evaluate(context);
+            if (findings == null) return List.of();
+            return findings.stream()
+                    .map(f -> new Finding(f.severity(), rule.displayName(), f.message(),
+                            f.ruleId() != null ? f.ruleId() : rule.ruleId(), f.location()))
+                    .toList();
+        } catch (Exception | LinkageError e) {
+            // a rule compiled against another plugin version surfaces as a linkage error
+            getLog().error("SPI rule '" + rule.getClass().getName()
+                    + "' threw an unexpected exception: " + e.getMessage(), e);
+            return List.of();
+        }
+    }
+
+    List<Finding> applyBaseline(List<Finding> findings, ValidationContext context) {
+        HygieneConfiguration cfg = context.getConfiguration();
+        if (!cfg.isBaseline()) return findings;
+
+        Optional<Set<Path>> changed = GitDiff.changedFiles(context.getProjectRoot(), cfg.getBaselineBranch());
+        if (changed.isEmpty()) {
+            getLog().warn("HygieneMojo: baseline mode could not compare with '" + cfg.getBaselineBranch()
+                    + "', reporting all findings (is the branch fetched? CI checkouts are often shallow)");
+            return findings;
+        }
+
+        Path root = realPath(context.getProjectRoot());
+        List<Finding> kept = findings.stream().filter(f -> isNew(f, root, changed.get())).toList();
+        getLog().info("HygieneMojo: baseline mode, " + changed.get().size() + " file(s) changed vs "
+                + cfg.getBaselineBranch() + ", " + (findings.size() - kept.size())
+                + " finding(s) in unchanged files suppressed");
+        return kept;
+    }
+
+    private static boolean isNew(Finding f, Path root, Set<Path> changed) {
+        // a vulnerability can be published against a pom nobody touched
+        if (f.location() == null || "HM-VLN-001".equals(f.ruleId())) return true;
+        return changed.contains(root.resolve(f.location().filePath()).normalize());
+    }
+
+    // git reports resolved paths, so symlinks such as /tmp on macos must be resolved here too
+    private static Path realPath(File dir) {
+        try {
+            return dir.toPath().toRealPath();
+        } catch (IOException e) {
+            return dir.toPath().toAbsolutePath().normalize();
+        }
     }
 
     private void printReport(List<Finding> findings) {

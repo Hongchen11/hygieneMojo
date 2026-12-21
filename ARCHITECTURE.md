@@ -64,9 +64,9 @@ HygieneMojo aims to detect these issues early and provide clear, actionable feed
 # Design Principles
 
 * **Validators are pure.** A validator reads the project and returns findings. It never logs, never mutates shared state, and never decides the build outcome.
-* **Run everything, then decide.** Every validator runs before the build result is determined, so one execution shows every problem.
+* **Run everything, then decide.** Every enabled validator runs before the build result is determined, so one execution shows every problem.
 * **No runtime dependencies.** The plugin ships with nothing beyond the Maven APIs (all `provided`). JSON and SARIF are written by hand.
-* **Local and deterministic.** No network calls, no telemetry. The only external process is `git`, and only when commit validation is enabled.
+* **Local and deterministic by default.** No telemetry, and no network calls unless `checkVulnerabilities` is on. The only external process is `git`, and only for commit validation and baseline mode.
 * **Never echo secrets.** Secret findings report the file and line, never the value.
 
 ---
@@ -87,13 +87,23 @@ HygieneMojo.execute()
 Build HygieneConfiguration from @Parameter fields
     |
     v
-Build ValidationContext (project, config, maxFileSizeMb, executionRoot)
+Build ValidationContext (project, config, reactor, local repository, offline flag)
     |
     v
 For each registered HygieneValidator
     |-- ROOT_ONLY validator in a non-root module? --> skip
     |-- validate(context) --> List<Finding>
     |-- exception? --> log it, continue with the next validator
+    |
+    v
+For each HygieneRule found by ServiceLoader   (enableSpiRules)
+    |-- same scope and exception handling
+    |
+    v
+Baseline filter: drop findings in unchanged files   (baseline)
+    |
+    v
+Policy profile: remap or filter severities          (profile)
     |
     v
 Print report to the Maven log
@@ -118,19 +128,30 @@ io.github.abhinandanjoshii.hygiene
 │   ├── FindingLocation             file path (module-relative) + optional line range
 │   ├── Severity                    INFO, WARNING, ERROR
 │   ├── HygieneConfiguration        user configuration handed to validators
-│   └── ValidationContext           project + configuration + executionRoot
+│   ├── PolicyProfile               DEFAULT, STRICT, RELAXED, SECURITY_ONLY
+│   ├── ProfileOverrides            applies a profile to a list of findings
+│   └── ValidationContext           project + configuration + facts about the Maven session
 ├── report
 │   ├── HygieneReport               findings + summary counts
 │   ├── HygieneReportWriter         target/hygiene-report.json
 │   ├── SarifReportWriter           target/hygiene-report.sarif
-│   └── Json                        string escaping shared by both writers
+│   ├── Json                        string escaping shared by everything that writes JSON
+│   └── JsonReader                  minimal parser for OSV responses and SBOM files
+├── spi
+│   ├── HygieneRule                 the contract for custom rules
+│   ├── AbstractHygieneRule         base class, runs per module by default
+│   └── FileUtils                   file helpers for rule authors
 └── validator
     ├── HygieneValidator            the validator contract
     ├── ValidationScope             ROOT_ONLY or PER_MODULE
-    ├── *Validator                  one class per policy concern (14)
+    ├── *Validator                  one class per policy concern (17)
     ├── ValidatorFileUtils          directory skipping, file reading, relative paths
     ├── PomModels                   access to the raw (pre-inheritance) pom
     ├── PomLocations                pom line numbers for model elements
+    ├── LocalRepositoryPoms         licenses from dependency poms and their parents
+    ├── LicenseNames                pom license names and urls to SPDX ids
+    ├── OsvClient                   OSV.dev batch query and vulnerability lookup
+    ├── GitDiff                     files changed since a baseline branch
     └── EntropyUtils                Shannon entropy for secret detection
 ```
 
@@ -151,7 +172,7 @@ Responsibilities:
 * Write the JSON and SARIF reports.
 * Fail the build according to `failOnError` and `failOnWarning`.
 
-Validators are registered explicitly in `buildValidators()`. There is no classpath scanning or SPI yet.
+Built-in validators are registered explicitly in `buildValidators()`. Custom rules are discovered with `ServiceLoader` (see Custom Rules).
 
 ---
 
@@ -164,6 +185,9 @@ The single read-only object passed to every validator.
 * `getConfiguration()`: the `HygieneConfiguration`.
 * `getMaxFileSizeMb()`: the large-file threshold.
 * `isExecutionRoot()`: whether this module is where Maven was started (see Multi-Module Builds).
+* `getLocalRepositoryDir()`: Maven's local repository, or null.
+* `isReactorModule(dependency)`: whether a dependency is a module of the current build.
+* `isOffline()`: whether Maven runs with `-o`.
 
 It is created once per module execution with a builder that validates its inputs.
 
@@ -176,7 +200,7 @@ Plain configuration holder populated by the mojo. Two conventions apply to list 
 * `additional*` lists **extend** a validator's built-in defaults, via `HygieneConfiguration.merge`.
 * `readmeCandidates` and `licenseCandidates` **replace** the defaults when non-empty, via `overrideOrDefault`.
 
-Numeric setters reject invalid values (`commitCheckCount < 1`, `entropyThreshold <= 0`).
+Numeric setters reject invalid values (`commitCheckCount < 1`, `entropyThreshold <= 0`, `osvTimeoutSeconds < 1`).
 
 ---
 
@@ -204,6 +228,8 @@ Each validator handles exactly one policy concern and returns an immutable list 
 | `HM-GOV-001` | FileExistenceValidator (README) | root | filesystem | WARNING |
 | `HM-GOV-002` | FileExistenceValidator (LICENSE) | root | filesystem | WARNING |
 | `HM-GOV-003` | GitignoreValidator | root | `.gitignore` | WARNING / INFO |
+| `HM-GOV-004` | SbomExistenceValidator (missing, opt-in) | root | `target/` | WARNING |
+| `HM-GOV-005` | SbomExistenceValidator (empty, opt-in) | root | `target/` | WARNING |
 | `HM-DEP-001` | SnapshotDependencyValidator | module | effective model | ERROR |
 | `HM-DEP-002` | DependencyVersionPinningValidator (ranges) | module | effective model | ERROR |
 | `HM-DEP-003` | DependencyVersionPinningValidator (test scope) | module | effective model | WARNING |
@@ -218,8 +244,13 @@ Each validator handles exactly one policy concern and returns an immutable list 
 | `HM-BLD-001` | JavaVersionConsistencyValidator | module | effective model properties | WARNING / INFO |
 | `HM-BLD-002` | LargeFileValidator | root | filesystem | WARNING |
 | `HM-SCM-001` | ConventionalCommitValidator (opt-in) | root | `git log` | WARNING / INFO |
+| `HM-LIC-001` | LicenseComplianceValidator (none declared, opt-in) | module | dependency poms | WARNING |
+| `HM-LIC-002` | LicenseComplianceValidator (denied, opt-in) | module | dependency poms | ERROR |
+| `HM-LIC-003` | LicenseComplianceValidator (unknown or not allowed, opt-in) | module | dependency poms | WARNING |
+| `HM-VLN-001` | VulnerabilityCheckValidator (opt-in) | module | OSV.dev | ERROR / WARNING |
+| `HM-VLN-002` | VulnerabilityCheckValidator (API unavailable) | module | OSV.dev | INFO |
 
-Rule IDs are stable identifiers. The prefix groups them by category: `GOV` governance, `DEP` dependencies, `SEC` security, `SRC` source, `BLD` build, `SCM` source control. New rules take the next free number in their category, and existing IDs are never reused.
+Rule IDs are stable identifiers. The prefix groups them by category: `GOV` governance, `DEP` dependencies, `SEC` security, `SRC` source, `BLD` build, `SCM` source control, `LIC` licenses, `VLN` vulnerabilities. Custom rules should use their own prefix instead of `HM`. New rules take the next free number in their category, and existing IDs are never reused.
 
 ## Effective Model vs Raw Model
 
@@ -271,6 +302,47 @@ Regex matches are high-confidence and fail the build. Entropy is probabilistic (
 
 `ConventionalCommitValidator` is disabled unless `validateCommits=true`. It runs `git log --no-merges --format=%s -n <count>` with `LC_ALL=C`, so git's messages are in English and can be parsed reliably. It returns a single INFO finding when the directory is not a git work tree or git is unavailable, and nothing for a repository with no commits yet. Git-generated `Merge ...` and `Revert "..."` subjects are ignored. The parsing is in a package-private method so it can be tested without a repository.
 
+## License Compliance
+
+A dependency's license is not in the project's model, it is in the dependency's own pom. `LocalRepositoryPoms` reads that pom from the local repository and follows `<parent>` until it finds a `<licenses>` section, because many libraries declare it only in a parent. A pom that isn't there gives "could not be determined" (`HM-LIC-003`), which is kept apart from "no license declared" (`HM-LIC-001`).
+
+`LicenseNames` maps names and URLs to SPDX ids. Names without a version, such as "LGPL" or "BSD License", are deliberately not guessed and are reported as unrecognized. The configured lists go through the same mapping, so either spelling works there.
+
+Several `<license>` entries mean the user may choose one. Denied licenses are removed first, and the dependency fails only if nothing is left.
+
+## Vulnerability Check
+
+`OsvClient` sends one `POST /v1/querybatch` for all direct dependencies, following pagination. That endpoint returns only ids, so summary and severity come from one `GET /v1/vulns/{id}` per distinct vulnerability. If such a lookup fails, the vulnerability is still reported, with severity UNKNOWN.
+
+The severity is GitHub's rating (`database_specific.severity`). CRITICAL and HIGH become ERROR, everything else WARNING. When the batch request fails or Maven is offline, the result is a single INFO finding.
+
+---
+
+# Baseline Mode
+
+`GitDiff` lists the files that differ from the merge base with `baselineBranch`, plus untracked files, as absolute paths. The mojo resolves each finding's module-relative path against the module directory and keeps the finding if that file is in the list. Comparing absolute paths matters because every module has a `pom.xml`.
+
+* Findings without a location are kept. So is `HM-VLN-001`, because a vulnerability can be published without any change to the pom.
+* If git can't answer (no repository, unknown branch, shallow clone), all findings are reported with a warning. An empty list of changes is different: it suppresses every finding that has a file.
+
+The filter runs before the profile, the reports and the build policy, so all of them see the same findings.
+
+---
+
+# Policy Profiles
+
+`ProfileOverrides` runs after the baseline filter. `STRICT` raises each severity one level, `RELAXED` lowers it one level, and `SECURITY_ONLY` keeps a fixed set of rule IDs at their own severity. A new security rule must be added to that set.
+
+---
+
+# Custom Rules
+
+Custom rules implement `spi.HygieneRule` and are listed in `META-INF/services`. The mojo loads them with its own class loader, which includes the `<dependencies>` declared on the plugin.
+
+* The contract is separate from `HygieneValidator`, so the internal interface can change without breaking rule authors. The public surface is the `spi` and `model` packages plus `ValidationScope`.
+* Findings are always reported under the rule's `displayName()`. One without a rule ID gets the rule's `ruleId()`.
+* A registration that can't be loaded, or a rule that throws, is logged and skipped. Linkage errors are caught too, because a rule may be compiled against another plugin version.
+
 ---
 
 # Multi-Module Builds
@@ -279,8 +351,8 @@ In a reactor build the mojo runs once per module. Repository-wide checks scan th
 
 Each validator therefore declares a `ValidationScope`:
 
-* `ROOT_ONLY`: runs only where `MavenProject.isExecutionRoot()` is true. These are the file existence, `.gitignore`, secret, sensitive-file, large-file, merge-conflict, `System.out`, TODO and commit validators.
-* `PER_MODULE`: runs in every module. These are the model checks: SNAPSHOTs, version ranges, test scope, duplicates, plugin versions and Java version.
+* `ROOT_ONLY`: runs only where `MavenProject.isExecutionRoot()` is true. These are the file existence, `.gitignore`, secret, sensitive-file, large-file, merge-conflict, `System.out`, TODO, commit and SBOM validators.
+* `PER_MODULE`: runs in every module. These are the model checks: SNAPSHOTs, version ranges, test scope, duplicates, plugin versions, Java version, licenses and vulnerabilities.
 
 ```text
 parent (execution root)      ROOT_ONLY + PER_MODULE   scans the whole tree, including modules
@@ -414,6 +486,7 @@ Every parameter has a `hygiene.*` property, so it can be set in the pom or on th
 * **Integration tests** (`src/it`, `maven-invoker-plugin`): real Maven builds of fixture projects, checked by `verify.groovy`.
   * `clean-project` passes with no findings.
   * `dirty-project` fails, with every expected rule ID and correct SARIF locations.
+  * `custom-rule-project` runs a rule from the `custom-rule` jar, which is built first.
   * `multi-module` checks scoping and that SARIF paths are relative to the reactor root.
 
   Violations such as conflict markers, secrets and `.env` are generated by `setup.groovy` at test time, so this repository never contains them.
@@ -429,7 +502,7 @@ mvn verify    # unit tests + integration tests + coverage
 # Build and Release
 
 * Java 17 baseline (`maven.compiler.release=17`), Maven 3.6.3+.
-* CI (`.github/workflows/ci.yml`) runs `mvn clean install` on JDK 17 and 21. It then runs the self-check, uploads coverage to Codecov, and uploads the SARIF report to Code Scanning.
+* CI (`.github/workflows/ci.yml`) runs `mvn clean install` on JDK 17 and 21. It then runs the self-check with license validation, runs an informational vulnerability check, uploads coverage to Codecov, and uploads the SARIF report to Code Scanning.
 * Source and javadoc jars, GPG signing and Central publishing are in the `release` profile, so normal builds need no signing key:
 
 ```bash
@@ -448,10 +521,13 @@ hygieneMojo
 │   ├── main/java/io/github/abhinandanjoshii/hygiene
 │   │   ├── model
 │   │   ├── report
+│   │   ├── spi
 │   │   └── validator
 │   ├── test/java/io/github/abhinandanjoshii/hygiene
 │   └── it
 │       ├── clean-project
+│       ├── custom-rule
+│       ├── custom-rule-project
 │       ├── dirty-project
 │       ├── multi-module
 │       └── settings.xml
@@ -474,6 +550,7 @@ hygieneMojo
 | 0.3 | Interface-based validator pipeline, `Finding` and `Severity` model, configuration |
 | 0.4 | `System.out`, TODO, Java version and dependency pinning validators, JSON report |
 | 0.5 | Rule IDs and locations, SARIF, duplicate dependency, plugin version and commit validators, entropy detection, multi-module support, tests and CI |
+| 0.6 (in development) | Custom rules, license, vulnerability and SBOM checks, baseline mode, policy profiles |
 
 See [CHANGELOG.md](CHANGELOG.md) for details.
 
@@ -481,10 +558,9 @@ See [CHANGELOG.md](CHANGELOG.md) for details.
 
 # Roadmap
 
-* Repository compliance profiles and organization-wide policy packs
-* SBOM and license compliance validation
+* Organization-wide policy packs
+* License and vulnerability checks for transitive dependencies
 * Release artifact governance
-* Custom rule definitions through a validator SPI
 * Per-rule severity overrides and suppressions
 * A Gradle port
 

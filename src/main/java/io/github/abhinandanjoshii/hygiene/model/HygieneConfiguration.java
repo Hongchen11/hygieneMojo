@@ -20,6 +20,16 @@ public final class HygieneConfiguration {
     private List<String> allowedCommitTypes = new ArrayList<>();
     private boolean entropyDetection = true;
     private double entropyThreshold = 4.5;
+    private boolean validateLicenses = false;
+    private List<String> allowedLicenses = new ArrayList<>();
+    private List<String> deniedLicenses = new ArrayList<>();
+    private boolean checkVulnerabilities = false;
+    private String osvApiUrl = "https://api.osv.dev";
+    private int osvTimeoutSeconds = 30;
+    private boolean baseline = false;
+    private String baselineBranch = "main";
+    private PolicyProfile profile = PolicyProfile.DEFAULT;
+    private boolean validateSbom = false;
 
     public List<String> getAdditionalScannedExtensions() {
         return Collections.unmodifiableList(additionalScannedExtensions);
@@ -125,6 +135,89 @@ public final class HygieneConfiguration {
     public void setEntropyThreshold(double v) {
         if (!(v > 0)) throw new IllegalArgumentException("entropyThreshold must be > 0, got: " + v);
         this.entropyThreshold = v;
+    }
+
+    public boolean isValidateLicenses() {
+        return validateLicenses;
+    }
+
+    public void setValidateLicenses(boolean v) {
+        this.validateLicenses = v;
+    }
+
+    public List<String> getAllowedLicenses() {
+        return Collections.unmodifiableList(allowedLicenses);
+    }
+
+    public void setAllowedLicenses(List<String> v) {
+        this.allowedLicenses = v != null ? new ArrayList<>(v) : new ArrayList<>();
+    }
+
+    public List<String> getDeniedLicenses() {
+        return Collections.unmodifiableList(deniedLicenses);
+    }
+
+    public void setDeniedLicenses(List<String> v) {
+        this.deniedLicenses = v != null ? new ArrayList<>(v) : new ArrayList<>();
+    }
+
+    public boolean isCheckVulnerabilities() {
+        return checkVulnerabilities;
+    }
+
+    public void setCheckVulnerabilities(boolean v) {
+        this.checkVulnerabilities = v;
+    }
+
+    public String getOsvApiUrl() {
+        return osvApiUrl;
+    }
+
+    public void setOsvApiUrl(String v) {
+        if (v == null || v.isBlank()) throw new IllegalArgumentException("osvApiUrl must not be blank");
+        this.osvApiUrl = v.strip();
+    }
+
+    public int getOsvTimeoutSeconds() {
+        return osvTimeoutSeconds;
+    }
+
+    public void setOsvTimeoutSeconds(int v) {
+        if (v < 1) throw new IllegalArgumentException("osvTimeoutSeconds must be >= 1, got: " + v);
+        this.osvTimeoutSeconds = v;
+    }
+
+    public boolean isBaseline() {
+        return baseline;
+    }
+
+    public void setBaseline(boolean v) {
+        this.baseline = v;
+    }
+
+    public String getBaselineBranch() {
+        return baselineBranch;
+    }
+
+    public void setBaselineBranch(String v) {
+        if (v == null || v.isBlank()) throw new IllegalArgumentException("baselineBranch must not be blank");
+        this.baselineBranch = v.strip();
+    }
+
+    public PolicyProfile getProfile() {
+        return profile;
+    }
+
+    public void setProfile(PolicyProfile v) {
+        this.profile = v != null ? v : PolicyProfile.DEFAULT;
+    }
+
+    public boolean isValidateSbom() {
+        return validateSbom;
+    }
+
+    public void setValidateSbom(boolean v) {
+        this.validateSbom = v;
     }
 
     public static Set<String> merge(Set<String> defaults, List<String> additional) {

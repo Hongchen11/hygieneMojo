@@ -14,9 +14,10 @@ HygieneMojo runs in your normal Maven build and catches the problems that slip t
 - unpinned plugins;
 - duplicate dependencies;
 - missing licenses;
-- oversized files.
+- oversized files;
+- dependencies with denied licenses or known vulnerabilities (opt-in).
 
-It needs no services, no accounts and no network access, and it has no runtime dependencies. It runs locally on every `mvn verify`.
+It needs no accounts and has no runtime dependencies. It makes no network calls unless you turn on the vulnerability check. It runs locally on every `mvn verify`.
 
 > Shift repository-level failures left, before they become release failures.
 
@@ -27,6 +28,10 @@ It needs no services, no accounts and no network access, and it has no runtime d
 - [Quick start](#quick-start)
 - [What it checks](#what-it-checks)
 - [Configuration](#configuration)
+- [Supply chain checks](#supply-chain-checks)
+- [Adopting it on an existing project](#adopting-it-on-an-existing-project)
+- [Policy profiles](#policy-profiles)
+- [Custom rules](#custom-rules)
 - [Reports and GitHub Code Scanning](#reports-and-github-code-scanning)
 - [Multi-module builds](#multi-module-builds)
 - [Why HygieneMojo](#why-hygienemojo)
@@ -34,6 +39,10 @@ It needs no services, no accounts and no network access, and it has no runtime d
 - [Security](#security)
 - [Roadmap](#roadmap)
 - [License](#license)
+
+---
+
+> This README describes the `main` branch. The [supply chain checks](#supply-chain-checks), [baseline mode](#adopting-it-on-an-existing-project), [policy profiles](#policy-profiles) and [custom rules](#custom-rules) are part of 0.6.0, which is not released yet. The latest release is 0.5.0.
 
 ---
 
@@ -98,6 +107,8 @@ ERROR findings fail the build by default. WARNING findings are reported but don'
 | `HM-GOV-001` | FileExistenceValidator | WARNING | a README exists in the project root |
 | `HM-GOV-002` | FileExistenceValidator | WARNING | a LICENSE exists in the project root |
 | `HM-GOV-003` | GitignoreValidator | WARNING / INFO | `.gitignore` exists and covers build output, IDE files, `.env`, keys |
+| `HM-GOV-004` | SbomExistenceValidator | WARNING | the build output contains an SBOM (opt-in) |
+| `HM-GOV-005` | SbomExistenceValidator | WARNING | the SBOM is readable and lists components (opt-in) |
 | `HM-DEP-001` | SnapshotDependencyValidator | ERROR | no `-SNAPSHOT` dependencies |
 | `HM-DEP-002` | DependencyVersionPinningValidator | ERROR | no version ranges like `[1.0,2.0)` |
 | `HM-DEP-003` | DependencyVersionPinningValidator | WARNING | test libraries (JUnit, Mockito, AssertJ...) are not in compile scope |
@@ -112,6 +123,11 @@ ERROR findings fail the build by default. WARNING findings are reported but don'
 | `HM-BLD-001` | JavaVersionConsistencyValidator | WARNING | `maven.compiler.source/target/release` and `java.version` agree |
 | `HM-BLD-002` | LargeFileValidator | WARNING | no files above `maxFileSizeMb` |
 | `HM-SCM-001` | ConventionalCommitValidator | WARNING | recent commits follow [Conventional Commits](https://www.conventionalcommits.org) (opt-in) |
+| `HM-LIC-001` | LicenseComplianceValidator | WARNING | dependencies declare a license (opt-in) |
+| `HM-LIC-002` | LicenseComplianceValidator | ERROR | no dependency is available only under a denied license (opt-in) |
+| `HM-LIC-003` | LicenseComplianceValidator | WARNING | licenses are recognized and in the allowed list (opt-in) |
+| `HM-VLN-001` | VulnerabilityCheckValidator | ERROR / WARNING | no known vulnerabilities, ERROR for critical and high (opt-in) |
+| `HM-VLN-002` | VulnerabilityCheckValidator | INFO | the vulnerability database could not be queried (opt-in) |
 
 A few things worth knowing:
 
@@ -168,6 +184,17 @@ mvn verify -Dhygiene.skip=true
 | `validateCommits` | `hygiene.validateCommits` | `false` | enable Conventional Commits validation |
 | `commitCheckCount` | `hygiene.commitCheckCount` | `20` | number of recent non-merge commits to check |
 | `allowedCommitTypes` | | Conventional Commits defaults | commit types to accept, replaces the defaults |
+| `profile` | `hygiene.profile` | `DEFAULT` | `DEFAULT`, `STRICT`, `RELAXED` or `SECURITY_ONLY`, see [Policy profiles](#policy-profiles) |
+| `baseline` | `hygiene.baseline` | `false` | report only findings in files changed since `baselineBranch` |
+| `baselineBranch` | `hygiene.baselineBranch` | `main` | branch to compare with |
+| `validateLicenses` | `hygiene.validateLicenses` | `false` | enable license checks |
+| `allowedLicenses` | | | if set, any other license is a WARNING |
+| `deniedLicenses` | | | licenses that fail the build |
+| `checkVulnerabilities` | `hygiene.checkVulnerabilities` | `false` | look up dependencies on [OSV.dev](https://osv.dev) |
+| `osvApiUrl` | `hygiene.osvApiUrl` | `https://api.osv.dev` | OSV endpoint, for a mirror or proxy |
+| `osvTimeoutSeconds` | `hygiene.osvTimeoutSeconds` | `30` | timeout per OSV request |
+| `validateSbom` | `hygiene.validateSbom` | `false` | check that the build produced an SBOM |
+| `enableSpiRules` | `hygiene.enableSpiRules` | `true` | run [custom rules](#custom-rules) found on the plugin classpath |
 | `readmeCandidates` | | `README.md`, `README`, `README.rst`... | accepted README names, replaces the defaults |
 | `licenseCandidates` | | `LICENSE`, `LICENSE.md`, `COPYING`... | accepted LICENSE names, replaces the defaults |
 | `additionalScannedExtensions` | | | extra extensions for the secret and merge-conflict scans |
@@ -175,6 +202,153 @@ mvn verify -Dhygiene.skip=true
 | `additionalSensitiveExtensions` | | | extra extensions treated as sensitive |
 | `additionalSkipDirectories` | | | extra directory names to skip (`target`, `.git`, `.idea`, `.mvn`, `node_modules` are always skipped) |
 | `additionalRequiredGitignorePatterns` | | | extra patterns `.gitignore` must contain |
+
+---
+
+## Supply chain checks
+
+All three checks are off by default.
+
+### Licenses
+
+```xml
+<configuration>
+    <validateLicenses>true</validateLicenses>
+    <allowedLicenses>
+        <license>Apache-2.0</license>
+        <license>MIT</license>
+    </allowedLicenses>
+    <deniedLicenses>
+        <license>GPL-3.0-only</license>
+        <license>AGPL-3.0-only</license>
+    </deniedLicenses>
+</configuration>
+```
+
+- Use [SPDX IDs](https://spdx.org/licenses/). Common POM spellings such as "The Apache Software License, Version 2.0" are recognized. For anything else, list the name exactly as the POM declares it.
+- A dependency with several licenses lets you choose one, so it is denied only when every choice is denied.
+- Licenses are read from the POMs in your local repository, including parent POMs. The check never downloads anything. On a fresh machine the POMs are not there yet during `validate`, and you get "License could not be determined". Run the check in a later phase to avoid that (see below).
+
+### Known vulnerabilities
+
+```bash
+mvn hygiene:check -Dhygiene.checkVulnerabilities=true
+```
+
+- This sends the coordinates and versions of your dependencies to [OSV.dev](https://osv.dev). Modules of the current build are left out. If you have other internal artifacts whose names are confidential, leave the check off or point `osvApiUrl` at a mirror.
+- Critical and high vulnerabilities are ERROR, everything else is WARNING.
+- If OSV can't be reached, or Maven runs with `-o`, you get one INFO finding and the build continues.
+
+### SBOM
+
+`validateSbom` checks that something else, such as [cyclonedx-maven-plugin](https://github.com/CycloneDX/cyclonedx-maven-plugin), generated a CycloneDX or SPDX file in `target/`. HygieneMojo does not generate one.
+
+### Limits and the right phase
+
+**Only direct dependencies are checked** for licenses and vulnerabilities, not transitive ones. For full coverage, use a dedicated scanner as well.
+
+License and SBOM checks look at files that exist only later in the build. Add a second execution for them:
+
+```xml
+<executions>
+    <execution>
+        <goals>
+            <goal>check</goal>
+        </goals>
+    </execution>
+    <execution>
+        <id>supply-chain</id>
+        <phase>verify</phase>
+        <goals>
+            <goal>check</goal>
+        </goals>
+        <configuration>
+            <profile>SECURITY_ONLY</profile>
+            <validateLicenses>true</validateLicenses>
+        </configuration>
+    </execution>
+</executions>
+```
+
+Both executions write the same report files, so the later one wins. `SECURITY_ONLY` hides the SBOM rules, so use another profile if you set `validateSbom`.
+
+---
+
+## Adopting it on an existing project
+
+Baseline mode reports only findings in files you changed, so an old project doesn't have to be cleaned up first:
+
+```bash
+mvn verify -Dhygiene.baseline=true -Dhygiene.baselineBranch=main
+```
+
+- Changed means different from the merge base with `baselineBranch`, including uncommitted and untracked files. `origin/<branch>` is used when there is no local branch.
+- Findings that don't belong to a file (a missing README, the TODO count) are always reported. So are known vulnerabilities, because they can be published against a `pom.xml` nobody touched.
+- It works per file: editing a file brings up everything in that file.
+- If the branch can't be found, all findings are reported, with a warning. GitHub's checkout action fetches one commit by default, so set `fetch-depth: 0`.
+
+---
+
+## Policy profiles
+
+`-Dhygiene.profile=STRICT` changes the severity of every finding at once:
+
+| Profile | Effect |
+|---------|--------|
+| `DEFAULT` | severities as listed in [What it checks](#what-it-checks) |
+| `STRICT` | WARNING becomes ERROR, INFO becomes WARNING |
+| `RELAXED` | ERROR becomes WARNING, WARNING becomes INFO. This includes hardcoded secrets, so the build no longer fails on them |
+| `SECURITY_ONLY` | keeps only `HM-SEC-*`, `HM-VLN-*`, `HM-LIC-*` and `HM-DEP-001`. Custom rules are dropped |
+
+---
+
+## Custom rules
+
+Write your own rule, put it in a jar, and add the jar to the plugin's `<dependencies>`.
+
+```java
+public class ArtifactIdRule extends AbstractHygieneRule {
+
+    @Override
+    public String ruleId() {
+        return "ACME-001";
+    }
+
+    @Override
+    public String displayName() {
+        return "Artifact id prefix";
+    }
+
+    @Override
+    public List<Finding> evaluate(ValidationContext context) {
+        String artifactId = context.getProject().getArtifactId();
+        if (artifactId.startsWith("acme-")) return List.of();
+        return List.of(Finding.of(Severity.ERROR, displayName(),
+                "artifactId must start with acme-: " + artifactId, ruleId(), FindingLocation.file("pom.xml")));
+    }
+}
+```
+
+1. In the rule's project, add `hygiene-maven-plugin` and `maven-core` as `provided` dependencies.
+2. List the class name in `src/main/resources/META-INF/services/io.github.abhinandanjoshii.hygiene.spi.HygieneRule`.
+3. Add the jar to the plugin:
+
+```xml
+<plugin>
+    <groupId>io.github.abhinandanjoshii</groupId>
+    <artifactId>hygiene-maven-plugin</artifactId>
+    <version>0.6.0</version>
+    <dependencies>
+        <dependency>
+            <groupId>com.acme</groupId>
+            <artifactId>acme-hygiene-rules</artifactId>
+            <version>1.0.0</version>
+        </dependency>
+    </dependencies>
+</plugin>
+```
+
+Findings appear under the rule's `displayName()` in the log and in both reports. Rules run in every module. Override `scope()` to return `ROOT_ONLY` for repository-wide rules. `spi.FileUtils` has helpers for scanning files. If a rule throws, the error is logged and the build continues. [src/it/custom-rule](src/it/custom-rule) is a complete example.
 
 ---
 
@@ -218,7 +392,7 @@ Declare the plugin once in the parent POM. Repository-wide checks run once at th
 
 | Runs once at the root | Runs per module |
 |-----------------------|-----------------|
-| file existence, `.gitignore`, secrets, sensitive files, large files, merge conflicts, `System.out`, TODOs, commits | SNAPSHOTs, version ranges, test scope, duplicate dependencies, plugin versions, Java version |
+| file existence, `.gitignore`, secrets, sensitive files, large files, merge conflicts, `System.out`, TODOs, commits, SBOM | SNAPSHOTs, version ranges, test scope, duplicate dependencies, plugin versions, Java version, licenses, vulnerabilities |
 
 ---
 
@@ -238,7 +412,7 @@ Traditional static analysis validates code. HygieneMojo validates the repository
 It is built on a few principles:
 
 - **Policy as code.** Repository standards should be executable, not just documented.
-- **Deterministic.** The same repository gives the same result on every machine, without external infrastructure.
+- **Deterministic.** The same repository gives the same result on every machine, without external infrastructure. The opt-in vulnerability check is the exception.
 - **Pre-CI.** Problems are caught on the developer's machine, before review or release.
 - **Isolated rules.** Each validator is one small, independently testable class. See [ARCHITECTURE.md](ARCHITECTURE.md).
 
@@ -275,7 +449,7 @@ To try your local build on another project:
 ```bash
 mvn install -DskipTests
 cd ../some-other-project
-mvn io.github.abhinandanjoshii:hygiene-maven-plugin:0.5.0-SNAPSHOT:check
+mvn io.github.abhinandanjoshii:hygiene-maven-plugin:0.6.0-SNAPSHOT:check
 ```
 
 ### Adding a validator
@@ -308,10 +482,9 @@ If HygieneMojo flags a real credential in your repository, rotate that credentia
 
 ## Roadmap
 
-* repository compliance profiles and organization-wide policy packs
-* SBOM and license compliance validation
+* organization-wide policy packs
+* license and vulnerability checks for transitive dependencies
 * release artifact governance
-* custom rule definitions through a validator SPI
 * per-rule severity overrides and suppressions
 * a Gradle port
 

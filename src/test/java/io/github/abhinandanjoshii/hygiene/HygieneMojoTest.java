@@ -1,8 +1,13 @@
 package io.github.abhinandanjoshii.hygiene;
 
 import io.github.abhinandanjoshii.hygiene.model.Finding;
+import io.github.abhinandanjoshii.hygiene.model.FindingLocation;
+import io.github.abhinandanjoshii.hygiene.model.HygieneConfiguration;
+import io.github.abhinandanjoshii.hygiene.model.Severity;
 import io.github.abhinandanjoshii.hygiene.model.ValidationContext;
+import io.github.abhinandanjoshii.hygiene.spi.MarkerRule;
 import io.github.abhinandanjoshii.hygiene.validator.ValidationScope;
+import org.apache.maven.plugin.MojoExecutionException;
 import org.apache.maven.plugin.MojoFailureException;
 import org.apache.maven.project.MavenProject;
 import org.junit.jupiter.api.BeforeEach;
@@ -49,9 +54,13 @@ class HygieneMojoTest {
         set("commitCheckCount", 20);
         set("entropyDetection", true);
         set("entropyThreshold", 4.5);
+        set("osvApiUrl", "https://api.osv.dev");
+        set("osvTimeoutSeconds", 30);
+        set("baselineBranch", "main");
         for (String list : new String[]{"additionalScannedExtensions", "additionalSensitiveFilenames",
                 "additionalSensitiveExtensions", "readmeCandidates", "licenseCandidates",
-                "additionalSkipDirectories", "additionalRequiredGitignorePatterns", "allowedCommitTypes"}) {
+                "additionalSkipDirectories", "additionalRequiredGitignorePatterns", "allowedCommitTypes",
+                "allowedLicenses", "deniedLicenses"}) {
             set(list, new ArrayList<String>());
         }
     }
@@ -134,7 +143,7 @@ class HygieneMojoTest {
                 .extracting(v -> v.getClass().getSimpleName())
                 .contains("DuplicateDependencyValidator", "PluginVersionPinningValidator",
                         "ConventionalCommitValidator", "HardcodedSecretValidator")
-                .hasSize(14)
+                .hasSize(17)
                 .doesNotHaveDuplicates();
     }
 
@@ -163,7 +172,7 @@ class HygieneMojoTest {
                 .containsExactlyInAnyOrder("FileExistenceValidator", "GitignoreValidator",
                         "HardcodedSecretValidator", "SensitiveFileValidator", "LargeFileValidator",
                         "MergeConflictValidator", "TodoCommentValidator", "SystemOutValidator",
-                        "ConventionalCommitValidator");
+                        "ConventionalCommitValidator", "SbomExistenceValidator");
     }
 
     @Test
@@ -186,5 +195,129 @@ class HygieneMojoTest {
         mojo.execute();
 
         assertThat(root.resolve("target/hygiene-report.sarif")).doesNotExist();
+    }
+
+    private void baselineRepo() throws Exception {
+        cleanProject();
+        write(root, "old/A.java", "class A { void f() { System.out.println(1); } }");
+        write(root, "pom.xml", "<project/>");
+        TestGit.init(root);
+        TestGit.commitAll(root);
+        TestGit.git(root, "switch", "-q", "-c", "feature");
+        set("baseline", true);
+    }
+
+    private String report() throws Exception {
+        return Files.readString(root.resolve("target/hygiene-report.json"));
+    }
+
+    @Test
+    void baselineReportsOnlyFindingsInChangedFiles() throws Exception {
+        baselineRepo();
+        write(root, "fresh/B.java", "class B { void f() { System.out.println(1); } }");
+
+        mojo.execute();
+
+        assertThat(report()).contains("fresh/B.java").doesNotContain("old/A.java");
+    }
+
+    @Test
+    void baselineDoesNotConfuseModulesWithTheSameFileName() throws Exception {
+        baselineRepo();
+        write(root, "module/pom.xml", "<project/>");
+        Finding inRootPom = Finding.of(Severity.WARNING, "V", "m", "X-1", FindingLocation.file("pom.xml"));
+        Finding noLocation = Finding.of(Severity.WARNING, "V", "m", "X-1");
+        Finding vulnerability = Finding.of(Severity.ERROR, "V", "m", "HM-VLN-001", FindingLocation.file("pom.xml"));
+
+        assertThat(mojo.applyBaseline(List.of(inRootPom, noLocation, vulnerability), baselineContext(project)))
+                .containsExactly(noLocation, vulnerability);
+
+        MavenProject module = project(root.resolve("module"));
+        assertThat(mojo.applyBaseline(List.of(inRootPom), baselineContext(module))).containsExactly(inRootPom);
+    }
+
+    private static ValidationContext baselineContext(MavenProject project) {
+        HygieneConfiguration cfg = new HygieneConfiguration();
+        cfg.setBaseline(true);
+        return TestProjects.context(project, cfg);
+    }
+
+    @Test
+    void baselineReportsEverythingWhenTheBranchIsUnknown() throws Exception {
+        baselineRepo();
+        set("baselineBranch", "nope");
+
+        mojo.execute();
+
+        assertThat(report()).contains("old/A.java");
+    }
+
+    @Test
+    void profileDecidesTheBuildOutcome() throws Exception {
+        write(root, "README.md", "# demo");
+        write(root, ".gitignore", GITIGNORE);
+
+        set("profile", "strict");
+        assertThatThrownBy(mojo::execute).hasMessageContaining("ERROR-level");
+
+        set("profile", "SECURITY_ONLY");
+        assertThatCode(mojo::execute).doesNotThrowAnyException();
+        assertThat(report()).contains("\"findings\": []");
+
+        set("profile", "RELAXED");
+        project.getModel().addDependency(dependency("com.example", "lib", "1.0-SNAPSHOT"));
+        assertThatCode(mojo::execute).doesNotThrowAnyException();
+    }
+
+    @Test
+    void invalidConfigurationIsAnExecutionError() throws Exception {
+        set("profile", "lax");
+        assertThatThrownBy(mojo::execute).isInstanceOf(MojoExecutionException.class)
+                .hasMessageContaining("invalid configuration: unknown profile 'lax'");
+
+        set("profile", "DEFAULT");
+        set("maxFileSizeMb", 0);
+        assertThatThrownBy(mojo::execute).isInstanceOf(MojoExecutionException.class)
+                .hasMessageContaining("maxFileSizeMb");
+    }
+
+    @Test
+    void spiRulesAreDiscoveredDespiteABrokenRegistration() throws Exception {
+        project.getProperties().setProperty(MarkerRule.PROPERTY, "report");
+
+        List<Finding> findings = mojo.runSpiRules(TestProjects.context(project));
+
+        assertThat(findings).extracting(Finding::ruleId)
+                .containsExactly("TEST-001", "TEST-002", "TEST-001", "TEST-002");
+        assertThat(findings).extracting(Finding::validatorName).containsOnly("Marker rule");
+    }
+
+    @Test
+    void rootOnlySpiRulesAreSkippedInModules() {
+        project.getProperties().setProperty(MarkerRule.PROPERTY, "report");
+
+        assertThat(mojo.runSpiRules(ValidationContext.builder().project(project).executionRoot(false).build()))
+                .hasSize(2);
+    }
+
+    @Test
+    void misbehavingSpiRulesDoNotBreakTheBuild() {
+        for (String mode : List.of("throw", "null")) {
+            project.getProperties().setProperty(MarkerRule.PROPERTY, mode);
+            assertThat(mojo.runSpiRules(TestProjects.context(project))).isEmpty();
+        }
+    }
+
+    @Test
+    void spiRulesCanBeDisabled() throws Exception {
+        cleanProject();
+        project.getProperties().setProperty(MarkerRule.PROPERTY, "report");
+
+        mojo.execute();
+        assertThat(report()).doesNotContain("TEST-001");
+
+        set("enableSpiRules", true);
+        mojo.execute();
+        assertThat(report()).contains("TEST-001");
     }
 }

@@ -10,7 +10,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 
-final class ValidatorFileUtils {
+public final class ValidatorFileUtils {
     static final Set<String> DEFAULT_SKIP_DIRS = Set.of(
             "target",
             ".git",
@@ -22,19 +22,22 @@ final class ValidatorFileUtils {
     private ValidatorFileUtils() {}
 
     static boolean shouldSkipDirectory(File dir, ValidationContext context) {
-        if (DEFAULT_SKIP_DIRS.contains(dir.getName())) return true;
-        List<String> extra = context.getConfiguration().getAdditionalSkipDirectories();
-        return extra != null && extra.contains(dir.getName());
+        return shouldSkipDirectory(dir.getName(), context.getConfiguration().getAdditionalSkipDirectories());
     }
 
-    static boolean hasExtension(String fileName, Set<String> extensions) {
+    public static boolean shouldSkipDirectory(String dirName, List<String> additionalSkips) {
+        return DEFAULT_SKIP_DIRS.contains(dirName)
+                || (additionalSkips != null && additionalSkips.contains(dirName));
+    }
+
+    public static boolean hasExtension(String fileName, Set<String> extensions) {
         for (String ext : extensions) {
             if (fileName.endsWith(ext)) return true;
         }
         return false;
     }
 
-    static String relativePath(File root, File file) {
+    public static String relativePath(File root, File file) {
         if (root == null) return file.getPath().replace(File.separatorChar, '/');
         return root.toPath().toAbsolutePath().normalize()
                 .relativize(file.toPath().toAbsolutePath().normalize())
@@ -48,7 +51,7 @@ final class ValidatorFileUtils {
         return rel.contains("/src/test/");
     }
 
-    static List<String> readLinesSilently(File file) {
+    public static List<String> readLinesSilently(File file) {
         try {
             return Files.readAllLines(file.toPath());
         } catch (MalformedInputException e) {
