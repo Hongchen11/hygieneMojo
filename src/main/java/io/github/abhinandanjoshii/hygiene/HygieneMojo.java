@@ -2,6 +2,8 @@ package io.github.abhinandanjoshii.hygiene;
 
 import io.github.abhinandanjoshii.hygiene.model.Finding;
 import io.github.abhinandanjoshii.hygiene.model.HygieneConfiguration;
+import io.github.abhinandanjoshii.hygiene.model.PolicyProfile;
+import io.github.abhinandanjoshii.hygiene.model.ProfileOverrides;
 import io.github.abhinandanjoshii.hygiene.model.Severity;
 import io.github.abhinandanjoshii.hygiene.model.ValidationContext;
 import io.github.abhinandanjoshii.hygiene.report.HygieneReport;
@@ -146,6 +148,9 @@ public class HygieneMojo extends AbstractMojo {
     @Parameter(property = "hygiene.baselineBranch", defaultValue = "main")
     private String baselineBranch;
 
+    @Parameter(property = "hygiene.profile", defaultValue = "DEFAULT")
+    private String profile;
+
     @Override
     public void execute() throws MojoFailureException {
         if (skip) {
@@ -168,6 +173,7 @@ public class HygieneMojo extends AbstractMojo {
             allFindings.addAll(runSpiRules(context));
         }
         allFindings = applyBaseline(allFindings, context);
+        allFindings = ProfileOverrides.apply(allFindings, context.getConfiguration().getProfile());
         printReport(allFindings);
 
         if (generateReport) {
@@ -229,6 +235,7 @@ public class HygieneMojo extends AbstractMojo {
         cfg.setOsvTimeoutSeconds(osvTimeoutSeconds);
         cfg.setBaseline(baseline);
         cfg.setBaselineBranch(baselineBranch);
+        cfg.setProfile(PolicyProfile.parse(profile));
         return cfg;
     }
 

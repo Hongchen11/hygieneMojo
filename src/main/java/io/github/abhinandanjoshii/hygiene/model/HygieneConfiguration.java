@@ -28,6 +28,7 @@ public final class HygieneConfiguration {
     private int osvTimeoutSeconds = 30;
     private boolean baseline = false;
     private String baselineBranch = "main";
+    private PolicyProfile profile = PolicyProfile.DEFAULT;
 
     public List<String> getAdditionalScannedExtensions() {
         return Collections.unmodifiableList(additionalScannedExtensions);
@@ -200,6 +201,14 @@ public final class HygieneConfiguration {
     public void setBaselineBranch(String v) {
         if (v == null || v.isBlank()) throw new IllegalArgumentException("baselineBranch must not be blank");
         this.baselineBranch = v.strip();
+    }
+
+    public PolicyProfile getProfile() {
+        return profile;
+    }
+
+    public void setProfile(PolicyProfile v) {
+        this.profile = v != null ? v : PolicyProfile.DEFAULT;
     }
 
     public static Set<String> merge(Set<String> defaults, List<String> additional) {
