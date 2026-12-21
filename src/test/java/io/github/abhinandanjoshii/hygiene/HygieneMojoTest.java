@@ -5,6 +5,7 @@ import io.github.abhinandanjoshii.hygiene.model.FindingLocation;
 import io.github.abhinandanjoshii.hygiene.model.HygieneConfiguration;
 import io.github.abhinandanjoshii.hygiene.model.Severity;
 import io.github.abhinandanjoshii.hygiene.model.ValidationContext;
+import io.github.abhinandanjoshii.hygiene.spi.MarkerRule;
 import io.github.abhinandanjoshii.hygiene.validator.ValidationScope;
 import org.apache.maven.plugin.MojoFailureException;
 import org.apache.maven.project.MavenProject;
@@ -271,5 +272,43 @@ class HygieneMojoTest {
     void unknownProfileIsRejected() throws Exception {
         set("profile", "lax");
         assertThatThrownBy(mojo::execute).hasMessageContaining("unknown profile 'lax'");
+    }
+
+    @Test
+    void spiRulesAreDiscoveredDespiteABrokenRegistration() throws Exception {
+        project.getProperties().setProperty(MarkerRule.PROPERTY, "report");
+
+        assertThat(mojo.runSpiRules(TestProjects.context(project)))
+                .extracting(Finding::ruleId)
+                .containsExactly("TEST-001", "TEST-002", "TEST-001", "TEST-002");
+    }
+
+    @Test
+    void rootOnlySpiRulesAreSkippedInModules() {
+        project.getProperties().setProperty(MarkerRule.PROPERTY, "report");
+
+        assertThat(mojo.runSpiRules(ValidationContext.builder().project(project).executionRoot(false).build()))
+                .hasSize(2);
+    }
+
+    @Test
+    void misbehavingSpiRulesDoNotBreakTheBuild() {
+        for (String mode : List.of("throw", "null")) {
+            project.getProperties().setProperty(MarkerRule.PROPERTY, mode);
+            assertThat(mojo.runSpiRules(TestProjects.context(project))).isEmpty();
+        }
+    }
+
+    @Test
+    void spiRulesCanBeDisabled() throws Exception {
+        cleanProject();
+        project.getProperties().setProperty(MarkerRule.PROPERTY, "report");
+
+        mojo.execute();
+        assertThat(report()).doesNotContain("TEST-001");
+
+        set("enableSpiRules", true);
+        mojo.execute();
+        assertThat(report()).contains("TEST-001");
     }
 }
