@@ -14,6 +14,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - **Baseline mode**: report only findings in files changed since a branch (`baseline`, `baselineBranch`).
 - **Policy profiles**: `STRICT`, `RELAXED` and `SECURITY_ONLY` adjust all severities with one property (`profile`).
 
+### Fixed
+
+- Commit validation could hang the build if `git` never finished. It now gives up after 30 seconds.
+- Invalid configuration values are reported as a configuration error instead of an internal plugin failure.
+
 ## [0.5.0] - 2026-12-17
 
 ### Added
