@@ -42,10 +42,6 @@ It needs no accounts and has no runtime dependencies. It makes no network calls 
 
 ---
 
-> This README describes the `main` branch. The [supply chain checks](#supply-chain-checks), [baseline mode](#adopting-it-on-an-existing-project), [policy profiles](#policy-profiles) and [custom rules](#custom-rules) are part of 0.6.0, which is not released yet. The latest release is 0.5.0.
-
----
-
 ## Quick start
 
 Requires **Java 17+** and **Maven 3.6.3+**.
@@ -58,7 +54,7 @@ Add the plugin to your `pom.xml`:
         <plugin>
             <groupId>io.github.abhinandanjoshii</groupId>
             <artifactId>hygiene-maven-plugin</artifactId>
-            <version>0.5.0</version>
+            <version>0.6.0</version>
             <executions>
                 <execution>
                     <goals>
@@ -80,7 +76,7 @@ mvn hygiene:check
 Or try it on any project without touching the pom:
 
 ```bash
-mvn io.github.abhinandanjoshii:hygiene-maven-plugin:0.5.0:check
+mvn io.github.abhinandanjoshii:hygiene-maven-plugin:0.6.0:check
 ```
 
 Example output:
@@ -449,7 +445,7 @@ To try your local build on another project:
 ```bash
 mvn install -DskipTests
 cd ../some-other-project
-mvn io.github.abhinandanjoshii:hygiene-maven-plugin:0.6.0-SNAPSHOT:check
+mvn io.github.abhinandanjoshii:hygiene-maven-plugin:0.7.0-SNAPSHOT:check
 ```
 
 ### Adding a validator

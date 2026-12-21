@@ -550,7 +550,7 @@ hygieneMojo
 | 0.3 | Interface-based validator pipeline, `Finding` and `Severity` model, configuration |
 | 0.4 | `System.out`, TODO, Java version and dependency pinning validators, JSON report |
 | 0.5 | Rule IDs and locations, SARIF, duplicate dependency, plugin version and commit validators, entropy detection, multi-module support, tests and CI |
-| 0.6 (in development) | Custom rules, license, vulnerability and SBOM checks, baseline mode, policy profiles |
+| 0.6 | Custom rules, license, vulnerability and SBOM checks, baseline mode, policy profiles |
 
 See [CHANGELOG.md](CHANGELOG.md) for details.
 
