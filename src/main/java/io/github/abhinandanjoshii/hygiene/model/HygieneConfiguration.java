@@ -29,6 +29,7 @@ public final class HygieneConfiguration {
     private boolean baseline = false;
     private String baselineBranch = "main";
     private PolicyProfile profile = PolicyProfile.DEFAULT;
+    private boolean validateSbom = false;
 
     public List<String> getAdditionalScannedExtensions() {
         return Collections.unmodifiableList(additionalScannedExtensions);
@@ -209,6 +210,14 @@ public final class HygieneConfiguration {
 
     public void setProfile(PolicyProfile v) {
         this.profile = v != null ? v : PolicyProfile.DEFAULT;
+    }
+
+    public boolean isValidateSbom() {
+        return validateSbom;
+    }
+
+    public void setValidateSbom(boolean v) {
+        this.validateSbom = v;
     }
 
     public static Set<String> merge(Set<String> defaults, List<String> additional) {

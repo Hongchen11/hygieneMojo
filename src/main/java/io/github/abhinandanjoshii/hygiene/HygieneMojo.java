@@ -23,6 +23,7 @@ import io.github.abhinandanjoshii.hygiene.validator.LargeFileValidator;
 import io.github.abhinandanjoshii.hygiene.validator.LicenseComplianceValidator;
 import io.github.abhinandanjoshii.hygiene.validator.MergeConflictValidator;
 import io.github.abhinandanjoshii.hygiene.validator.PluginVersionPinningValidator;
+import io.github.abhinandanjoshii.hygiene.validator.SbomExistenceValidator;
 import io.github.abhinandanjoshii.hygiene.validator.SensitiveFileValidator;
 import io.github.abhinandanjoshii.hygiene.validator.SnapshotDependencyValidator;
 import io.github.abhinandanjoshii.hygiene.validator.SystemOutValidator;
@@ -151,6 +152,9 @@ public class HygieneMojo extends AbstractMojo {
     @Parameter(property = "hygiene.profile", defaultValue = "DEFAULT")
     private String profile;
 
+    @Parameter(property = "hygiene.validateSbom", defaultValue = "false")
+    private boolean validateSbom;
+
     @Override
     public void execute() throws MojoFailureException {
         if (skip) {
@@ -236,6 +240,7 @@ public class HygieneMojo extends AbstractMojo {
         cfg.setBaseline(baseline);
         cfg.setBaselineBranch(baselineBranch);
         cfg.setProfile(PolicyProfile.parse(profile));
+        cfg.setValidateSbom(validateSbom);
         return cfg;
     }
 
@@ -256,7 +261,8 @@ public class HygieneMojo extends AbstractMojo {
                 new TodoCommentValidator(),
                 new ConventionalCommitValidator(),
                 new LicenseComplianceValidator(),
-                new VulnerabilityCheckValidator()
+                new VulnerabilityCheckValidator(),
+                new SbomExistenceValidator()
         );
     }
 

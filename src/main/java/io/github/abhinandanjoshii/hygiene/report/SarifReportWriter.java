@@ -31,6 +31,8 @@ public final class SarifReportWriter {
             Map.entry("HM-GOV-001", new Rule("MissingReadme", "README file is missing", Severity.WARNING)),
             Map.entry("HM-GOV-002", new Rule("MissingLicense", "LICENSE file is missing", Severity.WARNING)),
             Map.entry("HM-GOV-003", new Rule("IncompleteGitignore", ".gitignore is missing or incomplete", Severity.WARNING)),
+            Map.entry("HM-GOV-004", new Rule("NoSbom", "No SBOM file found in build output", Severity.WARNING)),
+            Map.entry("HM-GOV-005", new Rule("EmptySbom", "SBOM file exists but lists no components", Severity.WARNING)),
             Map.entry("HM-DEP-001", new Rule("SnapshotDependency", "SNAPSHOT dependency", Severity.ERROR)),
             Map.entry("HM-DEP-002", new Rule("VersionRange", "Dependency declared with a version range", Severity.ERROR)),
             Map.entry("HM-DEP-003", new Rule("TestLibraryScope", "Test library outside test scope", Severity.WARNING)),
