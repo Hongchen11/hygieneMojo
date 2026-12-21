@@ -5,6 +5,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- **Custom rules**: implement `spi.HygieneRule`, register it with `ServiceLoader` and add the jar to the plugin's `<dependencies>` (`enableSpiRules`, on by default).
+- **LicenseComplianceValidator** (`HM-LIC-001`, `HM-LIC-002`, `HM-LIC-003`): opt-in license checks for direct dependencies with allowed and denied lists (`validateLicenses`, `allowedLicenses`, `deniedLicenses`).
+- **VulnerabilityCheckValidator** (`HM-VLN-001`, `HM-VLN-002`): opt-in lookup of direct dependencies on OSV.dev (`checkVulnerabilities`, `osvApiUrl`, `osvTimeoutSeconds`). An unreachable API never fails the build.
+- **SbomExistenceValidator** (`HM-GOV-004`, `HM-GOV-005`): opt-in check that the build produced an SBOM that lists components (`validateSbom`).
+- **Baseline mode**: report only findings in files changed since a branch (`baseline`, `baselineBranch`).
+- **Policy profiles**: `STRICT`, `RELAXED` and `SECURITY_ONLY` adjust all severities with one property (`profile`).
+
 ## [0.5.0] - 2026-12-17
 
 ### Added
