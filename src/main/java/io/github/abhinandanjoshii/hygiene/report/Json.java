@@ -1,10 +1,10 @@
 package io.github.abhinandanjoshii.hygiene.report;
 
-final class Json {
+public final class Json {
 
     private Json() {}
 
-    static String quote(String value) {
+    public static String quote(String value) {
         if (value == null) return "null";
         StringBuilder sb = new StringBuilder(value.length() + 2).append('"');
         for (int i = 0; i < value.length(); i++) {
