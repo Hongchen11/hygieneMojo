@@ -25,6 +25,7 @@ import io.github.abhinandanjoshii.hygiene.validator.SnapshotDependencyValidator;
 import io.github.abhinandanjoshii.hygiene.validator.SystemOutValidator;
 import io.github.abhinandanjoshii.hygiene.validator.TodoCommentValidator;
 import io.github.abhinandanjoshii.hygiene.validator.ValidationScope;
+import io.github.abhinandanjoshii.hygiene.validator.VulnerabilityCheckValidator;
 import org.apache.maven.execution.MavenSession;
 import org.apache.maven.plugin.AbstractMojo;
 import org.apache.maven.plugin.MojoFailureException;
@@ -125,6 +126,15 @@ public class HygieneMojo extends AbstractMojo {
     @Parameter
     private List<String> deniedLicenses = new ArrayList<>();
 
+    @Parameter(property = "hygiene.checkVulnerabilities", defaultValue = "false")
+    private boolean checkVulnerabilities;
+
+    @Parameter(property = "hygiene.osvApiUrl", defaultValue = "https://api.osv.dev")
+    private String osvApiUrl;
+
+    @Parameter(property = "hygiene.osvTimeoutSeconds", defaultValue = "30")
+    private int osvTimeoutSeconds;
+
     @Override
     public void execute() throws MojoFailureException {
         if (skip) {
@@ -139,6 +149,7 @@ public class HygieneMojo extends AbstractMojo {
                 .executionRoot(project.isExecutionRoot())
                 .localRepositoryDir(localRepositoryDir())
                 .reactorProjects(session != null ? session.getProjects() : List.of())
+                .offline(session != null && session.isOffline())
                 .build();
 
         List<Finding> allFindings = runValidators(context);
@@ -201,6 +212,9 @@ public class HygieneMojo extends AbstractMojo {
         cfg.setValidateLicenses(validateLicenses);
         cfg.setAllowedLicenses(allowedLicenses);
         cfg.setDeniedLicenses(deniedLicenses);
+        cfg.setCheckVulnerabilities(checkVulnerabilities);
+        cfg.setOsvApiUrl(osvApiUrl);
+        cfg.setOsvTimeoutSeconds(osvTimeoutSeconds);
         return cfg;
     }
 
@@ -220,7 +234,8 @@ public class HygieneMojo extends AbstractMojo {
                 new SystemOutValidator(),
                 new TodoCommentValidator(),
                 new ConventionalCommitValidator(),
-                new LicenseComplianceValidator()
+                new LicenseComplianceValidator(),
+                new VulnerabilityCheckValidator()
         );
     }
 

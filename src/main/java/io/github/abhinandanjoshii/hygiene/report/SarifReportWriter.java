@@ -47,6 +47,8 @@ public final class SarifReportWriter {
             Map.entry("HM-LIC-001", new Rule("NoLicense", "Dependency has no license declared", Severity.WARNING)),
             Map.entry("HM-LIC-002", new Rule("DeniedLicense", "Dependency uses a denied license", Severity.ERROR)),
             Map.entry("HM-LIC-003", new Rule("UnknownLicense", "Dependency license is unknown or not in the allowed list", Severity.WARNING)),
+            Map.entry("HM-VLN-001", new Rule("KnownVulnerability", "Dependency has a known vulnerability", Severity.ERROR)),
+            Map.entry("HM-VLN-002", new Rule("OsvApiUnavailable", "Could not reach the OSV vulnerability database", Severity.INFO)),
             Map.entry("HM-SCM-001", new Rule("NonConventionalCommit", "Commit message does not follow Conventional Commits", Severity.WARNING))
     );
 

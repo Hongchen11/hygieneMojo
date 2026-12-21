@@ -49,6 +49,8 @@ class HygieneMojoTest {
         set("commitCheckCount", 20);
         set("entropyDetection", true);
         set("entropyThreshold", 4.5);
+        set("osvApiUrl", "https://api.osv.dev");
+        set("osvTimeoutSeconds", 30);
         for (String list : new String[]{"additionalScannedExtensions", "additionalSensitiveFilenames",
                 "additionalSensitiveExtensions", "readmeCandidates", "licenseCandidates",
                 "additionalSkipDirectories", "additionalRequiredGitignorePatterns", "allowedCommitTypes",
@@ -135,7 +137,7 @@ class HygieneMojoTest {
                 .extracting(v -> v.getClass().getSimpleName())
                 .contains("DuplicateDependencyValidator", "PluginVersionPinningValidator",
                         "ConventionalCommitValidator", "HardcodedSecretValidator")
-                .hasSize(15)
+                .hasSize(16)
                 .doesNotHaveDuplicates();
     }
 

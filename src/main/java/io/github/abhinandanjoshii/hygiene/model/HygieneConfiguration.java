@@ -23,6 +23,9 @@ public final class HygieneConfiguration {
     private boolean validateLicenses = false;
     private List<String> allowedLicenses = new ArrayList<>();
     private List<String> deniedLicenses = new ArrayList<>();
+    private boolean checkVulnerabilities = false;
+    private String osvApiUrl = "https://api.osv.dev";
+    private int osvTimeoutSeconds = 30;
 
     public List<String> getAdditionalScannedExtensions() {
         return Collections.unmodifiableList(additionalScannedExtensions);
@@ -152,6 +155,32 @@ public final class HygieneConfiguration {
 
     public void setDeniedLicenses(List<String> v) {
         this.deniedLicenses = v != null ? new ArrayList<>(v) : new ArrayList<>();
+    }
+
+    public boolean isCheckVulnerabilities() {
+        return checkVulnerabilities;
+    }
+
+    public void setCheckVulnerabilities(boolean v) {
+        this.checkVulnerabilities = v;
+    }
+
+    public String getOsvApiUrl() {
+        return osvApiUrl;
+    }
+
+    public void setOsvApiUrl(String v) {
+        if (v == null || v.isBlank()) throw new IllegalArgumentException("osvApiUrl must not be blank");
+        this.osvApiUrl = v.strip();
+    }
+
+    public int getOsvTimeoutSeconds() {
+        return osvTimeoutSeconds;
+    }
+
+    public void setOsvTimeoutSeconds(int v) {
+        if (v < 1) throw new IllegalArgumentException("osvTimeoutSeconds must be >= 1, got: " + v);
+        this.osvTimeoutSeconds = v;
     }
 
     public static Set<String> merge(Set<String> defaults, List<String> additional) {

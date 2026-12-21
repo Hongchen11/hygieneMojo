@@ -14,6 +14,7 @@ public final class ValidationContext {
     private final boolean executionRoot;
     private final File localRepositoryDir;
     private final List<MavenProject> reactorProjects;
+    private final boolean offline;
 
     private ValidationContext(Builder builder) {
         this.project       = Objects.requireNonNull(builder.project,        "project must not be null");
@@ -22,6 +23,7 @@ public final class ValidationContext {
         this.executionRoot = builder.executionRoot;
         this.localRepositoryDir = builder.localRepositoryDir;
         this.reactorProjects = builder.reactorProjects;
+        this.offline = builder.offline;
     }
 
     public MavenProject getProject() {
@@ -55,6 +57,10 @@ public final class ValidationContext {
                 && p.getVersion().equals(dep.getVersion()));
     }
 
+    public boolean isOffline() {
+        return offline;
+    }
+
     public static Builder builder() {
         return new Builder();
     }
@@ -66,6 +72,7 @@ public final class ValidationContext {
         private boolean              executionRoot = true;
         private File                 localRepositoryDir;
         private List<MavenProject>   reactorProjects = List.of();
+        private boolean              offline;
 
         private Builder() {}
 
@@ -100,6 +107,11 @@ public final class ValidationContext {
 
         public Builder reactorProjects(List<MavenProject> reactorProjects) {
             this.reactorProjects = reactorProjects != null ? List.copyOf(reactorProjects) : List.of();
+            return this;
+        }
+
+        public Builder offline(boolean offline) {
+            this.offline = offline;
             return this;
         }
 
