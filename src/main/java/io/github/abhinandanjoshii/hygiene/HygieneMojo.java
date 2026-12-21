@@ -318,8 +318,8 @@ public class HygieneMojo extends AbstractMojo {
             List<Finding> findings = rule.evaluate(context);
             if (findings == null) return List.of();
             return findings.stream()
-                    .map(f -> f.ruleId() != null ? f
-                            : new Finding(f.severity(), f.validatorName(), f.message(), rule.ruleId(), f.location()))
+                    .map(f -> new Finding(f.severity(), rule.displayName(), f.message(),
+                            f.ruleId() != null ? f.ruleId() : rule.ruleId(), f.location()))
                     .toList();
         } catch (Exception | LinkageError e) {
             // a rule compiled against another plugin version surfaces as a linkage error

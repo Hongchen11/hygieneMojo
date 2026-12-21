@@ -340,7 +340,7 @@ The filter runs before the profile, the reports and the build policy, so all of 
 Custom rules implement `spi.HygieneRule` and are listed in `META-INF/services`. The mojo loads them with its own class loader, which includes the `<dependencies>` declared on the plugin.
 
 * The contract is separate from `HygieneValidator`, so the internal interface can change without breaking rule authors. The public surface is the `spi` and `model` packages plus `ValidationScope`.
-* A finding without a rule ID gets the rule's `ruleId()`.
+* Findings are always reported under the rule's `displayName()`. One without a rule ID gets the rule's `ruleId()`.
 * A registration that can't be loaded, or a rule that throws, is logged and skipped. Linkage errors are caught too, because a rule may be compiled against another plugin version.
 
 ---

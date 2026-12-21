@@ -278,9 +278,11 @@ class HygieneMojoTest {
     void spiRulesAreDiscoveredDespiteABrokenRegistration() throws Exception {
         project.getProperties().setProperty(MarkerRule.PROPERTY, "report");
 
-        assertThat(mojo.runSpiRules(TestProjects.context(project)))
-                .extracting(Finding::ruleId)
+        List<Finding> findings = mojo.runSpiRules(TestProjects.context(project));
+
+        assertThat(findings).extracting(Finding::ruleId)
                 .containsExactly("TEST-001", "TEST-002", "TEST-001", "TEST-002");
+        assertThat(findings).extracting(Finding::validatorName).containsOnly("Marker rule");
     }
 
     @Test

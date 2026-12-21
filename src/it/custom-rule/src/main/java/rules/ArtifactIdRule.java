@@ -24,7 +24,7 @@ public class ArtifactIdRule extends AbstractHygieneRule {
     public List<Finding> evaluate(ValidationContext context) {
         String artifactId = context.getProject().getArtifactId();
         if (artifactId.startsWith("acme-")) return List.of();
-        return List.of(Finding.of(Severity.ERROR, "ArtifactIdRule",
+        return List.of(Finding.of(Severity.ERROR, displayName(),
                 "artifactId must start with acme-: " + artifactId, ruleId(), FindingLocation.file("pom.xml")));
     }
 }

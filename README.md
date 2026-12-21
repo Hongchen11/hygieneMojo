@@ -323,7 +323,7 @@ public class ArtifactIdRule extends AbstractHygieneRule {
     public List<Finding> evaluate(ValidationContext context) {
         String artifactId = context.getProject().getArtifactId();
         if (artifactId.startsWith("acme-")) return List.of();
-        return List.of(Finding.of(Severity.ERROR, "ArtifactIdRule",
+        return List.of(Finding.of(Severity.ERROR, displayName(),
                 "artifactId must start with acme-: " + artifactId, ruleId(), FindingLocation.file("pom.xml")));
     }
 }
@@ -348,7 +348,7 @@ public class ArtifactIdRule extends AbstractHygieneRule {
 </plugin>
 ```
 
-Rules run in every module. Override `scope()` to return `ROOT_ONLY` for repository-wide rules. `spi.FileUtils` has helpers for scanning files. If a rule throws, the error is logged and the build continues. [src/it/custom-rule](src/it/custom-rule) is a complete example.
+Findings appear under the rule's `displayName()` in the log and in both reports. Rules run in every module. Override `scope()` to return `ROOT_ONLY` for repository-wide rules. `spi.FileUtils` has helpers for scanning files. If a rule throws, the error is logged and the build continues. [src/it/custom-rule](src/it/custom-rule) is a complete example.
 
 ---
 
