@@ -7,6 +7,7 @@ import io.github.abhinandanjoshii.hygiene.model.ValidationContext;
 import io.github.abhinandanjoshii.hygiene.report.HygieneReport;
 import io.github.abhinandanjoshii.hygiene.report.HygieneReportWriter;
 import io.github.abhinandanjoshii.hygiene.report.SarifReportWriter;
+import io.github.abhinandanjoshii.hygiene.spi.HygieneRule;
 import io.github.abhinandanjoshii.hygiene.validator.ConventionalCommitValidator;
 import io.github.abhinandanjoshii.hygiene.validator.DependencyVersionPinningValidator;
 import io.github.abhinandanjoshii.hygiene.validator.DuplicateDependencyValidator;
@@ -35,7 +36,10 @@ import org.apache.maven.project.MavenProject;
 import java.io.File;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
+import java.util.ServiceConfigurationError;
+import java.util.ServiceLoader;
 
 @Mojo(name = "check", defaultPhase = LifecyclePhase.VALIDATE, threadSafe = true)
 public class HygieneMojo extends AbstractMojo {
@@ -108,6 +112,9 @@ public class HygieneMojo extends AbstractMojo {
     @Parameter(property = "hygiene.entropyThreshold", defaultValue = "4.5")
     private double entropyThreshold;
 
+    @Parameter(property = "hygiene.enableSpiRules", defaultValue = "true")
+    private boolean enableSpiRules;
+
     @Override
     public void execute() throws MojoFailureException {
         if (skip) {
@@ -123,6 +130,9 @@ public class HygieneMojo extends AbstractMojo {
                 .build();
 
         List<Finding> allFindings = runValidators(context);
+        if (enableSpiRules) {
+            allFindings.addAll(runSpiRules(context));
+        }
         printReport(allFindings);
 
         if (generateReport) {
@@ -209,6 +219,51 @@ public class HygieneMojo extends AbstractMojo {
             }
         }
         return all;
+    }
+
+    List<Finding> runSpiRules(ValidationContext context) {
+        List<Finding> all = new ArrayList<>();
+        int rules = 0;
+        // the plugin realm holds the <dependencies> declared on the plugin, the context loader may not
+        Iterator<HygieneRule> it =
+                ServiceLoader.load(HygieneRule.class, HygieneRule.class.getClassLoader()).iterator();
+        while (true) {
+            HygieneRule rule;
+            try {
+                if (!it.hasNext()) break;
+                rule = it.next();
+            } catch (ServiceConfigurationError e) {
+                getLog().error("HygieneMojo: could not load an SPI rule: " + e.getMessage(), e);
+                continue;
+            }
+            rules++;
+            all.addAll(runSpiRule(rule, context));
+        }
+        if (rules > 0) {
+            getLog().info("HygieneMojo: " + all.size() + " finding(s) from " + rules + " SPI rule(s)");
+        }
+        return all;
+    }
+
+    private List<Finding> runSpiRule(HygieneRule rule, ValidationContext context) {
+        try {
+            if (rule.scope() == ValidationScope.ROOT_ONLY && !context.isExecutionRoot()) {
+                getLog().debug("HygieneMojo: skipping SPI rule " + rule.ruleId()
+                        + " in module, it runs once at the reactor root");
+                return List.of();
+            }
+            List<Finding> findings = rule.evaluate(context);
+            if (findings == null) return List.of();
+            return findings.stream()
+                    .map(f -> f.ruleId() != null ? f
+                            : new Finding(f.severity(), f.validatorName(), f.message(), rule.ruleId(), f.location()))
+                    .toList();
+        } catch (Exception | LinkageError e) {
+            // a rule compiled against another plugin version surfaces as a linkage error
+            getLog().error("SPI rule '" + rule.getClass().getName()
+                    + "' threw an unexpected exception: " + e.getMessage(), e);
+            return List.of();
+        }
     }
 
     private void printReport(List<Finding> findings) {
