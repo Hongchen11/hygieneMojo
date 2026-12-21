@@ -51,7 +51,8 @@ class HygieneMojoTest {
         set("entropyThreshold", 4.5);
         for (String list : new String[]{"additionalScannedExtensions", "additionalSensitiveFilenames",
                 "additionalSensitiveExtensions", "readmeCandidates", "licenseCandidates",
-                "additionalSkipDirectories", "additionalRequiredGitignorePatterns", "allowedCommitTypes"}) {
+                "additionalSkipDirectories", "additionalRequiredGitignorePatterns", "allowedCommitTypes",
+                "allowedLicenses", "deniedLicenses"}) {
             set(list, new ArrayList<String>());
         }
     }
@@ -134,7 +135,7 @@ class HygieneMojoTest {
                 .extracting(v -> v.getClass().getSimpleName())
                 .contains("DuplicateDependencyValidator", "PluginVersionPinningValidator",
                         "ConventionalCommitValidator", "HardcodedSecretValidator")
-                .hasSize(14)
+                .hasSize(15)
                 .doesNotHaveDuplicates();
     }
 

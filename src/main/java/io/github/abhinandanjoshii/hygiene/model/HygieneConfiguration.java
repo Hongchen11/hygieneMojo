@@ -20,6 +20,9 @@ public final class HygieneConfiguration {
     private List<String> allowedCommitTypes = new ArrayList<>();
     private boolean entropyDetection = true;
     private double entropyThreshold = 4.5;
+    private boolean validateLicenses = false;
+    private List<String> allowedLicenses = new ArrayList<>();
+    private List<String> deniedLicenses = new ArrayList<>();
 
     public List<String> getAdditionalScannedExtensions() {
         return Collections.unmodifiableList(additionalScannedExtensions);
@@ -125,6 +128,30 @@ public final class HygieneConfiguration {
     public void setEntropyThreshold(double v) {
         if (!(v > 0)) throw new IllegalArgumentException("entropyThreshold must be > 0, got: " + v);
         this.entropyThreshold = v;
+    }
+
+    public boolean isValidateLicenses() {
+        return validateLicenses;
+    }
+
+    public void setValidateLicenses(boolean v) {
+        this.validateLicenses = v;
+    }
+
+    public List<String> getAllowedLicenses() {
+        return Collections.unmodifiableList(allowedLicenses);
+    }
+
+    public void setAllowedLicenses(List<String> v) {
+        this.allowedLicenses = v != null ? new ArrayList<>(v) : new ArrayList<>();
+    }
+
+    public List<String> getDeniedLicenses() {
+        return Collections.unmodifiableList(deniedLicenses);
+    }
+
+    public void setDeniedLicenses(List<String> v) {
+        this.deniedLicenses = v != null ? new ArrayList<>(v) : new ArrayList<>();
     }
 
     public static Set<String> merge(Set<String> defaults, List<String> additional) {

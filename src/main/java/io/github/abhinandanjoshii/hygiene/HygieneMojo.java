@@ -17,6 +17,7 @@ import io.github.abhinandanjoshii.hygiene.validator.HardcodedSecretValidator;
 import io.github.abhinandanjoshii.hygiene.validator.HygieneValidator;
 import io.github.abhinandanjoshii.hygiene.validator.JavaVersionConsistencyValidator;
 import io.github.abhinandanjoshii.hygiene.validator.LargeFileValidator;
+import io.github.abhinandanjoshii.hygiene.validator.LicenseComplianceValidator;
 import io.github.abhinandanjoshii.hygiene.validator.MergeConflictValidator;
 import io.github.abhinandanjoshii.hygiene.validator.PluginVersionPinningValidator;
 import io.github.abhinandanjoshii.hygiene.validator.SensitiveFileValidator;
@@ -115,6 +116,15 @@ public class HygieneMojo extends AbstractMojo {
     @Parameter(property = "hygiene.enableSpiRules", defaultValue = "true")
     private boolean enableSpiRules;
 
+    @Parameter(property = "hygiene.validateLicenses", defaultValue = "false")
+    private boolean validateLicenses;
+
+    @Parameter
+    private List<String> allowedLicenses = new ArrayList<>();
+
+    @Parameter
+    private List<String> deniedLicenses = new ArrayList<>();
+
     @Override
     public void execute() throws MojoFailureException {
         if (skip) {
@@ -127,6 +137,8 @@ public class HygieneMojo extends AbstractMojo {
                 .maxFileSizeMb(maxFileSizeMb)
                 .configuration(buildConfiguration())
                 .executionRoot(project.isExecutionRoot())
+                .localRepositoryDir(localRepositoryDir())
+                .reactorProjects(session != null ? session.getProjects() : List.of())
                 .build();
 
         List<Finding> allFindings = runValidators(context);
@@ -166,6 +178,11 @@ public class HygieneMojo extends AbstractMojo {
         return project.getBasedir();
     }
 
+    private File localRepositoryDir() {
+        if (session == null || session.getLocalRepository() == null) return null;
+        return new File(session.getLocalRepository().getBasedir());
+    }
+
     private HygieneConfiguration buildConfiguration() {
         HygieneConfiguration cfg = new HygieneConfiguration();
         cfg.setAdditionalScannedExtensions(additionalScannedExtensions);
@@ -181,6 +198,9 @@ public class HygieneMojo extends AbstractMojo {
         cfg.setAllowedCommitTypes(allowedCommitTypes);
         cfg.setEntropyDetection(entropyDetection);
         cfg.setEntropyThreshold(entropyThreshold);
+        cfg.setValidateLicenses(validateLicenses);
+        cfg.setAllowedLicenses(allowedLicenses);
+        cfg.setDeniedLicenses(deniedLicenses);
         return cfg;
     }
 
@@ -199,7 +219,8 @@ public class HygieneMojo extends AbstractMojo {
                 new GitignoreValidator(),
                 new SystemOutValidator(),
                 new TodoCommentValidator(),
-                new ConventionalCommitValidator()
+                new ConventionalCommitValidator(),
+                new LicenseComplianceValidator()
         );
     }
 
