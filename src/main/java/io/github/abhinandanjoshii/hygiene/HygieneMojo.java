@@ -32,6 +32,7 @@ import io.github.abhinandanjoshii.hygiene.validator.ValidationScope;
 import io.github.abhinandanjoshii.hygiene.validator.VulnerabilityCheckValidator;
 import org.apache.maven.execution.MavenSession;
 import org.apache.maven.plugin.AbstractMojo;
+import org.apache.maven.plugin.MojoExecutionException;
 import org.apache.maven.plugin.MojoFailureException;
 import org.apache.maven.plugin.descriptor.PluginDescriptor;
 import org.apache.maven.plugins.annotations.LifecyclePhase;
@@ -156,21 +157,13 @@ public class HygieneMojo extends AbstractMojo {
     private boolean validateSbom;
 
     @Override
-    public void execute() throws MojoFailureException {
+    public void execute() throws MojoExecutionException, MojoFailureException {
         if (skip) {
             getLog().info("HygieneMojo: skipping (hygiene.skip=true)");
             return;
         }
 
-        ValidationContext context = ValidationContext.builder()
-                .project(project)
-                .maxFileSizeMb(maxFileSizeMb)
-                .configuration(buildConfiguration())
-                .executionRoot(project.isExecutionRoot())
-                .localRepositoryDir(localRepositoryDir())
-                .reactorProjects(session != null ? session.getProjects() : List.of())
-                .offline(session != null && session.isOffline())
-                .build();
+        ValidationContext context = buildContext();
 
         List<Finding> allFindings = runValidators(context);
         if (enableSpiRules) {
@@ -197,6 +190,22 @@ public class HygieneMojo extends AbstractMojo {
         }
 
         enforcePolicy(allFindings);
+    }
+
+    private ValidationContext buildContext() throws MojoExecutionException {
+        try {
+            return ValidationContext.builder()
+                    .project(project)
+                    .maxFileSizeMb(maxFileSizeMb)
+                    .configuration(buildConfiguration())
+                    .executionRoot(project.isExecutionRoot())
+                    .localRepositoryDir(localRepositoryDir())
+                    .reactorProjects(session != null ? session.getProjects() : List.of())
+                    .offline(session != null && session.isOffline())
+                    .build();
+        } catch (IllegalArgumentException e) {
+            throw new MojoExecutionException("HygieneMojo: invalid configuration: " + e.getMessage(), e);
+        }
     }
 
     private String pluginVersion() {

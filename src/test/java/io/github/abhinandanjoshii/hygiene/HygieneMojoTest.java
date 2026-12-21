@@ -7,6 +7,7 @@ import io.github.abhinandanjoshii.hygiene.model.Severity;
 import io.github.abhinandanjoshii.hygiene.model.ValidationContext;
 import io.github.abhinandanjoshii.hygiene.spi.MarkerRule;
 import io.github.abhinandanjoshii.hygiene.validator.ValidationScope;
+import org.apache.maven.plugin.MojoExecutionException;
 import org.apache.maven.plugin.MojoFailureException;
 import org.apache.maven.project.MavenProject;
 import org.junit.jupiter.api.BeforeEach;
@@ -269,9 +270,15 @@ class HygieneMojoTest {
     }
 
     @Test
-    void unknownProfileIsRejected() throws Exception {
+    void invalidConfigurationIsAnExecutionError() throws Exception {
         set("profile", "lax");
-        assertThatThrownBy(mojo::execute).hasMessageContaining("unknown profile 'lax'");
+        assertThatThrownBy(mojo::execute).isInstanceOf(MojoExecutionException.class)
+                .hasMessageContaining("invalid configuration: unknown profile 'lax'");
+
+        set("profile", "DEFAULT");
+        set("maxFileSizeMb", 0);
+        assertThatThrownBy(mojo::execute).isInstanceOf(MojoExecutionException.class)
+                .hasMessageContaining("maxFileSizeMb");
     }
 
     @Test
