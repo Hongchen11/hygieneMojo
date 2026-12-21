@@ -5,11 +5,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 
 // objects become maps, arrays lists, numbers Long or Double
 public final class JsonReader {
 
     private static final int MAX_DEPTH = 200;
+    private static final Pattern NUMBER = Pattern.compile("-?(0|[1-9]\\d*)(\\.\\d+)?([eE][+-]?\\d+)?");
 
     private final String input;
     private int pos;
@@ -140,12 +142,10 @@ public final class JsonReader {
         int start = pos;
         while (pos < input.length() && "0123456789.eE+-".indexOf(input.charAt(pos)) >= 0) pos++;
         String number = input.substring(start, pos);
-        try {
-            if (number.matches("-?\\d{1,18}")) return Long.parseLong(number);
-            return Double.parseDouble(number);
-        } catch (NumberFormatException e) {
-            throw error("unexpected content");
-        }
+        // stricter than Double.parseDouble, which also takes 01, +1 and 1.
+        if (!NUMBER.matcher(number).matches()) throw error("unexpected content");
+        if (number.matches("-?\\d{1,18}")) return Long.parseLong(number);
+        return Double.parseDouble(number);
     }
 
     private Object readLiteral(String literal, Object value) {

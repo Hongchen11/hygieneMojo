@@ -19,7 +19,10 @@ class JsonReaderTest {
         assertThat(JsonReader.parse("false")).isEqualTo(false);
         assertThat(JsonReader.parse("null")).isNull();
         assertThat(JsonReader.parse("-42")).isEqualTo(-42L);
+        assertThat(JsonReader.parse("0")).isEqualTo(0L);
+        assertThat(JsonReader.parse("-0.5")).isEqualTo(-0.5);
         assertThat(JsonReader.parse("1.5e3")).isEqualTo(1500.0);
+        assertThat(JsonReader.parse("2E+2")).isEqualTo(200.0);
         assertThat(JsonReader.parse("123456789012345678901234567890")).isEqualTo(1.2345678901234568e29);
     }
 
@@ -48,7 +51,7 @@ class JsonReaderTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"", "{", "[1,", "[1 2]", "{\"a\"}", "{\"a\":1,}", "{a:1}", "\"open", "\"\\", "\"\\x\"",
-            "\"\\u12\"", "\"\\u12zz\"", "tru", "nul", "-", "1-2", "<html>", "{} {}"})
+            "\"\\u12\"", "\"\\u12zz\"", "tru", "nul", "-", "1-2", "01", "-01", "+1", "1.", ".5", "1e", "1e+", "<html>", "{} {}"})
     void malformedInputIsRejected(String json) {
         assertThatThrownBy(() -> JsonReader.parse(json)).isInstanceOf(IllegalStateException.class);
     }
