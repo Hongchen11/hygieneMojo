@@ -26,6 +26,8 @@ public final class HygieneConfiguration {
     private boolean checkVulnerabilities = false;
     private String osvApiUrl = "https://api.osv.dev";
     private int osvTimeoutSeconds = 30;
+    private boolean baseline = false;
+    private String baselineBranch = "main";
 
     public List<String> getAdditionalScannedExtensions() {
         return Collections.unmodifiableList(additionalScannedExtensions);
@@ -181,6 +183,23 @@ public final class HygieneConfiguration {
     public void setOsvTimeoutSeconds(int v) {
         if (v < 1) throw new IllegalArgumentException("osvTimeoutSeconds must be >= 1, got: " + v);
         this.osvTimeoutSeconds = v;
+    }
+
+    public boolean isBaseline() {
+        return baseline;
+    }
+
+    public void setBaseline(boolean v) {
+        this.baseline = v;
+    }
+
+    public String getBaselineBranch() {
+        return baselineBranch;
+    }
+
+    public void setBaselineBranch(String v) {
+        if (v == null || v.isBlank()) throw new IllegalArgumentException("baselineBranch must not be blank");
+        this.baselineBranch = v.strip();
     }
 
     public static Set<String> merge(Set<String> defaults, List<String> additional) {

@@ -51,6 +51,7 @@ class HygieneMojoTest {
         set("entropyThreshold", 4.5);
         set("osvApiUrl", "https://api.osv.dev");
         set("osvTimeoutSeconds", 30);
+        set("baselineBranch", "main");
         for (String list : new String[]{"additionalScannedExtensions", "additionalSensitiveFilenames",
                 "additionalSensitiveExtensions", "readmeCandidates", "licenseCandidates",
                 "additionalSkipDirectories", "additionalRequiredGitignorePatterns", "allowedCommitTypes",

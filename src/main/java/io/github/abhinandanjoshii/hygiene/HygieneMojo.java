@@ -12,6 +12,7 @@ import io.github.abhinandanjoshii.hygiene.validator.ConventionalCommitValidator;
 import io.github.abhinandanjoshii.hygiene.validator.DependencyVersionPinningValidator;
 import io.github.abhinandanjoshii.hygiene.validator.DuplicateDependencyValidator;
 import io.github.abhinandanjoshii.hygiene.validator.FileExistenceValidator;
+import io.github.abhinandanjoshii.hygiene.validator.GitDiff;
 import io.github.abhinandanjoshii.hygiene.validator.GitignoreValidator;
 import io.github.abhinandanjoshii.hygiene.validator.HardcodedSecretValidator;
 import io.github.abhinandanjoshii.hygiene.validator.HygieneValidator;
@@ -36,12 +37,16 @@ import org.apache.maven.plugins.annotations.Parameter;
 import org.apache.maven.project.MavenProject;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Optional;
 import java.util.ServiceConfigurationError;
 import java.util.ServiceLoader;
+import java.util.Set;
 
 @Mojo(name = "check", defaultPhase = LifecyclePhase.VALIDATE, threadSafe = true)
 public class HygieneMojo extends AbstractMojo {
@@ -135,6 +140,12 @@ public class HygieneMojo extends AbstractMojo {
     @Parameter(property = "hygiene.osvTimeoutSeconds", defaultValue = "30")
     private int osvTimeoutSeconds;
 
+    @Parameter(property = "hygiene.baseline", defaultValue = "false")
+    private boolean baseline;
+
+    @Parameter(property = "hygiene.baselineBranch", defaultValue = "main")
+    private String baselineBranch;
+
     @Override
     public void execute() throws MojoFailureException {
         if (skip) {
@@ -156,6 +167,7 @@ public class HygieneMojo extends AbstractMojo {
         if (enableSpiRules) {
             allFindings.addAll(runSpiRules(context));
         }
+        allFindings = applyBaseline(allFindings, context);
         printReport(allFindings);
 
         if (generateReport) {
@@ -215,6 +227,8 @@ public class HygieneMojo extends AbstractMojo {
         cfg.setCheckVulnerabilities(checkVulnerabilities);
         cfg.setOsvApiUrl(osvApiUrl);
         cfg.setOsvTimeoutSeconds(osvTimeoutSeconds);
+        cfg.setBaseline(baseline);
+        cfg.setBaselineBranch(baselineBranch);
         return cfg;
     }
 
@@ -299,6 +313,40 @@ public class HygieneMojo extends AbstractMojo {
             getLog().error("SPI rule '" + rule.getClass().getName()
                     + "' threw an unexpected exception: " + e.getMessage(), e);
             return List.of();
+        }
+    }
+
+    List<Finding> applyBaseline(List<Finding> findings, ValidationContext context) {
+        HygieneConfiguration cfg = context.getConfiguration();
+        if (!cfg.isBaseline()) return findings;
+
+        Optional<Set<Path>> changed = GitDiff.changedFiles(context.getProjectRoot(), cfg.getBaselineBranch());
+        if (changed.isEmpty()) {
+            getLog().warn("HygieneMojo: baseline mode could not compare with '" + cfg.getBaselineBranch()
+                    + "', reporting all findings (is the branch fetched? CI checkouts are often shallow)");
+            return findings;
+        }
+
+        Path root = realPath(context.getProjectRoot());
+        List<Finding> kept = findings.stream().filter(f -> isNew(f, root, changed.get())).toList();
+        getLog().info("HygieneMojo: baseline mode, " + changed.get().size() + " file(s) changed vs "
+                + cfg.getBaselineBranch() + ", " + (findings.size() - kept.size())
+                + " finding(s) in unchanged files suppressed");
+        return kept;
+    }
+
+    private static boolean isNew(Finding f, Path root, Set<Path> changed) {
+        // a vulnerability can be published against a pom nobody touched
+        if (f.location() == null || "HM-VLN-001".equals(f.ruleId())) return true;
+        return changed.contains(root.resolve(f.location().filePath()).normalize());
+    }
+
+    // git reports resolved paths, so symlinks such as /tmp on macos must be resolved here too
+    private static Path realPath(File dir) {
+        try {
+            return dir.toPath().toRealPath();
+        } catch (IOException e) {
+            return dir.toPath().toAbsolutePath().normalize();
         }
     }
 
