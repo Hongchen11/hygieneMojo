@@ -1,0 +1,1 @@
+# built-in checks are registered in HygieneMojo, external rule jars ship their own copy of this file
