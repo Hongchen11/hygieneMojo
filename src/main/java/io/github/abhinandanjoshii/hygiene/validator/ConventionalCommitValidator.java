@@ -6,11 +6,9 @@ import io.github.abhinandanjoshii.hygiene.model.Severity;
 import io.github.abhinandanjoshii.hygiene.model.ValidationContext;
 
 import java.io.File;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -85,23 +83,18 @@ public final class ConventionalCommitValidator implements HygieneValidator {
     // null means git is unavailable or this is not a work tree
     static List<String> recentSubjects(File dir, int count) {
         try {
-            ProcessBuilder pb = new ProcessBuilder(
-                    "git", "log", "--no-merges", "--format=%s", "-n", String.valueOf(count))
-                    .directory(dir)
+            ProcessBuilder git = Commands.git(dir,
+                            List.of("log", "--no-merges", "--format=%s", "-n", String.valueOf(count)))
                     .redirectErrorStream(true);
             // git translates its messages, keep them in english so the check below works
-            pb.environment().put("LC_ALL", "C");
-            Process process = pb.start();
-            String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-            if (!process.waitFor(30, TimeUnit.SECONDS)) {
-                process.destroyForcibly();
-                return null;
-            }
-            if (process.exitValue() != 0) {
+            git.environment().put("LC_ALL", "C");
+            Commands.Result result = Commands.run(git, Commands.TIMEOUT).orElse(null);
+            if (result == null) return null;
+            if (result.exitCode() != 0) {
                 // a fresh repo with no commits yet is still a repo
-                return output.contains("does not have any commits") ? List.of() : null;
+                return result.output().contains("does not have any commits") ? List.of() : null;
             }
-            return output.lines().filter(s -> !s.isBlank()).toList();
+            return result.output().lines().filter(s -> !s.isBlank()).toList();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return null;

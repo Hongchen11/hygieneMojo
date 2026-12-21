@@ -2,14 +2,11 @@ package io.github.abhinandanjoshii.hygiene.validator;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.TimeUnit;
 
 public final class GitDiff {
 
@@ -45,19 +42,12 @@ public final class GitDiff {
         }
     }
 
-    // null when the command fails
+    // null when the command fails or hangs
     private static String git(File dir, String... args) throws IOException, InterruptedException {
-        List<String> command = new ArrayList<>(List.of("git"));
-        command.addAll(List.of(args));
-        Process process = new ProcessBuilder(command)
-                .directory(dir)
-                .redirectError(ProcessBuilder.Redirect.DISCARD)
-                .start();
-        String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-        if (!process.waitFor(30, TimeUnit.SECONDS)) {
-            process.destroyForcibly();
-            return null;
-        }
-        return process.exitValue() == 0 ? output : null;
+        return Commands.run(Commands.git(dir, List.of(args))
+                        .redirectError(ProcessBuilder.Redirect.DISCARD), Commands.TIMEOUT)
+                .filter(r -> r.exitCode() == 0)
+                .map(Commands.Result::output)
+                .orElse(null);
     }
 }
