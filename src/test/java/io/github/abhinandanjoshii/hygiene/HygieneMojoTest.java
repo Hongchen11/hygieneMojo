@@ -1,6 +1,9 @@
 package io.github.abhinandanjoshii.hygiene;
 
 import io.github.abhinandanjoshii.hygiene.model.Finding;
+import io.github.abhinandanjoshii.hygiene.model.FindingLocation;
+import io.github.abhinandanjoshii.hygiene.model.HygieneConfiguration;
+import io.github.abhinandanjoshii.hygiene.model.Severity;
 import io.github.abhinandanjoshii.hygiene.model.ValidationContext;
 import io.github.abhinandanjoshii.hygiene.validator.ValidationScope;
 import org.apache.maven.plugin.MojoFailureException;
@@ -190,5 +193,83 @@ class HygieneMojoTest {
         mojo.execute();
 
         assertThat(root.resolve("target/hygiene-report.sarif")).doesNotExist();
+    }
+
+    private void baselineRepo() throws Exception {
+        cleanProject();
+        write(root, "old/A.java", "class A { void f() { System.out.println(1); } }");
+        write(root, "pom.xml", "<project/>");
+        TestGit.init(root);
+        TestGit.commitAll(root);
+        TestGit.git(root, "switch", "-q", "-c", "feature");
+        set("baseline", true);
+    }
+
+    private String report() throws Exception {
+        return Files.readString(root.resolve("target/hygiene-report.json"));
+    }
+
+    @Test
+    void baselineReportsOnlyFindingsInChangedFiles() throws Exception {
+        baselineRepo();
+        write(root, "fresh/B.java", "class B { void f() { System.out.println(1); } }");
+
+        mojo.execute();
+
+        assertThat(report()).contains("fresh/B.java").doesNotContain("old/A.java");
+    }
+
+    @Test
+    void baselineDoesNotConfuseModulesWithTheSameFileName() throws Exception {
+        baselineRepo();
+        write(root, "module/pom.xml", "<project/>");
+        Finding inRootPom = Finding.of(Severity.WARNING, "V", "m", "X-1", FindingLocation.file("pom.xml"));
+        Finding noLocation = Finding.of(Severity.WARNING, "V", "m", "X-1");
+        Finding vulnerability = Finding.of(Severity.ERROR, "V", "m", "HM-VLN-001", FindingLocation.file("pom.xml"));
+
+        assertThat(mojo.applyBaseline(List.of(inRootPom, noLocation, vulnerability), baselineContext(project)))
+                .containsExactly(noLocation, vulnerability);
+
+        MavenProject module = project(root.resolve("module"));
+        assertThat(mojo.applyBaseline(List.of(inRootPom), baselineContext(module))).containsExactly(inRootPom);
+    }
+
+    private static ValidationContext baselineContext(MavenProject project) {
+        HygieneConfiguration cfg = new HygieneConfiguration();
+        cfg.setBaseline(true);
+        return TestProjects.context(project, cfg);
+    }
+
+    @Test
+    void baselineReportsEverythingWhenTheBranchIsUnknown() throws Exception {
+        baselineRepo();
+        set("baselineBranch", "nope");
+
+        mojo.execute();
+
+        assertThat(report()).contains("old/A.java");
+    }
+
+    @Test
+    void profileDecidesTheBuildOutcome() throws Exception {
+        write(root, "README.md", "# demo");
+        write(root, ".gitignore", GITIGNORE);
+
+        set("profile", "strict");
+        assertThatThrownBy(mojo::execute).hasMessageContaining("ERROR-level");
+
+        set("profile", "SECURITY_ONLY");
+        assertThatCode(mojo::execute).doesNotThrowAnyException();
+        assertThat(report()).contains("\"findings\": []");
+
+        set("profile", "RELAXED");
+        project.getModel().addDependency(dependency("com.example", "lib", "1.0-SNAPSHOT"));
+        assertThatCode(mojo::execute).doesNotThrowAnyException();
+    }
+
+    @Test
+    void unknownProfileIsRejected() throws Exception {
+        set("profile", "lax");
+        assertThatThrownBy(mojo::execute).hasMessageContaining("unknown profile 'lax'");
     }
 }
