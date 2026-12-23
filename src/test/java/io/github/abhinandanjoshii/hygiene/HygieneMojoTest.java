@@ -58,6 +58,7 @@ class HygieneMojoTest {
         set("osvTimeoutSeconds", 30);
         set("baselineBranch", "main");
         set("waiverFile", "hygiene-waivers.json");
+        set("migrationPath", "db/migration");
         for (String list : new String[]{"additionalScannedExtensions", "additionalSensitiveFilenames",
                 "additionalSensitiveExtensions", "readmeCandidates", "licenseCandidates",
                 "additionalSkipDirectories", "additionalRequiredGitignorePatterns", "allowedCommitTypes",
@@ -144,7 +145,7 @@ class HygieneMojoTest {
                 .extracting(v -> v.getClass().getSimpleName())
                 .contains("DuplicateDependencyValidator", "PluginVersionPinningValidator",
                         "ConventionalCommitValidator", "HardcodedSecretValidator")
-                .hasSize(18)
+                .hasSize(19)
                 .doesNotHaveDuplicates();
     }
 
@@ -173,7 +174,8 @@ class HygieneMojoTest {
                 .containsExactlyInAnyOrder("FileExistenceValidator", "GitignoreValidator",
                         "HardcodedSecretValidator", "SensitiveFileValidator", "LargeFileValidator",
                         "MergeConflictValidator", "TodoCommentValidator", "SystemOutValidator",
-                        "ConventionalCommitValidator", "SbomExistenceValidator", "CommitHistoryValidator");
+                        "ConventionalCommitValidator", "SbomExistenceValidator", "CommitHistoryValidator",
+                        "MigrationValidator");
     }
 
     @Test

@@ -9,7 +9,7 @@ assert report.passed == false
 
 def rules = report.findings*.ruleId as Set
 ['HM-GOV-002', 'HM-GOV-003', 'HM-DEP-001', 'HM-DEP-004', 'HM-DEP-005',
- 'HM-SEC-001', 'HM-SEC-003', 'HM-SRC-001', 'HM-BLD-001'].each {
+ 'HM-SEC-001', 'HM-SEC-003', 'HM-SRC-001', 'HM-BLD-001', 'HM-DB-002'].each {
     assert rules.contains(it) : "missing ${it} in ${rules}"
 }
 

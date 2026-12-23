@@ -26,6 +26,7 @@ import io.github.abhinandanjoshii.hygiene.validator.JavaVersionConsistencyValida
 import io.github.abhinandanjoshii.hygiene.validator.LargeFileValidator;
 import io.github.abhinandanjoshii.hygiene.validator.LicenseComplianceValidator;
 import io.github.abhinandanjoshii.hygiene.validator.MergeConflictValidator;
+import io.github.abhinandanjoshii.hygiene.validator.MigrationValidator;
 import io.github.abhinandanjoshii.hygiene.validator.PluginVersionPinningValidator;
 import io.github.abhinandanjoshii.hygiene.validator.SbomExistenceValidator;
 import io.github.abhinandanjoshii.hygiene.validator.SensitiveFileValidator;
@@ -69,9 +70,9 @@ public class HygieneMojo extends AbstractMojo {
     private static final Set<String> LINE_RULES = Set.of(
             "HM-SEC-001", "HM-SEC-002", "HM-SRC-001", "HM-SRC-002");
 
-    // a vulnerability can be published against a pom nobody touched, the other compares with the branch itself
+    // a vulnerability can be published against a pom nobody touched, the others compare with the branch themselves
     private static final Set<String> NOT_BASELINED = Set.of(
-            "HM-VLN-001", "HM-SEC-004");
+            "HM-VLN-001", "HM-SEC-004", "HM-DB-001", "HM-DB-002", "HM-DB-003");
 
     @Parameter(defaultValue = "${project}", readonly = true, required = true)
     private MavenProject project;
@@ -189,6 +190,12 @@ public class HygieneMojo extends AbstractMojo {
 
     @Parameter(property = "hygiene.scanCommitHistory", defaultValue = "false")
     private boolean scanCommitHistory;
+
+    @Parameter(property = "hygiene.checkMigrations", defaultValue = "false")
+    private boolean checkMigrations;
+
+    @Parameter(property = "hygiene.migrationPath", defaultValue = "db/migration")
+    private String migrationPath;
 
     @Override
     public void execute() throws MojoExecutionException, MojoFailureException {
@@ -320,6 +327,8 @@ public class HygieneMojo extends AbstractMojo {
         cfg.setCheckTodos(checkTodos);
         cfg.setDisabledRules(disabledRules);
         cfg.setScanCommitHistory(scanCommitHistory);
+        cfg.setCheckMigrations(checkMigrations);
+        cfg.setMigrationPath(migrationPath);
         return cfg;
     }
 
@@ -342,7 +351,8 @@ public class HygieneMojo extends AbstractMojo {
                 new LicenseComplianceValidator(),
                 new VulnerabilityCheckValidator(),
                 new SbomExistenceValidator(),
-                new CommitHistoryValidator()
+                new CommitHistoryValidator(),
+                new MigrationValidator()
         );
     }
 

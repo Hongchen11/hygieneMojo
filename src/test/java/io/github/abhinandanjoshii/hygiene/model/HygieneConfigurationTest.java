@@ -88,4 +88,14 @@ class HygieneConfigurationTest {
         assertThat(HygieneConfiguration.overrideOrDefault(defaults, List.of())).isSameAs(defaults);
         assertThat(HygieneConfiguration.overrideOrDefault(defaults, null)).isSameAs(defaults);
     }
+
+    @Test
+    void migrationPathIsCleanedUp() {
+        HygieneConfiguration cfg = new HygieneConfiguration();
+        assertThat(cfg.getMigrationPath()).isEqualTo("db/migration");
+
+        cfg.setMigrationPath("/sql\\migrations/ ");
+        assertThat(cfg.getMigrationPath()).isEqualTo("sql/migrations");
+        assertThatThrownBy(() -> cfg.setMigrationPath("/")).isInstanceOf(IllegalArgumentException.class);
+    }
 }

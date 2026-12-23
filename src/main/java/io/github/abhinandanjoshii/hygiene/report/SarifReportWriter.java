@@ -52,6 +52,9 @@ public final class SarifReportWriter {
             Map.entry("HM-LIC-003", new Rule("UnknownLicense", "Dependency license is unknown or not in the allowed list", Severity.WARNING)),
             Map.entry("HM-VLN-001", new Rule("KnownVulnerability", "Dependency has a known vulnerability", Severity.ERROR)),
             Map.entry("HM-VLN-002", new Rule("OsvApiUnavailable", "Could not reach the OSV vulnerability database", Severity.INFO)),
+            Map.entry("HM-DB-001", new Rule("ChangedMigration", "Migration was changed after it was merged", Severity.ERROR)),
+            Map.entry("HM-DB-002", new Rule("DuplicateMigration", "Two migrations have the same version", Severity.ERROR)),
+            Map.entry("HM-DB-003", new Rule("OutOfOrderMigration", "New migration has a lower version than a merged one", Severity.WARNING)),
             Map.entry("HM-SCM-001", new Rule("NonConventionalCommit", "Commit message does not follow Conventional Commits", Severity.WARNING))
     );
 

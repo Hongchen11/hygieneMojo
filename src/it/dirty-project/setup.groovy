@@ -23,6 +23,8 @@ ${theirs} feature
 
 write('src/main/resources/application.properties', 'server.port=8080\ndb.pass' + 'word=hunter2hunter2\n')
 write('.env', 'API_TOKEN=abc\n')
+write('src/main/resources/db/migration/V1__a.sql', 'select 1;\n')
+write('src/main/resources/db/migration/V1__b.sql', 'select 1;\n')
 
 write('src/main/resources/demo.properties', 'db.pass' + 'word=hunter2hunter2\n')
 write('hygiene-waivers.json', """{"waivers": [
