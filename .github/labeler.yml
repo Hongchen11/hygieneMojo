@@ -1,0 +1,9 @@
+bug:
+  - head-branch: '^fix/'
+
+enhancement:
+  - head-branch: '^feat(ure)?/'
+
+documentation:
+  - changed-files:
+      - all-globs-to-all-files: '**/*.md'

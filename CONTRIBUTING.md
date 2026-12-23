@@ -1,0 +1,68 @@
+# Contributing
+
+Contributions of all sizes are welcome: bug reports, false-positive reports, new rules, docs fixes.
+
+## Reporting bugs and false positives
+
+[Open an issue](https://github.com/abhinandanjoshii/hygieneMojo/issues/new/choose) and pick the matching form. Include:
+
+- the rule ID (for example `HM-SEC-002`) and the message you got;
+- a minimal snippet or pom that reproduces it, **with any real secrets removed**;
+- your Maven version (`mvn -v`) and Java version.
+
+Ideas for new checks are welcome as issues too. Describe the failure pattern you want to catch and why it should break (or warn in) a build.
+
+## Development setup
+
+You need JDK 17 or newer and Maven 3.9 or newer. (Projects that use the plugin only need Maven 3.6.3.)
+
+```bash
+git clone https://github.com/abhinandanjoshii/hygieneMojo.git
+cd hygieneMojo
+mvn verify
+```
+
+`mvn verify` runs the unit tests, the integration tests in `src/it` (real Maven builds of fixture projects), and writes a coverage report to `target/site/jacoco/index.html`.
+
+To try your local build on another project:
+
+```bash
+mvn install -DskipTests
+cd ../some-other-project
+mvn io.github.abhinandanjoshii:hygiene-maven-plugin:0.7.0-SNAPSHOT:check
+```
+
+## Adding a validator
+
+[ARCHITECTURE.md](ARCHITECTURE.md) explains the design, with a step-by-step checklist. In short:
+
+1. Implement `HygieneValidator` in the `validator` package and give every finding a rule ID and, where possible, a file location.
+2. Register it in `HygieneMojo.buildValidators()` and add its rule to the catalog in `SarifReportWriter`.
+3. Add a unit test next to the existing `*ValidatorTest` classes.
+4. Add the rule to the tables in [README.md](README.md) and ARCHITECTURE.md.
+
+## Pull requests
+
+- Branch from `main` and open a PR. Direct pushes to `main` are blocked.
+- Keep PRs focused on one change, and include tests for any behaviour change.
+- `mvn verify` must pass. It also fails when line coverage drops below 90%.
+- Commit messages follow [Conventional Commits](https://www.conventionalcommits.org) (`feat:`, `fix:`, `docs:`, `test:`...).
+- Add a line to the `Unreleased` section of [CHANGELOG.md](CHANGELOG.md) for user-facing changes.
+- Only comment where the reason isn't obvious from the code.
+
+## Checks on a pull request
+
+CI runs on every pull request, whatever branch it targets. All of these have to pass:
+
+| Check | What it does | Run it locally |
+|-------|--------------|----------------|
+| Build | unit tests, integration builds and the coverage minimum on JDK 17, 21 and 25, and on Windows | `mvn verify` |
+| Integration builds | the plugin works on Maven 3.6.3, the oldest supported version | `mvn verify -Dinvoker.mavenHome=<path to Maven 3.6.3>` |
+| Self-check | runs the plugin you changed against this repository | `mvn install`, then the `check` goal as above |
+| Release build | builds the source and javadoc jars, so broken javadoc fails here and not during a release | `mvn -P release package` |
+| Commit messages | every commit follows Conventional Commits | `git log --oneline` |
+| Dependency review | the PR adds no dependency with a known high or critical vulnerability | |
+
+CodeQL also scans the code and the workflows for security problems.
+
+By taking part you agree to follow the [code of conduct](CODE_OF_CONDUCT.md).
