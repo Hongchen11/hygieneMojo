@@ -3,6 +3,7 @@ package io.github.abhinandanjoshii.hygiene.validator;
 import io.github.abhinandanjoshii.hygiene.model.Finding;
 import io.github.abhinandanjoshii.hygiene.model.FindingLocation;
 import io.github.abhinandanjoshii.hygiene.model.Severity;
+import io.github.abhinandanjoshii.hygiene.model.ValidationContext;
 import org.apache.maven.model.Dependency;
 import org.apache.maven.project.MavenProject;
 import org.junit.jupiter.api.Test;
@@ -62,6 +63,34 @@ class SnapshotDependencyValidatorTest {
                 dependency("com.example", "b", "2.0"),
                 dependency("com.example", "c", "3.0-SNAPSHOT")
         )).hasSize(2);
+    }
+
+    @Test
+    void modulesOfTheSameBuildPass() {
+        MavenProject sibling = project(root.resolve("ext"));
+        sibling.setGroupId("com.example.ext");
+        sibling.setArtifactId("ext");
+        sibling.setVersion("2.0-SNAPSHOT");
+        MavenProject project = project(root);
+        project.getModel().addDependency(dependency("com.example.ext", "ext", "2.0-SNAPSHOT"));
+        project.getModel().addDependency(dependency("com.example.ext", "ext", "1.9-SNAPSHOT"));
+
+        assertThat(validator.validate(ValidationContext.builder()
+                .project(project)
+                .reactorProjects(List.of(project, sibling))
+                .build())).singleElement()
+                .satisfies(f -> assertThat(f.message()).contains("1.9-SNAPSHOT"));
+    }
+
+    @Test
+    void siblingPassesWhenMavenRunsInsideOneModule() {
+        MavenProject project = project(root);
+        project.setVersion("1.1-SNAPSHOT");
+        project.getModel().addDependency(dependency("com.example", "core", "1.1-SNAPSHOT"));
+        project.getModel().addDependency(dependency("org.other", "lib", "1.1-SNAPSHOT"));
+
+        assertThat(validator.validate(context(project))).singleElement()
+                .satisfies(f -> assertThat(f.message()).contains("org.other:lib"));
     }
 
     @Test

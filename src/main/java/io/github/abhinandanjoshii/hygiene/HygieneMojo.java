@@ -200,7 +200,7 @@ public class HygieneMojo extends AbstractMojo {
                     .configuration(buildConfiguration())
                     .executionRoot(project.isExecutionRoot())
                     .localRepositoryDir(localRepositoryDir())
-                    .reactorProjects(session != null ? session.getProjects() : List.of())
+                    .reactorProjects(session != null ? session.getAllProjects() : List.of())
                     .offline(session != null && session.isOffline())
                     .build();
         } catch (IllegalArgumentException e) {

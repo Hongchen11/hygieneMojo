@@ -22,7 +22,9 @@ assert root.findings.every { it.ruleId != 'HM-SEC-001' }
 assert root.findings.every { it.ruleId != 'HM-GOV-001' && it.ruleId != 'HM-GOV-002' }
 
 assert moduleA.findings.every { it.ruleId != 'HM-DEP-001' }
+// fake-lib is reported, the sibling module-a is a snapshot too but part of this build
 assert moduleB.findings.count { it.ruleId == 'HM-DEP-001' } == 1
+assert moduleB.findings.find { it.ruleId == 'HM-DEP-001' }.message.contains('fake-lib')
 
 // sarif paths are relative to the reactor root so code scanning can find the file
 def sarifB = json.parse(new File(basedir, 'module-b/target/hygiene-report.sarif'))
