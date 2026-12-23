@@ -87,8 +87,8 @@ final class SecretPatterns {
 
         Credential(String label, String keys, int minLength) {
             this(label,
-                    // password=x, password: "x"
-                    Pattern.compile("(?i)(" + keys + ")\\s*[:=]\\s*['\"]?((?![<`])[^\\s'\"${}]{" + minLength + ",})"),
+                    // password=x, password: "x", and in json "password": "x"
+                    Pattern.compile("(?i)(" + keys + ")['\"]?\\s*[:=]\\s*['\"]?((?![<`])[^\\s'\"${}]{" + minLength + ",})"),
                     // the code in front of the literal in: String password = "x", or in go: password := "x"
                     Pattern.compile("(?i)(" + keys + ")\\s*(:=|[:=])$"),
                     Pattern.compile("^[^\\s'\"${}]{" + minLength + ",}"),
