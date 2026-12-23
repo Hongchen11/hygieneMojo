@@ -1,0 +1,39 @@
+name: Wrong or missing finding
+description: A rule reports something that is fine, or misses something it should report
+labels: [ bug ]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What is wrong?
+      options:
+        - The rule reports something that is fine
+        - The rule misses something
+    validations:
+      required: true
+  - type: input
+    id: rule
+    attributes:
+      label: Rule ID
+      placeholder: HM-SEC-002
+    validations:
+      required: true
+  - type: textarea
+    id: snippet
+    attributes:
+      label: Snippet
+      description: The smallest file or pom that shows it, with its file name. Replace real secrets with made-up ones of the same shape.
+    validations:
+      required: true
+  - type: textarea
+    id: message
+    attributes:
+      label: Message you got
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Plugin version
+      placeholder: 0.6.0
+    validations:
+      required: true

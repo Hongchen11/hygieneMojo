@@ -416,61 +416,13 @@ It is built on a few principles:
 
 ## Contributing
 
-Contributions of all sizes are welcome: bug reports, false-positive reports, new rules, docs fixes.
-
-### Reporting bugs and false positives
-
-[Open an issue](https://github.com/abhinandanjoshii/hygieneMojo/issues/new) with:
-
-- the rule ID (for example `HM-SEC-002`) and the message you got;
-- a minimal snippet or pom that reproduces it, **with any real secrets removed**;
-- your Maven version (`mvn -v`) and Java version.
-
-Ideas for new checks are welcome as issues too. Describe the failure pattern you want to catch and why it should break (or warn in) a build.
-
-### Development setup
-
-You need JDK 17 or newer and Maven 3.6.3 or newer.
-
-```bash
-git clone https://github.com/abhinandanjoshii/hygieneMojo.git
-cd hygieneMojo
-mvn verify
-```
-
-`mvn verify` runs the unit tests, the integration tests in `src/it` (real Maven builds of fixture projects), and writes a coverage report to `target/site/jacoco/index.html`.
-
-To try your local build on another project:
-
-```bash
-mvn install -DskipTests
-cd ../some-other-project
-mvn io.github.abhinandanjoshii:hygiene-maven-plugin:0.7.0-SNAPSHOT:check
-```
-
-### Adding a validator
-
-[ARCHITECTURE.md](ARCHITECTURE.md) explains the design, with a step-by-step checklist. In short:
-
-1. Implement `HygieneValidator` in the `validator` package and give every finding a rule ID and, where possible, a file location.
-2. Register it in `HygieneMojo.buildValidators()` and add its rule to the catalog in `SarifReportWriter`.
-3. Add a unit test next to the existing `*ValidatorTest` classes.
-4. Add the rule to the tables in this README and in ARCHITECTURE.md.
-
-### Pull requests
-
-- Branch from `main` and open a PR. Direct pushes to `main` are blocked.
-- Keep PRs focused on one change, and include tests for any behaviour change.
-- `mvn verify` must pass. CI runs it on JDK 17 and 21, and also runs the plugin against this repository.
-- Commit messages follow [Conventional Commits](https://www.conventionalcommits.org) (`feat:`, `fix:`, `docs:`, `test:`...).
-- Add a line to the `Unreleased` section of [CHANGELOG.md](CHANGELOG.md) for user-facing changes.
-- Only comment where the reason isn't obvious from the code.
+Contributions of all sizes are welcome: bug reports, false-positive reports, new rules, docs fixes. [CONTRIBUTING.md](CONTRIBUTING.md) covers the development setup, how to add a rule and the checks a pull request has to pass.
 
 ---
 
 ## Security
 
-If you find a security problem in HygieneMojo itself, please **do not open a public issue**. Report it privately through [GitHub's vulnerability reporting](https://github.com/abhinandanjoshii/hygieneMojo/security/advisories/new) (**Security → Report a vulnerability**).
+If you find a security problem in HygieneMojo itself, please **do not open a public issue**. Report it privately, as described in [SECURITY.md](SECURITY.md), through [GitHub's vulnerability reporting](https://github.com/abhinandanjoshii/hygieneMojo/security/advisories/new) (**Security → Report a vulnerability**).
 
 If HygieneMojo flags a real credential in your repository, rotate that credential. Deleting the line is not enough, because the secret stays in git history.
 
