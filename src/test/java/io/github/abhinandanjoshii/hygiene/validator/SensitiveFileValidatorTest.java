@@ -6,6 +6,8 @@ import io.github.abhinandanjoshii.hygiene.model.HygieneConfiguration;
 import io.github.abhinandanjoshii.hygiene.model.Severity;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.nio.file.Path;
 import java.util.List;
@@ -120,12 +122,30 @@ class SensitiveFileValidatorTest {
         assertThat(validator.validate(context(root))).isEmpty();
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"PROD.PEM", ".ENV", "ssh/id_rsa", "id_ed25519", ".netrc", ".pypirc", ".git-credentials",
+            "infra/terraform.tfstate", "kubeconfig", ".htpasswd"})
+    void namesAreRecognizedInAnyCase(String path) throws Exception {
+        write(root, path, "x");
+
+        assertThat(validator.validate(context(root))).singleElement()
+                .satisfies(f -> assertThat(f.location().filePath()).isEqualTo(path));
+    }
+
     @Test
-    void gitignoreMatching() {
-        assertThat(SensitiveFileValidator.isGitignored(".env", ".env", List.of("/.env"))).isTrue();
-        assertThat(SensitiveFileValidator.isGitignored("a.key", "k/a.key", List.of("*.key"))).isTrue();
-        assertThat(SensitiveFileValidator.isGitignored(".env.local", ".env.local", List.of(".env*"))).isTrue();
-        assertThat(SensitiveFileValidator.isGitignored("x.pem", "certs/x.pem", List.of("certs/x.pem"))).isTrue();
-        assertThat(SensitiveFileValidator.isGitignored(".env", ".env", List.of("# .env", ""))).isFalse();
+    void lookAlikesPass() throws Exception {
+        write(root, "id_rsa.pub", "x");
+        write(root, ".npmrc", "registry=https://repo.example.com");
+        write(root, ".env.example", "A=");
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @Test
+    void negatedPatternIsNotIgnoredWithoutGit() throws Exception {
+        write(root, ".env", "A=1");
+        write(root, ".gitignore", ".env*\n!.env\n");
+
+        assertThat(validator.validate(context(root))).hasSize(1);
     }
 }

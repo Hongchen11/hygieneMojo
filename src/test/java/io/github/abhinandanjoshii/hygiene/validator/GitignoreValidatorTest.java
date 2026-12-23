@@ -59,6 +59,22 @@ class GitignoreValidatorTest {
     }
 
     @Test
+    void anyPatternWithTheSameEffectIsAccepted() throws Exception {
+        write(root, ".gitignore", String.join("\n", "**/target/", ".env*", "*.class", "*.log*", "/*.iml",
+                ".idea/*", "!.idea/codeStyles", "*.key", "application-local.*"));
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @Test
+    void patternThatIsTakenBackDoesNotCount() throws Exception {
+        write(root, ".gitignore", COMPLETE + "\n!.env\n");
+
+        assertThat(validator.validate(context(root))).singleElement()
+                .satisfies(f -> assertThat(f.message()).contains(".env files"));
+    }
+
+    @Test
     void commentedOutPatternDoesNotCount() throws Exception {
         write(root, ".gitignore", COMPLETE.replace("*.log", "# *.log"));
 
