@@ -66,7 +66,7 @@ HygieneMojo aims to detect these issues early and provide clear, actionable feed
 * **Validators are pure.** A validator reads the project and returns findings. It never logs, never mutates shared state, and never decides the build outcome.
 * **Run everything, then decide.** Every enabled validator runs before the build result is determined, so one execution shows every problem.
 * **No runtime dependencies.** The plugin ships with nothing beyond the Maven APIs (all `provided`). JSON and SARIF are written by hand.
-* **Local and deterministic by default.** No telemetry, and no network calls unless `checkVulnerabilities` is on. The only external process is `git`, for commit validation, baseline mode and to find out which sensitive files are committed or ignored.
+* **Local and deterministic by default.** No telemetry, and no network calls unless `checkVulnerabilities` is on. The only external process is `git`: to find out which files are committed or ignored, and for commit validation, baseline mode, the history scan and the migration check.
 * **Never echo secrets.** Secret findings report the file and line, never the value.
 
 ---
@@ -92,6 +92,9 @@ Build HygieneConfiguration from @Parameter fields
 Build ValidationContext (project, config, reactor, local repository, offline flag)
     |
     v
+Read hygiene-waivers.json, a mistake in it stops the build here
+    |
+    v
 For each registered HygieneValidator
     |-- ROOT_ONLY validator in a non-root module? --> skip
     |-- validate(context) --> List<Finding>
@@ -105,7 +108,10 @@ For each HygieneRule found by ServiceLoader   (enableSpiRules)
 Drop findings of disabled rules     (disabledRules)
     |
     v
-Baseline filter: drop findings in unchanged files   (baseline)
+Baseline filter: drop findings in unchanged code    (baseline)
+    |
+    v
+Waivers: drop findings that are accepted for now    (hygiene-waivers.json)
     |
     v
 Policy profile: remap or filter severities          (profile)
@@ -115,7 +121,7 @@ Print report to the Maven log
     |
     v
 Write target/hygiene-report.json     (generateReport)
-Write target/hygiene-report.sarif    (generateSarif)
+Write target/hygiene-report.sarif    (generateSarif), and the one of the root module again
     |
     v
 Enforce policy: failOnError / failOnWarning --> MojoFailureException
@@ -135,11 +141,13 @@ io.github.abhinandanjoshii.hygiene
 │   ├── HygieneConfiguration        user configuration handed to validators
 │   ├── PolicyProfile               DEFAULT, STRICT, RELAXED, SECURITY_ONLY
 │   ├── ProfileOverrides            applies a profile to a list of findings
-│   └── ValidationContext           project + configuration + facts about the Maven session
+│   ├── ValidationContext           project + configuration + facts about the Maven session
+│   └── Waiver                      one entry of hygiene-waivers.json
 ├── report
 │   ├── HygieneReport               findings + summary counts
 │   ├── HygieneReportWriter         target/hygiene-report.json
 │   ├── SarifReportWriter           target/hygiene-report.sarif
+│   ├── ReactorFindings             findings of all modules, for the SARIF file of the root
 │   ├── Json                        string escaping shared by everything that writes JSON
 │   └── JsonReader                  minimal parser for OSV responses and SBOM files
 ├── spi
@@ -149,15 +157,23 @@ io.github.abhinandanjoshii.hygiene
 └── validator
     ├── HygieneValidator            the validator contract
     ├── ValidationScope             ROOT_ONLY or PER_MODULE
-    ├── *Validator                  one class per policy concern (17)
+    ├── *Validator                  one class per policy concern (21)
     ├── ValidatorFileUtils          directory skipping, file reading, relative paths
+    ├── RepositoryFiles             the files that are, or would be, committed
     ├── PomModels                   access to the raw (pre-inheritance) pom
+    ├── DeclaredVersions            versions of parents, plugins and managed dependencies
     ├── PomLocations                pom line numbers for model elements
     ├── LocalRepositoryPoms         licenses from dependency poms and their parents
     ├── LicenseNames                pom license names and urls to SPDX ids
     ├── OsvClient                   OSV.dev batch query and vulnerability lookup
-    ├── GitDiff                     files changed since a baseline branch
-    ├── GitFiles                    tracked and untracked files, for the sensitive file check
+    ├── GitDiff                     files and lines changed since a baseline branch
+    ├── DiffLines                   added lines of a git diff or git log -p
+    ├── GitFiles                    tracked, untracked and ignored files
+    ├── GitignorePatterns           matches paths like git does, for projects without git
+    ├── SecretPatterns              decides whether a line holds a credential
+    ├── AgentFiles                  which files are read by AI agents
+    ├── McpServer                   finds the package an MCP server command downloads
+    ├── JsonComments                removes comments and trailing commas from JSON
     └── EntropyUtils                Shannon entropy for secret detection
 ```
 
@@ -192,7 +208,7 @@ The single read-only object passed to every validator.
 * `getMaxFileSizeMb()`: the large-file threshold.
 * `isExecutionRoot()`: whether this module is where Maven was started (see Multi-Module Builds).
 * `getLocalRepositoryDir()`: Maven's local repository, or null.
-* `isReactorModule(dependency)`: whether a dependency is a module of the current build.
+* `isReactorModule(...)`: whether a dependency, or a groupId, artifactId and version, is a module of the current build.
 * `isOffline()`: whether Maven runs with `-o`.
 
 It is created once per module execution with a builder that validates its inputs.
@@ -236,27 +252,36 @@ Each validator handles exactly one policy concern and returns an immutable list 
 | `HM-GOV-003` | GitignoreValidator | root | `.gitignore` | WARNING / INFO |
 | `HM-GOV-004` | SbomExistenceValidator (missing, opt-in) | root | `target/` | WARNING |
 | `HM-GOV-005` | SbomExistenceValidator (empty, opt-in) | root | `target/` | WARNING |
-| `HM-DEP-001` | SnapshotDependencyValidator | module | effective model | ERROR |
-| `HM-DEP-002` | DependencyVersionPinningValidator (ranges) | module | effective model | ERROR |
+| `HM-DEP-001` | SnapshotDependencyValidator | module | effective + raw model | ERROR / WARNING |
+| `HM-DEP-002` | DependencyVersionPinningValidator (ranges, `LATEST`, `RELEASE`) | module | effective + raw model | ERROR / WARNING |
 | `HM-DEP-003` | DependencyVersionPinningValidator (test scope) | module | effective model | WARNING |
 | `HM-DEP-004` | DuplicateDependencyValidator | module | raw model | WARNING |
 | `HM-DEP-005` | PluginVersionPinningValidator | module | raw + effective model | WARNING / INFO |
 | `HM-SEC-001` | HardcodedSecretValidator (regex) | root | source files | ERROR |
 | `HM-SEC-002` | HardcodedSecretValidator (entropy) | root | source files | WARNING |
 | `HM-SEC-003` | SensitiveFileValidator | root | filesystem + git, `.gitignore` without git | ERROR |
+| `HM-SEC-004` | CommitHistoryValidator (opt-in) | root | `git log -p` | ERROR / INFO |
 | `HM-SRC-001` | MergeConflictValidator | root | source files | ERROR |
 | `HM-SRC-002` | SystemOutValidator (opt-in) | root | `*.java` | WARNING |
 | `HM-SRC-003` | TodoCommentValidator (opt-in) | root | source files | INFO / WARNING |
+| `HM-SRC-004` | HiddenCharacterValidator | root | source and text files | ERROR / WARNING |
 | `HM-BLD-001` | JavaVersionConsistencyValidator | module | effective model properties | WARNING / INFO |
 | `HM-BLD-002` | LargeFileValidator | root | filesystem | WARNING |
 | `HM-SCM-001` | ConventionalCommitValidator (opt-in) | root | `git log` | WARNING / INFO |
+| `HM-AI-001` | AgentConfigValidator (unpinned MCP server) | root | MCP configuration | WARNING |
+| `HM-AI-002` | AgentConfigValidator (credential) | root | MCP configuration | ERROR |
+| `HM-AI-003` | AgentConfigValidator (unrestricted agent) | root | `.claude/settings.json` | WARNING |
+| `HM-AI-004` | AgentConfigValidator (local path) | root | AI agent files | INFO |
+| `HM-DB-001` | MigrationValidator (edited or deleted, opt-in) | root | filesystem + git | ERROR / INFO |
+| `HM-DB-002` | MigrationValidator (same version, opt-in) | root | filesystem + git | ERROR |
+| `HM-DB-003` | MigrationValidator (lower version, opt-in) | root | filesystem + git | WARNING |
 | `HM-LIC-001` | LicenseComplianceValidator (none declared, opt-in) | module | dependency poms | WARNING |
 | `HM-LIC-002` | LicenseComplianceValidator (denied, opt-in) | module | dependency poms | ERROR |
 | `HM-LIC-003` | LicenseComplianceValidator (unknown or not allowed, opt-in) | module | dependency poms | WARNING |
 | `HM-VLN-001` | VulnerabilityCheckValidator (opt-in) | module | OSV.dev | ERROR / WARNING |
 | `HM-VLN-002` | VulnerabilityCheckValidator (API unavailable) | module | OSV.dev | INFO |
 
-Rule IDs are stable identifiers. The prefix groups them by category: `GOV` governance, `DEP` dependencies, `SEC` security, `SRC` source, `BLD` build, `SCM` source control, `LIC` licenses, `VLN` vulnerabilities. Custom rules should use their own prefix instead of `HM`. New rules take the next free number in their category, and existing IDs are never reused.
+Rule IDs are stable identifiers. The prefix groups them by category: `GOV` governance, `DEP` dependencies, `SEC` security, `SRC` source, `BLD` build, `SCM` source control, `LIC` licenses, `VLN` vulnerabilities, `AI` files for AI agents, `DB` database migrations. Custom rules should use their own prefix instead of `HM`. New rules take the next free number in their category, and existing IDs are never reused.
 
 ## Effective Model vs Raw Model
 
@@ -265,9 +290,10 @@ Maven exposes two views of a pom:
 * The **effective model** (`project.getModel()`, `project.getDependencies()`) is the result after inheritance, interpolation and default injection. It is the right view for "what will the build actually use", such as SNAPSHOT versions or version ranges.
 * The **raw model** (`project.getOriginalModel()`, via `PomModels.raw`) is what the user actually wrote in this `pom.xml`.
 
-Two checks need the raw model, because the effective model hides the problem:
+Three checks need the raw model, because the effective model hides the problem:
 
 * **Duplicate dependencies.** Maven merges duplicates and keeps only the last declaration, so the effective model never contains one.
+* **SNAPSHOT and floating versions of parents, plugins and managed dependencies.** The effective model contains the plugins of the super POM and everything an imported BOM manages, which is not what this project declares. `DeclaredVersions` reads the raw model and fills in properties. A parent counts only when it comes from a repository.
 * **Missing plugin versions.** Maven fills in versions for lifecycle plugins and resolves the rest, so every effective plugin has a version.
 
 `PluginVersionPinningValidator` uses both views. It finds unversioned plugins in the raw model, then checks the effective `<pluginManagement>`:
@@ -280,24 +306,27 @@ Two checks need the raw model, because the effective model hides the problem:
 
 Validators that walk the tree share `ValidatorFileUtils`:
 
-* `target`, `.git`, `.idea`, `.mvn` and `node_modules` are always skipped, plus anything in `additionalSkipDirectories`. The secret scan does read `.mvn`, because `jvm.config` and `maven.config` can hold credentials.
+* `target`, `.git`, `.idea`, `.mvn` and `node_modules` are always skipped, plus anything in `additionalSkipDirectories`.
+* The secret, hidden character, AI agent and migration checks use `RepositoryFiles`, which also leaves out what git ignores. It does include `.mvn`, because `jvm.config` and `maven.config` can hold credentials.
 * `src/test` at any depth is skipped by the secret, sensitive-file, console-output and TODO scans, because test fixtures legitimately contain fake credentials, certificates and debug output.
 * Files that can't be decoded as text (binaries) are skipped without an error.
 * Paths in findings are relative to the module root and always use `/`.
 
 ## Secret Detection Pipeline
 
-`HardcodedSecretValidator` processes each line of each scanned file:
+`HardcodedSecretValidator` picks the files, `SecretPatterns` decides line by line:
 
 ```text
 line
   |-- comment (//, #, *, <!--)?          --> skip
-  |-- placeholder (${, $(, changeme, ...)? --> skip
-  |-- AWS key ID, bearer token, PEM key? --> ERROR HM-SEC-001, next line
+  |-- token of a known provider?         --> ERROR HM-SEC-001, next line
+  |-- bundled script (line > 500 chars)? --> skip the rest
+  |-- PEM private key?                   --> ERROR HM-SEC-001, next line
   |-- credential assignment?             --> ERROR HM-SEC-001, next line
   |     config files: any value
-  |     code files:   string literals only, and not the name of a setting
-  |-- entropy enabled, not a lockfile, checksum, commit pin or image digest?
+  |     code files:   string literals only, and not the name of a setting or a message
+  |     not when the value is a placeholder (${, changeme, ...)
+  |-- entropy enabled, not a script, lockfile, checksum, commit pin or image digest?
         take the value after the first '=' or ':'
         find base64 runs >= 20 chars with entropy >= threshold
         find hex runs    >= 20 chars with entropy >= threshold - 1.5
@@ -305,13 +334,37 @@ line
         any left?                        --> WARNING HM-SEC-002 (one per line)
 ```
 
+The placeholder check looks at the value only. A comment such as `# example` behind a real password doesn't hide it.
+
+Provider tokens are searched as fixed text first and only then with their pattern, because generated files can have lines of several hundred thousand characters. `HardcodedSecretValidatorTest` has a time limit for such lines.
+
 Code is treated differently because `token = parseToken(input)` looks like an assignment of a credential but can't be one. A PEM header in code counts only when a key body follows on the same or the next line, since code that reads keys mentions the header too.
 
 Regex matches are high-confidence and fail the build. Entropy is probabilistic (it can flag hashes or other random-looking values), so it stays at WARNING. Note that a 20-character string can never exceed log2(20) ≈ 4.32 bits/char, so short IDs such as AWS key IDs rely on the regex.
 
 ## Sensitive Files
 
-`SensitiveFileValidator` collects candidates by name and then asks git about them (`GitFiles`). A tracked file is reported whatever `.gitignore` says, an ignored one is not reported, and an untracked one is reported because the next `git add` would commit it. If git can't answer, or the project sits in an ignored directory of another repository, the root `.gitignore` is matched directly.
+`SensitiveFileValidator` collects candidates by name and then asks git about them (`GitFiles`). A tracked file is reported whatever `.gitignore` says, an ignored one is not reported, and an untracked one is reported because the next `git add` would commit it. If git can't answer, or the project sits in an ignored directory of another repository, the root `.gitignore` is matched directly with `GitignorePatterns`.
+
+## Secrets in the History
+
+`CommitHistoryValidator` runs `git log -p` from the merge base with `baselineBranch` to `HEAD` and checks every added line with `SecretPatterns`. A line that is still in the file is left to `HardcodedSecretValidator`, so nothing is reported twice. Commits that are already on the branch are not checked, because the author of a pull request can't change them anymore.
+
+## Hidden Characters
+
+`HiddenCharacterValidator` looks for three groups:
+
+* Characters that change the text direction. They are an ERROR in code and in files for AI agents. In other text files they are a WARNING, because Arabic and Hebrew texts can need them.
+* Tag characters and rows of variation selectors. They can carry a whole hidden text, so they are an ERROR everywhere. One variation selector belongs to an emoji, and the flags of England, Scotland and Wales are spelled with tag characters. Both are fine.
+* Zero-width and blank characters, a WARNING, because they often come from copy and paste. Joiners are left out, since emoji and several languages need them.
+
+## AI Agent Files
+
+`AgentConfigValidator` reads the MCP servers from `.mcp.json`, `mcp.json` (Cursor, VS Code) and `.gemini/settings.json`. `McpServer` knows the launchers that download a package at every start and finds the package among their options. A server that starts something local is not checked. Settings that have no effect in a committed file are not checked either.
+
+## Database Migrations
+
+`MigrationValidator` compares the versioned Flyway migrations with the merge base, to find edited and deleted ones, and with the tip of the branch, to find a version that somebody else merged in the meantime. Versions are compared per directory, because a project can have the same migrations for several databases. Repeatable (`R__`) and undo (`U1__`) migrations are left out.
 
 ## SNAPSHOT Dependencies
 
@@ -333,24 +386,33 @@ Several `<license>` entries mean the user may choose one. Denied licenses are re
 
 `OsvClient` sends one `POST /v1/querybatch` for all direct dependencies, following pagination. That endpoint returns only ids, so summary and severity come from one `GET /v1/vulns/{id}` per distinct vulnerability. If such a lookup fails, the vulnerability is still reported, with severity UNKNOWN.
 
-The severity is GitHub's rating (`database_specific.severity`). CRITICAL and HIGH become ERROR, everything else WARNING. When the batch request fails or Maven is offline, the result is a single INFO finding.
+The severity is GitHub's rating (`database_specific.severity`). CRITICAL and HIGH become ERROR, everything else WARNING. Entries with a `MAL-` id are malicious packages. They have no rating and are always an ERROR. When the batch request fails or Maven is offline, the result is a single INFO finding.
 
 ---
 
 # Baseline Mode
 
-`GitDiff` lists the files that differ from the merge base with `baselineBranch`, plus untracked files, as absolute paths. The mojo resolves each finding's module-relative path against the module directory and keeps the finding if that file is in the list. Comparing absolute paths matters because every module has a `pom.xml`.
+`GitDiff` lists the files that differ from the merge base with `baselineBranch`, plus untracked files, as absolute paths, and the line numbers that were added or changed. The mojo resolves each finding's module-relative path against the module directory. Comparing absolute paths matters because every module has a `pom.xml`.
 
-* Findings without a location are kept. So is `HM-VLN-001`, because a vulnerability can be published without any change to the pom.
+* Rules in `LINE_RULES` depend on nothing but the line they point at, so their findings are kept when that line changed. All others are kept when the file changed: a pom finding can be caused by a property in another place.
+* Findings without a location are kept. So is `HM-VLN-001`, because a vulnerability can be published without any change to the pom, and the findings of the history and migration checks, which compare with the branch themselves.
 * If git can't answer (no repository, unknown branch, shallow clone), all findings are reported with a warning. An empty list of changes is different: it suppresses every finding that has a file.
 
-The filter runs before the profile, the reports and the build policy, so all of them see the same findings.
+The filter runs before the waivers, the profile, the reports and the build policy, so all of them see the same findings.
+
+---
+
+# Waivers
+
+`Waiver.read` loads `hygiene-waivers.json` from the directory Maven was started from, before any check runs. It is strict: an unknown key, a missing reason or a date that doesn't exist is a configuration error, because a waiver with a typo would either hide too much or nothing. Only the default file may be missing.
+
+A valid waiver removes the finding and logs it with its reason. An expired one leaves the finding in and adds the date to its message, so the reason for a build that fails overnight is visible. Dates are compared in UTC, so that all machines agree.
 
 ---
 
 # Policy Profiles
 
-`ProfileOverrides` runs after the baseline filter. `STRICT` raises each severity one level, `RELAXED` lowers it one level, and `SECURITY_ONLY` keeps a fixed set of rule IDs at their own severity. A new security rule must be added to that set.
+`ProfileOverrides` runs after the baseline filter and the waivers. `STRICT` raises each severity one level, `RELAXED` lowers it one level, and `SECURITY_ONLY` keeps a fixed set of rule IDs at their own severity. A new security rule must be added to that set.
 
 ---
 
@@ -370,7 +432,7 @@ In a reactor build the mojo runs once per module. Repository-wide checks scan th
 
 Each validator therefore declares a `ValidationScope`:
 
-* `ROOT_ONLY`: runs only where `MavenProject.isExecutionRoot()` is true. These are the file existence, `.gitignore`, secret, sensitive-file, large-file, merge-conflict, `System.out`, TODO, commit and SBOM validators.
+* `ROOT_ONLY`: runs only where `MavenProject.isExecutionRoot()` is true. These are the file existence, `.gitignore`, secret, sensitive-file, large-file, merge-conflict, `System.out`, TODO, hidden character, AI agent, commit, history, migration and SBOM validators.
 * `PER_MODULE`: runs in every module. These are the model checks: SNAPSHOTs, version ranges, test scope, duplicates, plugin versions, Java version, licenses and vulnerabilities.
 
 ```text
@@ -421,13 +483,13 @@ Examples: TODO count below the threshold, a lifecycle plugin version supplied by
 
 Issues that should be addressed but do not block the build unless `failOnWarning=true`.
 
-Examples: missing README or LICENSE, duplicate dependencies, large files, high-entropy strings, non-conventional commits.
+Examples: missing README or LICENSE, duplicate dependencies, large files, high-entropy strings, unpinned MCP servers, non-conventional commits.
 
 ## ERROR
 
 Issues that affect release quality, security or reproducibility. They fail the build while `failOnError=true` (the default).
 
-Examples: SNAPSHOT dependencies, version ranges, hardcoded secrets, unignored sensitive files, merge conflict markers.
+Examples: SNAPSHOT dependencies, version ranges, hardcoded secrets, unignored sensitive files, merge conflict markers, hidden characters in code, edited migrations.
 
 ---
 
@@ -468,6 +530,7 @@ Built for GitHub Code Scanning:
 * Severities map to SARIF levels: ERROR → `error`, WARNING → `warning`, INFO → `note`.
 * Every result has a location, because Code Scanning rejects results without one. Findings without a file fall back to the module's `pom.xml`.
 * URIs are relative to the directory Maven was started from (`%SRCROOT%`), not to the module, so module findings resolve to the right file in the repository.
+* Every module writes its own file, and the root module's file has the findings of all modules, because that is the one that gets uploaded. The modules are built after the root, so `ReactorFindings` collects the findings on the root project and the file is written again after each module. It stays complete when a later module fails.
 
 ---
 
@@ -504,9 +567,9 @@ Every parameter has a `hygiene.*` property, so it can be set in the pom or on th
 * **Unit tests** (`src/test`, JUnit Jupiter + AssertJ): one test class per validator, model class and report writer. Validators are tested against `@TempDir` projects built with the `TestProjects` helper. Report tests parse the output with Jackson (test scope only) to prove the JSON is valid.
 * **Integration tests** (`src/it`, `maven-invoker-plugin`): real Maven builds of fixture projects, checked by `verify.groovy`.
   * `clean-project` passes with no findings.
-  * `dirty-project` fails, with every expected rule ID and correct SARIF locations.
+  * `dirty-project` fails, with every expected rule ID, correct SARIF locations, a valid and an expired waiver.
   * `custom-rule-project` runs a rule from the `custom-rule` jar, which is built first.
-  * `multi-module` checks scoping and that SARIF paths are relative to the reactor root.
+  * `multi-module` checks scoping, that SARIF paths are relative to the reactor root and that the SARIF file of the root has all findings.
 
   Violations such as conflict markers, secrets and `.env` are generated by `setup.groovy` at test time, so this repository never contains them.
 * **Coverage**: JaCoCo report at `target/site/jacoco`.
@@ -523,7 +586,7 @@ mvn verify    # unit tests + integration tests + coverage
 * Java 17 baseline (`maven.compiler.release=17`), Maven 3.6.3+ to use the plugin, Maven 3.9+ to build it.
 * CI (`.github/workflows/ci.yml`) runs on every pull request and on `main`. It runs `mvn clean verify` on JDK 17, 21 and 25, and on Windows, the integration builds with Maven 3.6.3, the self-check with license validation, an informational vulnerability check, a release build without signing, a commit message check and a dependency review. The SARIF report goes to Code Scanning. `CI passed` sums up all jobs, so it is the only one the branch ruleset needs to require.
 * `mvn verify` fails when line coverage drops below 90%.
-* CodeQL (`.github/workflows/codeql.yml`) scans the Java code and the workflows. Dependabot opens weekly update PRs for Maven dependencies and GitHub Actions. The labeler sets `bug`, `enhancement` or `documentation` from the branch name and the changed files.
+* CodeQL (`.github/workflows/codeql.yml`) scans the Java code and the workflows. Dependabot opens weekly update PRs for Maven dependencies and GitHub Actions. The labeler sets `bug`, `enhancement` or `documentation` from the branch name and the changed files, for branches of this repository. Forks get a read-only token.
 * Source and javadoc jars, GPG signing and Central publishing are in the `release` profile, so normal builds need no signing key:
 
 ```bash
@@ -577,6 +640,7 @@ hygieneMojo
 | 0.4 | `System.out`, TODO, Java version and dependency pinning validators, JSON report |
 | 0.5 | Rule IDs and locations, SARIF, duplicate dependency, plugin version and commit validators, entropy detection, multi-module support, tests and CI |
 | 0.6 | Custom rules, license, vulnerability and SBOM checks, baseline mode, policy profiles |
+| 0.7 | Checks for hidden characters, AI agent files, secrets in the history and database migrations, waivers, baseline by line, more secret types |
 
 See [CHANGELOG.md](CHANGELOG.md) for details.
 
@@ -587,7 +651,7 @@ See [CHANGELOG.md](CHANGELOG.md) for details.
 * Organization-wide policy packs
 * License and vulnerability checks for transitive dependencies
 * Release artifact governance
-* Per-rule severity overrides and suppressions
+* Per-rule severity overrides
 * A Gradle port
 
 ---

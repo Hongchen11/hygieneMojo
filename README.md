@@ -17,6 +17,9 @@ HygieneMojo runs in your normal Maven build and catches the problems that slip t
 - duplicate dependencies;
 - missing licenses;
 - oversized files;
+- invisible characters that make code say something else than what a reviewer sees;
+- AI agent settings with unpinned MCP servers or credentials;
+- secrets that were removed again in a later commit, and edited database migrations (opt-in);
 - dependencies with denied licenses or known vulnerabilities (opt-in).
 
 It needs no accounts and has no runtime dependencies. It makes no network calls unless you turn on the vulnerability check. It runs locally on every `mvn verify`.
@@ -32,7 +35,10 @@ It needs no accounts and has no runtime dependencies. It makes no network calls 
 - [What it checks](#what-it-checks)
 - [Configuration](#configuration)
 - [Supply chain checks](#supply-chain-checks)
+- [Pull request checks](#pull-request-checks)
+- [AI agent files](#ai-agent-files)
 - [Adopting it on an existing project](#adopting-it-on-an-existing-project)
+- [Waivers](#waivers)
 - [Policy profiles](#policy-profiles)
 - [Custom rules](#custom-rules)
 - [Reports and GitHub Code Scanning](#reports-and-github-code-scanning)
@@ -57,7 +63,7 @@ Add the plugin to your `pom.xml`:
         <plugin>
             <groupId>io.github.abhinandanjoshii</groupId>
             <artifactId>hygiene-maven-plugin</artifactId>
-            <version>0.6.0</version>
+            <version>0.7.0</version>
             <executions>
                 <execution>
                     <goals>
@@ -79,7 +85,7 @@ mvn hygiene:check
 Or try it on any project without touching the pom:
 
 ```bash
-mvn io.github.abhinandanjoshii:hygiene-maven-plugin:0.6.0:check
+mvn io.github.abhinandanjoshii:hygiene-maven-plugin:0.7.0:check
 ```
 
 Example output:
@@ -112,7 +118,7 @@ flowchart LR
 ```
 
 1. **Run all checks.** Built-in checks and [custom rules](#custom-rules) all run before the build is stopped, so one run shows every problem.
-2. **Filter findings.** Disabled rules are dropped, [baseline mode](#adopting-it-on-an-existing-project) hides findings in unchanged files, and the [policy profile](#policy-profiles) adjusts severities.
+2. **Filter findings.** Disabled rules are dropped, [baseline mode](#adopting-it-on-an-existing-project) hides findings in unchanged code, [waivers](#waivers) hide findings you accepted for a while, and the [policy profile](#policy-profiles) adjusts severities.
 3. **Write reports.** Findings go to the Maven log and to a JSON and a SARIF file, also when the build fails.
 
 [ARCHITECTURE.md](ARCHITECTURE.md) has the full flow and the design behind it.
@@ -128,32 +134,42 @@ flowchart LR
 | `HM-GOV-003` | GitignoreValidator | WARNING / INFO | `.gitignore` exists and covers build output, IDE files, `.env`, keys |
 | `HM-GOV-004` | SbomExistenceValidator | WARNING | the build output contains an SBOM (opt-in) |
 | `HM-GOV-005` | SbomExistenceValidator | WARNING | the SBOM is readable and lists components (opt-in) |
-| `HM-DEP-001` | SnapshotDependencyValidator | ERROR | no `-SNAPSHOT` dependencies, except modules of the same build |
-| `HM-DEP-002` | DependencyVersionPinningValidator | ERROR | no version ranges like `[1.0,2.0)` |
+| `HM-DEP-001` | SnapshotDependencyValidator | ERROR / WARNING | no `-SNAPSHOT` dependencies, plugins or parents, except modules of the same build. WARNING when a managed dependency is not used |
+| `HM-DEP-002` | DependencyVersionPinningValidator | ERROR / WARNING | no version ranges like `[1.0,2.0)`, no `LATEST` or `RELEASE`. WARNING when a managed dependency is not used |
 | `HM-DEP-003` | DependencyVersionPinningValidator | WARNING | test libraries (JUnit, Mockito, AssertJ...) are not in compile scope |
 | `HM-DEP-004` | DuplicateDependencyValidator | WARNING | no dependency is declared twice in `<dependencies>` or `<dependencyManagement>` |
 | `HM-DEP-005` | PluginVersionPinningValidator | WARNING / INFO | build plugins declare a version (INFO when Maven itself supplies it) |
-| `HM-SEC-001` | HardcodedSecretValidator | ERROR | passwords, API keys, tokens, AWS key IDs, PEM private keys |
+| `HM-SEC-001` | HardcodedSecretValidator | ERROR | passwords, API keys, private keys, and tokens of AWS, GitHub, GitLab, Slack, Stripe, npm and AI providers |
 | `HM-SEC-002` | HardcodedSecretValidator | WARNING | high-entropy assigned values that look like secrets |
-| `HM-SEC-003` | SensitiveFileValidator | ERROR | `.env`, keystores, `*.pem` and similar files are not committed and are excluded by `.gitignore` |
+| `HM-SEC-003` | SensitiveFileValidator | ERROR | `.env`, SSH keys, keystores, `*.pem` and similar files are not committed and are excluded by `.gitignore` |
+| `HM-SEC-004` | CommitHistoryValidator | ERROR | no commit of this branch added a secret that was removed later (opt-in) |
 | `HM-SRC-001` | MergeConflictValidator | ERROR | no unresolved `<<<<<<<` / `>>>>>>>` conflict blocks |
 | `HM-SRC-002` | SystemOutValidator | WARNING | no `System.out` / `System.err` / `printStackTrace()` in main sources (opt-in) |
 | `HM-SRC-003` | TodoCommentValidator | INFO / WARNING | TODO/FIXME/HACK count, WARNING above `todoThreshold` (opt-in) |
+| `HM-SRC-004` | HiddenCharacterValidator | ERROR / WARNING | no invisible characters: changed text direction ([Trojan Source](https://trojansource.codes)), text disguised as emoji parts, zero-width spaces |
 | `HM-BLD-001` | JavaVersionConsistencyValidator | WARNING | `maven.compiler.source/target/release` and `java.version` agree |
 | `HM-BLD-002` | LargeFileValidator | WARNING | no files above `maxFileSizeMb` |
 | `HM-SCM-001` | ConventionalCommitValidator | WARNING | recent commits follow [Conventional Commits](https://www.conventionalcommits.org) (opt-in) |
+| `HM-AI-001` | AgentConfigValidator | WARNING | MCP servers have a fixed version |
+| `HM-AI-002` | AgentConfigValidator | ERROR | no credentials in the MCP configuration |
+| `HM-AI-003` | AgentConfigValidator | WARNING | an AI agent may not run every shell command without asking |
+| `HM-AI-004` | AgentConfigValidator | INFO | AI agent files don't point to one developer's home directory |
+| `HM-DB-001` | MigrationValidator | ERROR | Flyway migrations are not edited or deleted after they were merged (opt-in) |
+| `HM-DB-002` | MigrationValidator | ERROR | no two migrations have the same version (opt-in) |
+| `HM-DB-003` | MigrationValidator | WARNING | a new migration has a higher version than the merged ones (opt-in) |
 | `HM-LIC-001` | LicenseComplianceValidator | WARNING | dependencies declare a license (opt-in) |
 | `HM-LIC-002` | LicenseComplianceValidator | ERROR | no dependency is available only under a denied license (opt-in) |
 | `HM-LIC-003` | LicenseComplianceValidator | WARNING | licenses are recognized and in the allowed list (opt-in) |
-| `HM-VLN-001` | VulnerabilityCheckValidator | ERROR / WARNING | no known vulnerabilities, ERROR for critical and high (opt-in) |
+| `HM-VLN-001` | VulnerabilityCheckValidator | ERROR / WARNING | no known vulnerabilities, ERROR for critical, high and malicious packages (opt-in) |
 | `HM-VLN-002` | VulnerabilityCheckValidator | INFO | the vulnerability database could not be queried (opt-in) |
 
 A few things worth knowing:
 
 - **Secrets are never printed.** Findings report the file and line only.
-- **Test code is treated differently.** `src/test` is skipped by the secret, sensitive-file, console-output and TODO checks, because fixtures legitimately contain fake credentials, test certificates and debug output.
-- **Secret detection has two passes.** Regex patterns catch known credential shapes and fail the build. Values that slip past the regexes are checked for Shannon entropy and reported as WARNING, because entropy is probabilistic. Placeholders (`${DB_PASS}`, `changeme`, `System.getenv(...)`), comments, character-set constants, npm lockfiles, checksums and pinned commits or image digests are ignored.
-- **In code, only string literals count as secrets.** `password = request.getParameter("p")` is fine, `password = "hunter2"` is not. A literal that only names a setting, such as `PASSWORD = "db.password"`, is ignored too. Config files, shell scripts, Dockerfiles and `.mvn` are checked for any value.
+- **Files that git ignores are not scanned for secrets.** They can't leak through the repository. A `.env` that is ignored correctly is fine.
+- **Test code is treated differently.** `src/test` is skipped by the secret, sensitive-file, console-output and TODO checks, because fixtures legitimately contain fake credentials, test certificates and debug output. The secret check also skips the test files of JavaScript, Go and Python (`*.test.ts`, `__tests__`, `*_test.go`, `test_*.py`).
+- **Secret detection has two passes.** Regex patterns catch known credential shapes and fail the build. Values that slip past the regexes are checked for Shannon entropy and reported as WARNING, because entropy is probabilistic. Values that are placeholders (`${DB_PASS}`, `changeme`, `System.getenv(...)`), comments, character-set constants, npm lockfiles, checksums and pinned commits or image digests are ignored.
+- **In code, only string literals count as secrets.** `password = request.getParameter("p")` is fine, `password = "hunter2"` is not. A literal that only names a setting, such as `PASSWORD = "db.password"`, is ignored too. Config files, shell scripts, Dockerfiles and `.mvn` are checked for any value. In minified and bundled scripts only provider tokens are recognized.
 - **Git decides what is ignored.** A `.env` that is already committed is reported even when `.gitignore` lists it, because `.gitignore` has no effect on tracked files. Without git, the root `.gitignore` is read directly.
 - **Duplicate and plugin-version checks read your actual `pom.xml`.** Maven's effective model already hides both problems, so these checks look at what you wrote.
 
@@ -185,7 +201,7 @@ mvn verify -Dhygiene.skip=true
         <type>chore</type>
     </allowedCommitTypes>
     <additionalScannedExtensions>
-        <extension>.tf</extension>
+        <extension>.ini</extension>
     </additionalScannedExtensions>
     <additionalSkipDirectories>
         <directory>vendor</directory>
@@ -211,8 +227,12 @@ mvn verify -Dhygiene.skip=true
 | `commitCheckCount` | `hygiene.commitCheckCount` | `20` | number of recent non-merge commits to check |
 | `allowedCommitTypes` | | Conventional Commits defaults | commit types to accept, replaces the defaults |
 | `profile` | `hygiene.profile` | `DEFAULT` | `DEFAULT`, `STRICT`, `RELAXED` or `SECURITY_ONLY`, see [Policy profiles](#policy-profiles) |
-| `baseline` | `hygiene.baseline` | `false` | report only findings in files changed since `baselineBranch` |
-| `baselineBranch` | `hygiene.baselineBranch` | `main` | branch to compare with |
+| `baseline` | `hygiene.baseline` | `false` | report only findings in code changed since `baselineBranch` |
+| `baselineBranch` | `hygiene.baselineBranch` | `main` | branch to compare with, also for `scanCommitHistory` and `checkMigrations` |
+| `waiverFile` | `hygiene.waiverFile` | `hygiene-waivers.json` | file with accepted findings, see [Waivers](#waivers) |
+| `scanCommitHistory` | `hygiene.scanCommitHistory` | `false` | look for secrets in the commits since `baselineBranch` |
+| `checkMigrations` | `hygiene.checkMigrations` | `false` | check Flyway migrations |
+| `migrationPath` | `hygiene.migrationPath` | `db/migration` | directory of the migrations, found at any depth |
 | `validateLicenses` | `hygiene.validateLicenses` | `false` | enable license checks |
 | `allowedLicenses` | | | if set, any other license is a WARNING |
 | `deniedLicenses` | | | licenses that fail the build |
@@ -223,7 +243,7 @@ mvn verify -Dhygiene.skip=true
 | `enableSpiRules` | `hygiene.enableSpiRules` | `true` | run [custom rules](#custom-rules) found on the plugin classpath |
 | `readmeCandidates` | | `README.md`, `README`, `README.rst`... | accepted README names, replaces the defaults |
 | `licenseCandidates` | | `LICENSE`, `LICENSE.md`, `COPYING`... | accepted LICENSE names, replaces the defaults |
-| `additionalScannedExtensions` | | | extra extensions for the secret and merge-conflict scans |
+| `additionalScannedExtensions` | | | extra extensions for the secret, merge-conflict and hidden character scans |
 | `additionalSensitiveFilenames` | | | extra filenames treated as sensitive |
 | `additionalSensitiveExtensions` | | | extra extensions treated as sensitive |
 | `additionalSkipDirectories` | | | extra directory names to skip (`target`, `.git`, `.idea`, `.mvn`, `node_modules` are always skipped, except that `.mvn` is scanned for secrets unless you list it here) |
@@ -262,7 +282,7 @@ mvn hygiene:check -Dhygiene.checkVulnerabilities=true
 ```
 
 - This sends the coordinates and versions of your dependencies to [OSV.dev](https://osv.dev). Modules of the current build are left out. If you have other internal artifacts whose names are confidential, leave the check off or point `osvApiUrl` at a mirror.
-- Critical and high vulnerabilities are ERROR, everything else is WARNING.
+- Critical and high vulnerabilities and malicious packages are ERROR, everything else is WARNING.
 - If OSV can't be reached, or Maven runs with `-o`, you get one INFO finding and the build continues.
 
 ### SBOM
@@ -300,18 +320,79 @@ Both executions write the same report files, so the later one wins. `SECURITY_ON
 
 ---
 
+## Pull request checks
+
+Two checks compare your branch with `baselineBranch`. Both are off by default.
+
+```bash
+mvn verify -Dhygiene.scanCommitHistory=true -Dhygiene.checkMigrations=true
+```
+
+- **`scanCommitHistory`** finds secrets that one commit added and a later one removed. They are gone from the files, but anyone can still read them in the history. Replace the credential and squash the commits before you merge.
+- **`checkMigrations`** protects [Flyway](https://documentation.red-gate.com/flyway) migrations. Flyway stores a checksum of each `V1__name.sql` it ran, so editing a merged one breaks every database that has it. The check also finds two migrations with the same version, even when the other one was merged after you created your branch. Git doesn't report that as a conflict.
+
+Both need the history. GitHub's checkout action fetches one commit by default, so set `fetch-depth: 0`. If the branch can't be found, you get one INFO finding and the build continues.
+
+---
+
+## AI agent files
+
+Files such as `AGENTS.md`, `CLAUDE.md`, `.cursor/rules` and `.mcp.json` tell AI coding agents what to do and which programs to start on every developer's machine. They are checked by default:
+
+- **Hidden characters.** An agent reads text that a reviewer can't see. In these files, characters that change the text direction are an ERROR, as in code.
+- **MCP servers without a fixed version.** `npx -y some-mcp` downloads the newest version at every start. Write `some-mcp@1.2.3`. `uvx`, `pipx`, `bunx`, `pnpm dlx`, `yarn dlx` and `docker run` are checked too.
+- **Credentials** in `env`, `headers` or `args`. Use a variable such as `${API_KEY}`.
+- **`"allow": ["Bash"]`** in the Claude Code settings of the repository. It lets the agent run any command without asking, for everyone who works on the project.
+
+---
+
 ## Adopting it on an existing project
 
-Baseline mode reports only findings in files you changed, so an old project doesn't have to be cleaned up first:
+Baseline mode reports only findings in code you changed, so an old project doesn't have to be cleaned up first:
 
 ```bash
 mvn verify -Dhygiene.baseline=true -Dhygiene.baselineBranch=main
 ```
 
 - Changed means different from the merge base with `baselineBranch`, including uncommitted and untracked files. `origin/<branch>` is used when there is no local branch.
+- Secrets, conflict markers, console output and hidden characters are compared by line. An old password in a file you edited is not reported.
+- All other findings are compared by file. A finding in a `pom.xml` can come from a line somewhere else, such as a property.
 - Findings that don't belong to a file (a missing README, the TODO count) are always reported. So are known vulnerabilities, because they can be published against a `pom.xml` nobody touched.
-- It works per file: editing a file brings up everything in that file.
 - If the branch can't be found, all findings are reported, with a warning. GitHub's checkout action fetches one commit by default, so set `fetch-depth: 0`.
+
+---
+
+## Waivers
+
+A waiver accepts a finding until a date. Put a `hygiene-waivers.json` in the directory you start Maven from:
+
+```json
+{
+  "waivers": [
+    {
+      "ruleId": "HM-VLN-001",
+      "match": "CVE-2025-12345",
+      "reason": "we don't parse untrusted input, the update is planned for March",
+      "expires": "2027-03-31",
+      "owner": "platform team",
+      "ticket": "SEC-12"
+    }
+  ]
+}
+```
+
+| Key | Required | Meaning |
+|-----|----------|---------|
+| `ruleId` | yes | rule of the finding |
+| `reason` | yes | why it is accepted, printed in the log |
+| `expires` | yes | last day it is valid, in UTC |
+| `file` | no | only findings in this file, path from the directory you start Maven from |
+| `match` | no | only findings whose message contains this text |
+| `owner`, `ticket` | no | for your team, the plugin doesn't use them |
+
+After that day the finding is back and says which waiver ended. Waived findings are listed in the log but not in the reports. A mistake in the file stops the build, so a typo can't hide anything.
+
+To turn a rule off for good, use `disabledRules`.
 
 ---
 
@@ -324,7 +405,7 @@ mvn verify -Dhygiene.baseline=true -Dhygiene.baselineBranch=main
 | `DEFAULT` | severities as listed in [What it checks](#what-it-checks) |
 | `STRICT` | WARNING becomes ERROR, INFO becomes WARNING |
 | `RELAXED` | ERROR becomes WARNING, WARNING becomes INFO. This includes hardcoded secrets, so the build no longer fails on them |
-| `SECURITY_ONLY` | keeps only `HM-SEC-*`, `HM-VLN-*`, `HM-LIC-*` and `HM-DEP-001`. Custom rules are dropped |
+| `SECURITY_ONLY` | keeps only `HM-SEC-*`, `HM-VLN-*`, `HM-LIC-*`, `HM-DEP-001`, `HM-SRC-004` and `HM-AI-001` to `HM-AI-003`. Custom rules are dropped |
 
 ---
 
@@ -363,7 +444,7 @@ public class ArtifactIdRule extends AbstractHygieneRule {
 <plugin>
     <groupId>io.github.abhinandanjoshii</groupId>
     <artifactId>hygiene-maven-plugin</artifactId>
-    <version>0.6.0</version>
+    <version>0.7.0</version>
     <dependencies>
         <dependency>
             <groupId>com.acme</groupId>
@@ -408,7 +489,7 @@ steps:
       category: hygiene-mojo
 ```
 
-File paths in the SARIF report are relative to the directory Maven was started from, so run Maven from the repository root.
+File paths in the SARIF report are relative to the directory Maven was started from, so run Maven from the repository root. In a multi-module build, the SARIF file there has the findings of all modules, so it is the only one you need to upload.
 
 ---
 
@@ -418,7 +499,7 @@ Declare the plugin once in the parent POM. Repository-wide checks run once at th
 
 | Runs once at the root | Runs per module |
 |-----------------------|-----------------|
-| file existence, `.gitignore`, secrets, sensitive files, large files, merge conflicts, `System.out`, TODOs, commits, SBOM | SNAPSHOTs, version ranges, test scope, duplicate dependencies, plugin versions, Java version, licenses, vulnerabilities |
+| file existence, `.gitignore`, secrets, sensitive files, large files, merge conflicts, `System.out`, TODOs, hidden characters, AI agent files, commits, migrations, SBOM | SNAPSHOTs, version ranges, test scope, duplicate dependencies, plugin versions, Java version, licenses, vulnerabilities |
 
 ---
 
@@ -463,7 +544,7 @@ If HygieneMojo flags a real credential in your repository, rotate that credentia
 * organization-wide policy packs
 * license and vulnerability checks for transitive dependencies
 * release artifact governance
-* per-rule severity overrides and suppressions for single findings
+* per-rule severity overrides
 * a Gradle port
 
 [CHANGELOG.md](CHANGELOG.md) lists what shipped in each release. Discussion and help on any roadmap item is welcome in the issues.

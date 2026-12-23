@@ -3,6 +3,34 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.7.0] - Unreleased
+
+### Added
+
+- **HiddenCharacterValidator** (`HM-SRC-004`): characters that a reviewer can't see but a compiler or an AI agent reads, such as changed text direction (Trojan Source), text disguised as emoji parts and zero-width spaces.
+- **AgentConfigValidator** (`HM-AI-001` to `HM-AI-004`): MCP servers without a fixed version, credentials in the MCP configuration, AI agents that may run any shell command, and paths of one developer's machine.
+- **CommitHistoryValidator** (`HM-SEC-004`): opt-in search for secrets that one commit of the branch added and a later one removed (`scanCommitHistory`).
+- **MigrationValidator** (`HM-DB-001`, `HM-DB-002`, `HM-DB-003`): opt-in check for Flyway migrations that were edited after they were merged, have the same version or are out of order (`checkMigrations`, `migrationPath`).
+- **Waivers**: accept a finding with a reason and an end date in `hygiene-waivers.json` (`waiverFile`).
+- `HardcodedSecretValidator` recognizes tokens of GitHub, GitLab, Slack, Stripe, npm and AI providers, temporary AWS keys, and DSA, encrypted and PGP private keys. It also scans Kotlin, Python, JavaScript, TypeScript, Go, Terraform and TOML files, `.env.*` and `.npmrc`.
+- `SensitiveFileValidator` recognizes SSH keys, `.netrc`, `.git-credentials`, `.pypirc`, `.pgpass`, `.htpasswd`, `kubeconfig` and Terraform state.
+- `SnapshotDependencyValidator` and `DependencyVersionPinningValidator` also check parents, plugins, build extensions and dependency management, and report `LATEST` and `RELEASE`.
+
+### Changed
+
+- These checks can find problems in a build that passed with 0.6.0. Use [baseline mode](README.md#adopting-it-on-an-existing-project) or a waiver if you can't fix them right away.
+- Baseline mode compares secrets, conflict markers, console output and hidden characters by line. Editing a file no longer brings up everything in it.
+- In a multi-module build, `target/hygiene-report.sarif` of the root module has the findings of all modules. If you upload the files of the modules too, stop doing that, or the findings appear twice.
+- Malicious packages found by `VulnerabilityCheckValidator` are ERROR instead of WARNING.
+
+### Fixed
+
+- `HardcodedSecretValidator` skipped a line with a real secret when a word such as `example` was anywhere on it.
+- `HardcodedSecretValidator` failed the build because of a `.env` that git ignores.
+- `SensitiveFileValidator` missed files with upper-case names such as `PROD.PEM`.
+- `GitignoreValidator` reported patterns as missing that were there in another form, such as `.env*` for `.env`.
+- `SbomExistenceValidator` looked at only one SBOM, so an old valid one hid a new broken one.
+
 ## [0.6.0] - 2026-12-23
 
 ### Added
