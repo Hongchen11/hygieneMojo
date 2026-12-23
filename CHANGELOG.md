@@ -3,6 +3,12 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- `HardcodedSecretValidator` (`HM-SEC-001`) finds passwords and other credentials in JSON files, such as `"password": "x"`, where the key's closing quote sits between the key and the colon.
+
 ## [0.7.0] - 2026-12-23
 
 ### Added
