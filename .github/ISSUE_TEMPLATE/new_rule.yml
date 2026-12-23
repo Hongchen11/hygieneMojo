@@ -1,0 +1,23 @@
+name: New rule or feature
+description: Suggest a check or an improvement
+labels: [ enhancement ]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What goes wrong today?
+      description: The failure you want to catch, with a real example if you have one
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What should the plugin do?
+      description: For a rule, say whether it should fail the build, warn or only inform, and why
+    validations:
+      required: true
+  - type: textarea
+    id: false-positives
+    attributes:
+      label: When would it be wrong?
+      description: Cases that look like the problem but are fine

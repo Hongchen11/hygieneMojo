@@ -518,8 +518,10 @@ mvn verify    # unit tests + integration tests + coverage
 
 # Build and Release
 
-* Java 17 baseline (`maven.compiler.release=17`), Maven 3.6.3+.
-* CI (`.github/workflows/ci.yml`) runs `mvn clean install` on JDK 17 and 21. It then runs the self-check with license validation, runs an informational vulnerability check, uploads coverage to Codecov, and uploads the SARIF report to Code Scanning.
+* Java 17 baseline (`maven.compiler.release=17`), Maven 3.6.3+ to use the plugin, Maven 3.9+ to build it.
+* CI (`.github/workflows/ci.yml`) runs on every pull request and on `main`. It runs `mvn clean verify` on JDK 17, 21 and 25, and on Windows, the integration builds with Maven 3.6.3, the self-check with license validation, an informational vulnerability check, a release build without signing, a commit message check and a dependency review. The SARIF report goes to Code Scanning. `CI passed` sums up all jobs, so it is the only one the branch ruleset needs to require.
+* `mvn verify` fails when line coverage drops below 90%.
+* CodeQL (`.github/workflows/codeql.yml`) scans the Java code and the workflows. Dependabot opens weekly update PRs for Maven dependencies and GitHub Actions. The labeler sets `bug`, `enhancement` or `documentation` from the branch name and the changed files.
 * Source and javadoc jars, GPG signing and Central publishing are in the `release` profile, so normal builds need no signing key:
 
 ```bash
@@ -533,7 +535,9 @@ mvn clean deploy -P release
 ```text
 hygieneMojo
 │
-├── .github/workflows/ci.yml
+├── .github
+│   ├── ISSUE_TEMPLATE
+│   └── workflows
 ├── src
 │   ├── main/java/io/github/abhinandanjoshii/hygiene
 │   │   ├── model
@@ -549,7 +553,10 @@ hygieneMojo
 │       ├── multi-module
 │       └── settings.xml
 │
+├── CODE_OF_CONDUCT.md
+├── CONTRIBUTING.md
 ├── README.md
+├── SECURITY.md
 ├── CHANGELOG.md
 ├── ARCHITECTURE.md
 ├── LICENSE

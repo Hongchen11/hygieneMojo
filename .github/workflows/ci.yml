@@ -3,23 +3,30 @@ name: CI
 on:
   push:
     branches: [ main ]
+  # every pr, whatever branch it targets
   pull_request:
-    branches: [ main ]
 
 permissions:
   contents: read
 
+# a new push to a pr cancels the run for the previous one
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
 jobs:
   build:
-    runs-on: ubuntu-latest
+    name: Build (JDK ${{ matrix.java }}, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        java: [ 17, 21 ]
-
-    permissions:
-      contents: read
-      security-events: write
+        os: [ ubuntu-latest ]
+        java: [ 17, 21, 25 ]
+        include:
+          - os: windows-latest
+            java: 21
 
     steps:
       - uses: actions/checkout@v7
@@ -31,40 +38,141 @@ jobs:
           distribution: temurin
           cache: maven
 
+      # unit tests, integration builds and the coverage minimum
       - name: Build and test
-        run: mvn -B -ntp clean install
+        run: mvn -B -ntp clean verify
+
+  # building this repo needs a newer maven, but the plugin has to work on the oldest one the readme promises
+  oldest-maven:
+    name: Integration builds (Maven 3.6.3)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      OLDEST: 3.6.3
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          java-version: 17
+          distribution: temurin
+          cache: maven
+
+      - name: Download Maven ${{ env.OLDEST }}
+        run: |
+          curl -fsSL "https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/${OLDEST}/apache-maven-${OLDEST}-bin.tar.gz" -o "$RUNNER_TEMP/maven.tar.gz"
+          tar -xzf "$RUNNER_TEMP/maven.tar.gz" -C "$RUNNER_TEMP"
+
+      - name: Run the integration builds with it
+        run: mvn -B -ntp clean verify "-Dinvoker.mavenHome=$RUNNER_TEMP/apache-maven-${OLDEST}"
+
+  self-check:
+    name: Self-check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          java-version: 21
+          distribution: temurin
+          cache: maven
+
+      # the tests run in the build job
+      - name: Install the plugin
+        run: |
+          mvn -B -ntp clean install -DskipTests -Dinvoker.skip=true
+          VERSION=$(mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout)
+          echo "PLUGIN=io.github.abhinandanjoshii:hygiene-maven-plugin:${VERSION}" >> "$GITHUB_ENV"
 
       # run the plugin that was just built against this repo
       - name: Self-check
-        if: matrix.java == 21
-        run: |
-          VERSION=$(mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout)
-          mvn -B -ntp "io.github.abhinandanjoshii:hygiene-maven-plugin:${VERSION}:check" -Dhygiene.validateLicenses=true
+        run: mvn -B -ntp "${PLUGIN}:check" -Dhygiene.validateLicenses=true
 
       # informational, a newly published advisory should not block an unrelated pr
       - name: Vulnerability check
-        if: matrix.java == 21
         run: |
-          VERSION=$(mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout)
-          mvn -B -ntp "io.github.abhinandanjoshii:hygiene-maven-plugin:${VERSION}:check" \
+          mvn -B -ntp "${PLUGIN}:check" \
             -Dhygiene.profile=SECURITY_ONLY -Dhygiene.checkVulnerabilities=true \
             -Dhygiene.generateReport=false -Dhygiene.generateSarif=false
         continue-on-error: true
 
-      - name: Upload coverage to Codecov
-        if: matrix.java == 21
-        uses: codecov/codecov-action@v7
-        with:
-          files: target/site/jacoco/jacoco.xml
-          token: ${{ secrets.CODECOV_TOKEN }}
-          fail_ci_if_error: false
-        continue-on-error: true
-
       # fork prs get a read-only token, so don't fail the build over this
       - name: Upload SARIF
-        if: always() && matrix.java == 21 && hashFiles('target/hygiene-report.sarif') != ''
+        if: always() && hashFiles('target/hygiene-report.sarif') != ''
         uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: target/hygiene-report.sarif
           category: hygiene-mojo
         continue-on-error: true
+
+  # sources and javadoc are only built for a release, so find out here that they still work
+  release-build:
+    name: Release build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          java-version: 21
+          distribution: temurin
+          cache: maven
+
+      - name: Package with sources and javadoc
+        run: mvn -B -ntp -P release package -DskipTests
+
+  commits:
+    name: Commit messages
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Check for Conventional Commits
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          types='feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert'
+          subjects=$(git log --no-merges --format=%s "$BASE..$HEAD")
+          bad=$(grep -vE "^(($types)(\([^)]+\))?!?: .|Revert \"|$)" <<< "$subjects" || true)
+          if [ -n "$bad" ]; then
+            echo "These commits don't follow Conventional Commits, for example \"fix: handle empty files\":"
+            echo "$bad"
+            exit 1
+          fi
+
+  dependency-review:
+    name: Dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      # fails when the pr adds a dependency with a known high or critical vulnerability
+      - uses: actions/dependency-review-action@v5
+        with:
+          fail-on-severity: high
+
+  # the only check the branch ruleset has to require, so jobs can change without touching the settings
+  ci-passed:
+    name: CI passed
+    if: always()
+    needs: [ build, oldest-maven, self-check, release-build, commits, dependency-review ]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fail if any job failed or was cancelled
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
