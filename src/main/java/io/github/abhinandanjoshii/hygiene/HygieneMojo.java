@@ -13,6 +13,7 @@ import io.github.abhinandanjoshii.hygiene.report.HygieneReportWriter;
 import io.github.abhinandanjoshii.hygiene.report.ReactorFindings;
 import io.github.abhinandanjoshii.hygiene.report.SarifReportWriter;
 import io.github.abhinandanjoshii.hygiene.spi.HygieneRule;
+import io.github.abhinandanjoshii.hygiene.validator.AgentConfigValidator;
 import io.github.abhinandanjoshii.hygiene.validator.CommitHistoryValidator;
 import io.github.abhinandanjoshii.hygiene.validator.ConventionalCommitValidator;
 import io.github.abhinandanjoshii.hygiene.validator.DependencyVersionPinningValidator;
@@ -354,7 +355,8 @@ public class HygieneMojo extends AbstractMojo {
                 new SbomExistenceValidator(),
                 new CommitHistoryValidator(),
                 new MigrationValidator(),
-                new HiddenCharacterValidator()
+                new HiddenCharacterValidator(),
+                new AgentConfigValidator()
         );
     }
 

@@ -24,6 +24,7 @@ ${theirs} feature
 write('src/main/resources/application.properties', 'server.port=8080\ndb.pass' + 'word=hunter2hunter2\n')
 write('.env', 'API_TOKEN=abc\n')
 write('src/main/java/demo/Hidden.java', 'package demo;\n// ' + (char) 0x202E + ' hidden\nclass Hidden {}\n')
+write('.mcp.json', '{"mcpServers": {"demo": {"command": "npx", "args": ["-y", "demo-mcp"]}}}\n')
 write('src/main/resources/db/migration/V1__a.sql', 'select 1;\n')
 write('src/main/resources/db/migration/V1__b.sql', 'select 1;\n')
 
