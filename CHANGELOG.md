@@ -13,9 +13,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - **SbomExistenceValidator** (`HM-GOV-004`, `HM-GOV-005`): opt-in check that the build produced an SBOM that lists components (`validateSbom`).
 - **Baseline mode**: report only findings in files changed since a branch (`baseline`, `baselineBranch`).
 - **Policy profiles**: `STRICT`, `RELAXED` and `SECURITY_ONLY` adjust all severities with one property (`profile`).
+- **Rules can be turned off** one by one by ID, custom rules included (`disabledRules`).
+- `HardcodedSecretValidator` also scans Dockerfiles, `.sh` files and `.mvn`.
+
+### Changed
+
+- `SystemOutValidator` and `TodoCommentValidator` are now opt-in (`checkSystemOut`, `checkTodos`). Set `checkTodos` if you use `todoThreshold`.
 
 ### Fixed
 
+- `SnapshotDependencyValidator` reported modules of the same build, which failed every multi-module project with a SNAPSHOT version.
+- `HardcodedSecretValidator` reported ordinary code such as `String token = parseToken(input)`, constants that hold the name of a setting, code that mentions a PEM header, and Ant `<replace token="...">`.
+- `HardcodedSecretValidator` reported pinned GitHub Actions, image digests and checksums as high-entropy strings.
+- `SensitiveFileValidator` missed files that were committed before they were added to `.gitignore`, reported files in ignored directories, and reported test certificates in `src/test`.
 - Commit validation could hang the build if `git` never finished. It now gives up after 30 seconds.
 - Invalid configuration values are reported as a configuration error instead of an internal plugin failure.
 
