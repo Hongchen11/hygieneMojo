@@ -47,6 +47,27 @@ class HardcodedSecretValidatorTest {
     }
 
     @Test
+    void jsonPasswordIsError() throws Exception {
+        write(root, "src/main/resources/config.json",
+                "{\n  \"db\": {\n    \"user\": \"app\",\n    \"password\": \"hunter2hunter2\"\n  }\n}\n");
+
+        assertThat(validator.validate(context(root))).singleElement().satisfies(f -> {
+            assertThat(f.severity()).isEqualTo(Severity.ERROR);
+            assertThat(f.ruleId()).isEqualTo("HM-SEC-001");
+            assertThat(f.message()).contains("password").doesNotContain("hunter2hunter2");
+            assertThat(f.location()).isEqualTo(FindingLocation.at("src/main/resources/config.json", 4));
+        });
+    }
+
+    @Test
+    void jsonPlaceholderAndEmptyPasswordAreSkipped() throws Exception {
+        write(root, "src/main/resources/config.json",
+                "{\n  \"password\": \"${DB_PASS}\",\n  \"passwd\": \"\"\n}\n");
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @Test
     void placeholderIsSkipped() throws Exception {
         write(root, "app.properties", "db.password=${DB_PASS}\n");
 
