@@ -1,6 +1,7 @@
 package io.github.abhinandanjoshii.hygiene;
 
 import io.github.abhinandanjoshii.hygiene.model.Finding;
+import io.github.abhinandanjoshii.hygiene.model.FindingLocation;
 import io.github.abhinandanjoshii.hygiene.model.HygieneConfiguration;
 import io.github.abhinandanjoshii.hygiene.model.PolicyProfile;
 import io.github.abhinandanjoshii.hygiene.model.ProfileOverrides;
@@ -55,6 +56,14 @@ import java.util.Set;
 
 @Mojo(name = "check", defaultPhase = LifecyclePhase.VALIDATE, threadSafe = true)
 public class HygieneMojo extends AbstractMojo {
+    // the findings of these depend on nothing but the line they point at. a pom finding can be caused
+    // by a change somewhere else, a property for example, so those count for the whole file
+    private static final Set<String> LINE_RULES = Set.of(
+            "HM-SEC-001", "HM-SEC-002", "HM-SRC-001", "HM-SRC-002");
+
+    // a vulnerability can be published against a pom nobody touched
+    private static final Set<String> NOT_BASELINED = Set.of("HM-VLN-001");
+
     @Parameter(defaultValue = "${project}", readonly = true, required = true)
     private MavenProject project;
 
@@ -373,7 +382,7 @@ public class HygieneMojo extends AbstractMojo {
         HygieneConfiguration cfg = context.getConfiguration();
         if (!cfg.isBaseline()) return findings;
 
-        Optional<Set<Path>> changed = GitDiff.changedFiles(context.getProjectRoot(), cfg.getBaselineBranch());
+        Optional<GitDiff.Changes> changed = GitDiff.changes(context.getProjectRoot(), cfg.getBaselineBranch());
         if (changed.isEmpty()) {
             getLog().warn("HygieneMojo: baseline mode could not compare with '" + cfg.getBaselineBranch()
                     + "', reporting all findings (is the branch fetched? CI checkouts are often shallow)");
@@ -382,16 +391,20 @@ public class HygieneMojo extends AbstractMojo {
 
         Path root = realPath(context.getProjectRoot());
         List<Finding> kept = findings.stream().filter(f -> isNew(f, root, changed.get())).toList();
-        getLog().info("HygieneMojo: baseline mode, " + changed.get().size() + " file(s) changed vs "
+        getLog().info("HygieneMojo: baseline mode, " + changed.get().files().size() + " file(s) changed vs "
                 + cfg.getBaselineBranch() + ", " + (findings.size() - kept.size())
-                + " finding(s) in unchanged files suppressed");
+                + " finding(s) in unchanged code suppressed");
         return kept;
     }
 
-    private static boolean isNew(Finding f, Path root, Set<Path> changed) {
-        // a vulnerability can be published against a pom nobody touched
-        if (f.location() == null || "HM-VLN-001".equals(f.ruleId())) return true;
-        return changed.contains(root.resolve(f.location().filePath()).normalize());
+    private static boolean isNew(Finding f, Path root, GitDiff.Changes changed) {
+        FindingLocation loc = f.location();
+        if (loc == null || NOT_BASELINED.contains(f.ruleId())) return true;
+
+        Path file = root.resolve(loc.filePath()).normalize();
+        return loc.hasRegion() && LINE_RULES.contains(f.ruleId())
+                ? changed.contains(file, loc.startLine(), loc.endLine())
+                : changed.contains(file);
     }
 
     // git reports resolved paths, so symlinks such as /tmp on macos must be resolved here too

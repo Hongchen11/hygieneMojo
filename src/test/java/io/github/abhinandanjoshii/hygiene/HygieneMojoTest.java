@@ -237,6 +237,35 @@ class HygieneMojoTest {
         assertThat(mojo.applyBaseline(List.of(inRootPom), baselineContext(module))).containsExactly(inRootPom);
     }
 
+    @Test
+    void baselineLeavesOldFindingsInAnEditedFileAlone() throws Exception {
+        cleanProject();
+        write(root, "app.properties", "db.password=hunter2hunter2\nx=1\n");
+        TestGit.init(root);
+        TestGit.commitAll(root);
+        set("baseline", true);
+        write(root, "app.properties", "db.password=hunter2hunter2\nx=1\ny=2\n");
+
+        assertThatCode(mojo::execute).doesNotThrowAnyException();
+
+        write(root, "app.properties", "db.password=hunter2hunter2\nx=1\napi.secret=hunter2hunter2\n");
+        assertThatThrownBy(mojo::execute).isInstanceOf(MojoFailureException.class);
+        assertThat(report()).contains("\"startLine\": 3").doesNotContain("\"startLine\": 1,");
+    }
+
+    @Test
+    void baselineCountsPomFindingsForTheWholeFile() throws Exception {
+        cleanProject();
+        write(root, "pom.xml", "<project>\n<a/>\n</project>\n");
+        TestGit.init(root);
+        TestGit.commitAll(root);
+        write(root, "pom.xml", "<project>\n<a/>\n<v>1-SNAPSHOT</v>\n</project>\n");
+        // the version came from a property on another line
+        Finding snapshot = Finding.of(Severity.ERROR, "V", "m", "HM-DEP-001", FindingLocation.at("pom.xml", 2));
+
+        assertThat(mojo.applyBaseline(List.of(snapshot), baselineContext(project))).containsExactly(snapshot);
+    }
+
     private static ValidationContext baselineContext(MavenProject project) {
         HygieneConfiguration cfg = new HygieneConfiguration();
         cfg.setBaseline(true);
