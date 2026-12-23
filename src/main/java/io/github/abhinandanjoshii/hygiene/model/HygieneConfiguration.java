@@ -35,6 +35,7 @@ public final class HygieneConfiguration {
     private boolean checkSystemOut = false;
     private boolean checkTodos = false;
     private Set<String> disabledRules = Set.of();
+    private boolean scanCommitHistory = false;
 
     public List<String> getAdditionalScannedExtensions() {
         return Collections.unmodifiableList(additionalScannedExtensions);
@@ -254,6 +255,14 @@ public final class HygieneConfiguration {
             }
         }
         this.disabledRules = Collections.unmodifiableSet(ids);
+    }
+
+    public boolean isScanCommitHistory() {
+        return scanCommitHistory;
+    }
+
+    public void setScanCommitHistory(boolean v) {
+        this.scanCommitHistory = v;
     }
 
     public static Set<String> merge(Set<String> defaults, List<String> additional) {

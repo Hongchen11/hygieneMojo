@@ -13,6 +13,7 @@ import io.github.abhinandanjoshii.hygiene.report.HygieneReportWriter;
 import io.github.abhinandanjoshii.hygiene.report.ReactorFindings;
 import io.github.abhinandanjoshii.hygiene.report.SarifReportWriter;
 import io.github.abhinandanjoshii.hygiene.spi.HygieneRule;
+import io.github.abhinandanjoshii.hygiene.validator.CommitHistoryValidator;
 import io.github.abhinandanjoshii.hygiene.validator.ConventionalCommitValidator;
 import io.github.abhinandanjoshii.hygiene.validator.DependencyVersionPinningValidator;
 import io.github.abhinandanjoshii.hygiene.validator.DuplicateDependencyValidator;
@@ -68,8 +69,9 @@ public class HygieneMojo extends AbstractMojo {
     private static final Set<String> LINE_RULES = Set.of(
             "HM-SEC-001", "HM-SEC-002", "HM-SRC-001", "HM-SRC-002");
 
-    // a vulnerability can be published against a pom nobody touched
-    private static final Set<String> NOT_BASELINED = Set.of("HM-VLN-001");
+    // a vulnerability can be published against a pom nobody touched, the other compares with the branch itself
+    private static final Set<String> NOT_BASELINED = Set.of(
+            "HM-VLN-001", "HM-SEC-004");
 
     @Parameter(defaultValue = "${project}", readonly = true, required = true)
     private MavenProject project;
@@ -184,6 +186,9 @@ public class HygieneMojo extends AbstractMojo {
 
     @Parameter(property = "hygiene.waiverFile", defaultValue = DEFAULT_WAIVER_FILE)
     private String waiverFile;
+
+    @Parameter(property = "hygiene.scanCommitHistory", defaultValue = "false")
+    private boolean scanCommitHistory;
 
     @Override
     public void execute() throws MojoExecutionException, MojoFailureException {
@@ -314,6 +319,7 @@ public class HygieneMojo extends AbstractMojo {
         cfg.setCheckSystemOut(checkSystemOut);
         cfg.setCheckTodos(checkTodos);
         cfg.setDisabledRules(disabledRules);
+        cfg.setScanCommitHistory(scanCommitHistory);
         return cfg;
     }
 
@@ -335,7 +341,8 @@ public class HygieneMojo extends AbstractMojo {
                 new ConventionalCommitValidator(),
                 new LicenseComplianceValidator(),
                 new VulnerabilityCheckValidator(),
-                new SbomExistenceValidator()
+                new SbomExistenceValidator(),
+                new CommitHistoryValidator()
         );
     }
 
