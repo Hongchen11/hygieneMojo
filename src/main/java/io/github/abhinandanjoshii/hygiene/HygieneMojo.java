@@ -9,6 +9,7 @@ import io.github.abhinandanjoshii.hygiene.model.Severity;
 import io.github.abhinandanjoshii.hygiene.model.ValidationContext;
 import io.github.abhinandanjoshii.hygiene.report.HygieneReport;
 import io.github.abhinandanjoshii.hygiene.report.HygieneReportWriter;
+import io.github.abhinandanjoshii.hygiene.report.ReactorFindings;
 import io.github.abhinandanjoshii.hygiene.report.SarifReportWriter;
 import io.github.abhinandanjoshii.hygiene.spi.HygieneRule;
 import io.github.abhinandanjoshii.hygiene.validator.ConventionalCommitValidator;
@@ -205,11 +206,29 @@ public class HygieneMojo extends AbstractMojo {
         }
 
         if (generateSarif) {
-            SarifReportWriter.write(allFindings, pluginVersion(), buildDirectory,
-                    project.getBasedir(), sourceRoot(), getLog());
+            writeSarif(allFindings);
         }
 
         enforcePolicy(allFindings);
+    }
+
+    private void writeSarif(List<Finding> findings) {
+        // the root module only, null when it isn't part of the build, for example with -pl
+        MavenProject root = session == null || session.getProjects().size() < 2 ? null
+                : session.getProjects().stream().filter(MavenProject::isExecutionRoot).findFirst().orElse(null);
+
+        if (root == null || !project.equals(root)) {
+            SarifReportWriter.write(findings, pluginVersion(), buildDirectory, project.getBasedir(), sourceRoot(), getLog());
+        }
+        if (root == null) return;
+
+        // rewritten after every module, so it is complete even when a later one fails the build
+        synchronized (root) {
+            List<Finding> all = ReactorFindings.add(root, session.getProjects().indexOf(project), findings,
+                    project.getBasedir(), sourceRoot());
+            SarifReportWriter.write(all, pluginVersion(), new File(root.getBuild().getDirectory()),
+                    sourceRoot(), sourceRoot(), getLog());
+        }
     }
 
     private ValidationContext buildContext() throws MojoExecutionException {

@@ -31,4 +31,10 @@ def sarifB = json.parse(new File(basedir, 'module-b/target/hygiene-report.sarif'
 def snapshot = sarifB.runs[0].results.find { it.ruleId == 'HM-DEP-001' }
 assert snapshot.locations[0].physicalLocation.artifactLocation.uri == 'module-b/pom.xml'
 
+// the report of the root has the findings of all modules, it is the one that gets uploaded
+def sarifRoot = json.parse(new File(basedir, 'target/hygiene-report.sarif'))
+assert sarifRoot.runs[0].results.count { it.ruleId == 'HM-DEP-001' } == 1
+assert sarifRoot.runs[0].results.find { it.ruleId == 'HM-DEP-001' } == snapshot
+assert root.findings.every { it.ruleId != 'HM-DEP-001' }
+
 return true
