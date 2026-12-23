@@ -57,6 +57,7 @@ class HygieneMojoTest {
         set("osvApiUrl", "https://api.osv.dev");
         set("osvTimeoutSeconds", 30);
         set("baselineBranch", "main");
+        set("waiverFile", "hygiene-waivers.json");
         for (String list : new String[]{"additionalScannedExtensions", "additionalSensitiveFilenames",
                 "additionalSensitiveExtensions", "readmeCandidates", "licenseCandidates",
                 "additionalSkipDirectories", "additionalRequiredGitignorePatterns", "allowedCommitTypes",
@@ -264,6 +265,43 @@ class HygieneMojoTest {
         Finding snapshot = Finding.of(Severity.ERROR, "V", "m", "HM-DEP-001", FindingLocation.at("pom.xml", 2));
 
         assertThat(mojo.applyBaseline(List.of(snapshot), baselineContext(project))).containsExactly(snapshot);
+    }
+
+    private static final String WAIVER = "{\"waivers\": [{\"ruleId\": \"HM-DEP-001\", \"file\": \"pom.xml\","
+            + " \"match\": \"com.example:lib\", \"reason\": \"release is late\", \"expires\": \"%s\"}]}";
+
+    @Test
+    void waivedFindingDoesNotFailTheBuildUntilItExpires() throws Exception {
+        cleanProject();
+        project.getModel().addDependency(dependency("com.example", "lib", "1.0-SNAPSHOT"));
+
+        write(root, "hygiene-waivers.json", WAIVER.formatted("2999-12-31"));
+        assertThatCode(mojo::execute).doesNotThrowAnyException();
+        assertThat(report()).doesNotContain("HM-DEP-001");
+
+        write(root, "hygiene-waivers.json", WAIVER.formatted("2020-01-31"));
+        assertThatThrownBy(mojo::execute).isInstanceOf(MojoFailureException.class);
+        assertThat(report()).contains("the waiver for this expired on 2020-01-31: release is late");
+    }
+
+    @Test
+    void waiverCoversOnlyWhatItNames() throws Exception {
+        cleanProject();
+        project.getModel().addDependency(dependency("com.example", "other", "1.0-SNAPSHOT"));
+        write(root, "hygiene-waivers.json", WAIVER.formatted("2999-12-31"));
+
+        assertThatThrownBy(mojo::execute).isInstanceOf(MojoFailureException.class);
+    }
+
+    @Test
+    void brokenOrMissingWaiverFileIsAConfigurationError() throws Exception {
+        write(root, "hygiene-waivers.json", "{}");
+        assertThatThrownBy(mojo::execute).isInstanceOf(MojoExecutionException.class).hasMessageContaining("waivers");
+
+        // only the default may be missing
+        set("waiverFile", "config/waivers.json");
+        assertThatThrownBy(mojo::execute).isInstanceOf(MojoExecutionException.class)
+                .hasMessageContaining("could not read waivers.json");
     }
 
     private static ValidationContext baselineContext(MavenProject project) {

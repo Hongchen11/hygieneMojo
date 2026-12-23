@@ -16,6 +16,11 @@ def rules = report.findings*.ruleId as Set
 // three marker lines in App.java
 assert report.findings.count { it.ruleId == 'HM-SRC-001' } == 3
 
+// one is waived, the waiver for the license is over
+assert report.findings.count { it.ruleId == 'HM-SEC-001' } == 1
+assert log.contains('waived until 2999-12-31 (demo data)')
+assert report.findings.find { it.ruleId == 'HM-GOV-002' }.message.contains('expired on 2020-01-31')
+
 // the secret value must never end up in the report
 assert !new File(basedir, 'target/hygiene-report.json').text.contains('hunter2')
 

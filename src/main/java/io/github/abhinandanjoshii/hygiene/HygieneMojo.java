@@ -7,6 +7,7 @@ import io.github.abhinandanjoshii.hygiene.model.PolicyProfile;
 import io.github.abhinandanjoshii.hygiene.model.ProfileOverrides;
 import io.github.abhinandanjoshii.hygiene.model.Severity;
 import io.github.abhinandanjoshii.hygiene.model.ValidationContext;
+import io.github.abhinandanjoshii.hygiene.model.Waiver;
 import io.github.abhinandanjoshii.hygiene.report.HygieneReport;
 import io.github.abhinandanjoshii.hygiene.report.HygieneReportWriter;
 import io.github.abhinandanjoshii.hygiene.report.ReactorFindings;
@@ -31,6 +32,7 @@ import io.github.abhinandanjoshii.hygiene.validator.SnapshotDependencyValidator;
 import io.github.abhinandanjoshii.hygiene.validator.SystemOutValidator;
 import io.github.abhinandanjoshii.hygiene.validator.TodoCommentValidator;
 import io.github.abhinandanjoshii.hygiene.validator.ValidationScope;
+import io.github.abhinandanjoshii.hygiene.validator.ValidatorFileUtils;
 import io.github.abhinandanjoshii.hygiene.validator.VulnerabilityCheckValidator;
 import org.apache.maven.execution.MavenSession;
 import org.apache.maven.plugin.AbstractMojo;
@@ -46,6 +48,8 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -57,6 +61,8 @@ import java.util.Set;
 
 @Mojo(name = "check", defaultPhase = LifecyclePhase.VALIDATE, threadSafe = true)
 public class HygieneMojo extends AbstractMojo {
+    private static final String DEFAULT_WAIVER_FILE = "hygiene-waivers.json";
+
     // the findings of these depend on nothing but the line they point at. a pom finding can be caused
     // by a change somewhere else, a property for example, so those count for the whole file
     private static final Set<String> LINE_RULES = Set.of(
@@ -176,6 +182,9 @@ public class HygieneMojo extends AbstractMojo {
     @Parameter(property = "hygiene.disabledRules")
     private List<String> disabledRules = new ArrayList<>();
 
+    @Parameter(property = "hygiene.waiverFile", defaultValue = DEFAULT_WAIVER_FILE)
+    private String waiverFile;
+
     @Override
     public void execute() throws MojoExecutionException, MojoFailureException {
         if (skip) {
@@ -184,6 +193,7 @@ public class HygieneMojo extends AbstractMojo {
         }
 
         ValidationContext context = buildContext();
+        List<Waiver> waivers = readWaivers();
 
         List<Finding> allFindings = runValidators(context);
         if (enableSpiRules) {
@@ -191,6 +201,7 @@ public class HygieneMojo extends AbstractMojo {
         }
         allFindings = removeDisabledRules(allFindings, context);
         allFindings = applyBaseline(allFindings, context);
+        allFindings = applyWaivers(allFindings, waivers, LocalDate.now(ZoneOffset.UTC));
         allFindings = ProfileOverrides.apply(allFindings, context.getConfiguration().getProfile());
         printReport(allFindings);
 
@@ -228,6 +239,17 @@ public class HygieneMojo extends AbstractMojo {
                     project.getBasedir(), sourceRoot());
             SarifReportWriter.write(all, pluginVersion(), new File(root.getBuild().getDirectory()),
                     sourceRoot(), sourceRoot(), getLog());
+        }
+    }
+
+    private List<Waiver> readWaivers() throws MojoExecutionException {
+        File file = new File(waiverFile);
+        if (!file.isAbsolute()) file = new File(sourceRoot(), waiverFile);
+        if (!file.isFile() && waiverFile.equals(DEFAULT_WAIVER_FILE)) return List.of();
+        try {
+            return Waiver.read(file);
+        } catch (IllegalArgumentException e) {
+            throw new MojoExecutionException("HygieneMojo: invalid configuration: " + e.getMessage(), e);
         }
     }
 
@@ -424,6 +446,30 @@ public class HygieneMojo extends AbstractMojo {
         return loc.hasRegion() && LINE_RULES.contains(f.ruleId())
                 ? changed.contains(file, loc.startLine(), loc.endLine())
                 : changed.contains(file);
+    }
+
+    List<Finding> applyWaivers(List<Finding> findings, List<Waiver> waivers, LocalDate today) {
+        if (waivers.isEmpty()) return findings;
+
+        List<Finding> kept = new ArrayList<>();
+        for (Finding f : findings) {
+            String path = f.location() == null ? null : ValidatorFileUtils.relativePath(
+                    sourceRoot(), new File(project.getBasedir(), f.location().filePath()));
+            List<Waiver> matching = waivers.stream().filter(w -> w.covers(f, path)).toList();
+            Optional<Waiver> valid = matching.stream().filter(w -> !w.isExpired(today)).findFirst();
+
+            if (valid.isPresent()) {
+                getLog().info("HygieneMojo: waived until " + valid.get().expires() + " (" + valid.get().reason() + "): "
+                        + f.toLogLine());
+            } else if (!matching.isEmpty()) {
+                Waiver expired = matching.get(0);
+                kept.add(new Finding(f.severity(), f.validatorName(), f.message() + " (the waiver for this expired on "
+                        + expired.expires() + ": " + expired.reason() + ")", f.ruleId(), f.location()));
+            } else {
+                kept.add(f);
+            }
+        }
+        return kept;
     }
 
     // git reports resolved paths, so symlinks such as /tmp on macos must be resolved here too
