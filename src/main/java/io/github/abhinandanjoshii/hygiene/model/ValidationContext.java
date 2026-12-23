@@ -52,9 +52,13 @@ public final class ValidationContext {
     }
 
     public boolean isReactorModule(Dependency dep) {
-        return reactorProjects.stream().anyMatch(p -> p.getGroupId().equals(dep.getGroupId())
-                && p.getArtifactId().equals(dep.getArtifactId())
-                && p.getVersion().equals(dep.getVersion()));
+        return isReactorModule(dep.getGroupId(), dep.getArtifactId(), dep.getVersion());
+    }
+
+    public boolean isReactorModule(String groupId, String artifactId, String version) {
+        return reactorProjects.stream().anyMatch(p -> p.getGroupId().equals(groupId)
+                && p.getArtifactId().equals(artifactId)
+                && p.getVersion().equals(version));
     }
 
     public boolean isOffline() {
