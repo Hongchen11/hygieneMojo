@@ -52,9 +52,9 @@ class AgentConfigValidatorTest {
 
     @ParameterizedTest
     @ValueSource(strings = {
-            "\"env\": {\"ACME_API_KEY\": \"hunter2hunter2\"}",
+            "\"env\": {\"ACME_ACCESS_KEY\": \"hunter2hunter2\"}",
             "\"headers\": {\"Authorization\": \"Bearer hunter2hunter2\"}",
-            "\"headers\": {\"X-Api-Key\": \"hunter2hunter2\"}",
+            "\"headers\": {\"X-Access-Key\": \"hunter2hunter2\"}",
             "\"args\": [\"--port\", \"3000\", \"--api-key\", \"hunter2hunter2\"]"
     })
     void credentialIsErrorAndNotPrinted(String entry) throws Exception {
@@ -64,6 +64,23 @@ class AgentConfigValidatorTest {
             assertThat(f.severity()).isEqualTo(Severity.ERROR);
             assertThat(f.ruleId()).isEqualTo("HM-AI-002");
             assertThat(f.message()).contains("'acme'").doesNotContain("hunter2");
+            assertThat(f.location().startLine()).isEqualTo(2);
+        });
+    }
+
+    // the secret scan also reads json, a credential it finds there is reported once, by HM-SEC-001
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "\"env\": {\"ACME_API_KEY\": \"hunter2hunter2\"}",
+            "\"headers\": {\"X-Api-Key\": \"hunter2hunter2\"}"
+    })
+    void credentialFoundBySecretScanIsReportedOnce(String entry) throws Exception {
+        write(root, ".mcp.json", "{\"mcpServers\": {\"acme\": {\"command\": \"acme-mcp\",\n" + entry + "}}}");
+
+        assertThat(run()).isEmpty();
+        assertThat(new HardcodedSecretValidator().validate(context(root))).singleElement().satisfies(f -> {
+            assertThat(f.ruleId()).isEqualTo("HM-SEC-001");
+            assertThat(f.message()).doesNotContain("hunter2");
             assertThat(f.location().startLine()).isEqualTo(2);
         });
     }
