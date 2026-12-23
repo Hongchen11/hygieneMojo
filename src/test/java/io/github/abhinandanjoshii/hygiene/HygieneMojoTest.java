@@ -57,6 +57,8 @@ class HygieneMojoTest {
         set("osvApiUrl", "https://api.osv.dev");
         set("osvTimeoutSeconds", 30);
         set("baselineBranch", "main");
+        set("waiverFile", "hygiene-waivers.json");
+        set("migrationPath", "db/migration");
         for (String list : new String[]{"additionalScannedExtensions", "additionalSensitiveFilenames",
                 "additionalSensitiveExtensions", "readmeCandidates", "licenseCandidates",
                 "additionalSkipDirectories", "additionalRequiredGitignorePatterns", "allowedCommitTypes",
@@ -143,7 +145,7 @@ class HygieneMojoTest {
                 .extracting(v -> v.getClass().getSimpleName())
                 .contains("DuplicateDependencyValidator", "PluginVersionPinningValidator",
                         "ConventionalCommitValidator", "HardcodedSecretValidator")
-                .hasSize(17)
+                .hasSize(21)
                 .doesNotHaveDuplicates();
     }
 
@@ -172,7 +174,8 @@ class HygieneMojoTest {
                 .containsExactlyInAnyOrder("FileExistenceValidator", "GitignoreValidator",
                         "HardcodedSecretValidator", "SensitiveFileValidator", "LargeFileValidator",
                         "MergeConflictValidator", "TodoCommentValidator", "SystemOutValidator",
-                        "ConventionalCommitValidator", "SbomExistenceValidator");
+                        "ConventionalCommitValidator", "SbomExistenceValidator", "CommitHistoryValidator",
+                        "MigrationValidator", "HiddenCharacterValidator", "AgentConfigValidator");
     }
 
     @Test
@@ -235,6 +238,72 @@ class HygieneMojoTest {
 
         MavenProject module = project(root.resolve("module"));
         assertThat(mojo.applyBaseline(List.of(inRootPom), baselineContext(module))).containsExactly(inRootPom);
+    }
+
+    @Test
+    void baselineLeavesOldFindingsInAnEditedFileAlone() throws Exception {
+        cleanProject();
+        write(root, "app.properties", "db.password=hunter2hunter2\nx=1\n");
+        TestGit.init(root);
+        TestGit.commitAll(root);
+        set("baseline", true);
+        write(root, "app.properties", "db.password=hunter2hunter2\nx=1\ny=2\n");
+
+        assertThatCode(mojo::execute).doesNotThrowAnyException();
+
+        write(root, "app.properties", "db.password=hunter2hunter2\nx=1\napi.secret=hunter2hunter2\n");
+        assertThatThrownBy(mojo::execute).isInstanceOf(MojoFailureException.class);
+        assertThat(report()).contains("\"startLine\": 3").doesNotContain("\"startLine\": 1,");
+    }
+
+    @Test
+    void baselineCountsPomFindingsForTheWholeFile() throws Exception {
+        cleanProject();
+        write(root, "pom.xml", "<project>\n<a/>\n</project>\n");
+        TestGit.init(root);
+        TestGit.commitAll(root);
+        write(root, "pom.xml", "<project>\n<a/>\n<v>1-SNAPSHOT</v>\n</project>\n");
+        // the version came from a property on another line
+        Finding snapshot = Finding.of(Severity.ERROR, "V", "m", "HM-DEP-001", FindingLocation.at("pom.xml", 2));
+
+        assertThat(mojo.applyBaseline(List.of(snapshot), baselineContext(project))).containsExactly(snapshot);
+    }
+
+    private static final String WAIVER = "{\"waivers\": [{\"ruleId\": \"HM-DEP-001\", \"file\": \"pom.xml\","
+            + " \"match\": \"com.example:lib\", \"reason\": \"release is late\", \"expires\": \"%s\"}]}";
+
+    @Test
+    void waivedFindingDoesNotFailTheBuildUntilItExpires() throws Exception {
+        cleanProject();
+        project.getModel().addDependency(dependency("com.example", "lib", "1.0-SNAPSHOT"));
+
+        write(root, "hygiene-waivers.json", WAIVER.formatted("2999-12-31"));
+        assertThatCode(mojo::execute).doesNotThrowAnyException();
+        assertThat(report()).doesNotContain("HM-DEP-001");
+
+        write(root, "hygiene-waivers.json", WAIVER.formatted("2020-01-31"));
+        assertThatThrownBy(mojo::execute).isInstanceOf(MojoFailureException.class);
+        assertThat(report()).contains("the waiver for this expired on 2020-01-31: release is late");
+    }
+
+    @Test
+    void waiverCoversOnlyWhatItNames() throws Exception {
+        cleanProject();
+        project.getModel().addDependency(dependency("com.example", "other", "1.0-SNAPSHOT"));
+        write(root, "hygiene-waivers.json", WAIVER.formatted("2999-12-31"));
+
+        assertThatThrownBy(mojo::execute).isInstanceOf(MojoFailureException.class);
+    }
+
+    @Test
+    void brokenOrMissingWaiverFileIsAConfigurationError() throws Exception {
+        write(root, "hygiene-waivers.json", "{}");
+        assertThatThrownBy(mojo::execute).isInstanceOf(MojoExecutionException.class).hasMessageContaining("waivers");
+
+        // only the default may be missing
+        set("waiverFile", "config/waivers.json");
+        assertThatThrownBy(mojo::execute).isInstanceOf(MojoExecutionException.class)
+                .hasMessageContaining("could not read waivers.json");
     }
 
     private static ValidationContext baselineContext(MavenProject project) {

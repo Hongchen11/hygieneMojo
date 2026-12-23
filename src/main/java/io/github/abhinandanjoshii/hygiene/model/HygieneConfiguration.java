@@ -35,6 +35,9 @@ public final class HygieneConfiguration {
     private boolean checkSystemOut = false;
     private boolean checkTodos = false;
     private Set<String> disabledRules = Set.of();
+    private boolean scanCommitHistory = false;
+    private boolean checkMigrations = false;
+    private String migrationPath = "db/migration";
 
     public List<String> getAdditionalScannedExtensions() {
         return Collections.unmodifiableList(additionalScannedExtensions);
@@ -254,6 +257,33 @@ public final class HygieneConfiguration {
             }
         }
         this.disabledRules = Collections.unmodifiableSet(ids);
+    }
+
+    public boolean isScanCommitHistory() {
+        return scanCommitHistory;
+    }
+
+    public void setScanCommitHistory(boolean v) {
+        this.scanCommitHistory = v;
+    }
+
+    public boolean isCheckMigrations() {
+        return checkMigrations;
+    }
+
+    public void setCheckMigrations(boolean v) {
+        this.checkMigrations = v;
+    }
+
+    // without slashes at the ends
+    public String getMigrationPath() {
+        return migrationPath;
+    }
+
+    public void setMigrationPath(String v) {
+        String path = v == null ? "" : v.strip().replace('\\', '/').replaceAll("^/+|/+$", "");
+        if (path.isEmpty()) throw new IllegalArgumentException("migrationPath must not be blank");
+        this.migrationPath = path;
     }
 
     public static Set<String> merge(Set<String> defaults, List<String> additional) {

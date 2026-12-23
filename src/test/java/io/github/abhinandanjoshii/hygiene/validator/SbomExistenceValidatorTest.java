@@ -70,4 +70,13 @@ class SbomExistenceValidatorTest {
         write(root, path, content);
         assertThat(rules()).containsExactly("HM-GOV-005");
     }
+
+    @Test
+    void goodSbomDoesNotHideABrokenOne() throws Exception {
+        write(root, "target/bom.json", "{\"components\":[{\"name\":\"a\"}]}");
+        write(root, "target/classes/META-INF/sbom/application.cdx.json", "{\"components\":[]}");
+
+        assertThat(new SbomExistenceValidator().validate(context(root, cfg))).singleElement()
+                .satisfies(f -> assertThat(f.message()).contains("application.cdx.json"));
+    }
 }

@@ -1,19 +1,23 @@
 package io.github.abhinandanjoshii.hygiene.validator;
 
+import io.github.abhinandanjoshii.hygiene.TestGit;
 import io.github.abhinandanjoshii.hygiene.model.FindingLocation;
 import io.github.abhinandanjoshii.hygiene.model.HygieneConfiguration;
 import io.github.abhinandanjoshii.hygiene.model.Severity;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 
 import static io.github.abhinandanjoshii.hygiene.TestProjects.context;
 import static io.github.abhinandanjoshii.hygiene.TestProjects.write;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 class HardcodedSecretValidatorTest {
 
@@ -81,11 +85,11 @@ class HardcodedSecretValidatorTest {
 
     @Test
     void unscannedExtensionIsIgnoredUntilConfigured() throws Exception {
-        write(root, "infra/main.tf", "password = \"s3cr3tP4ss\"\n");
+        write(root, "infra/main.hcl", "password = \"s3cr3tP4ss\"\n");
         assertThat(validator.validate(context(root))).isEmpty();
 
         HygieneConfiguration cfg = new HygieneConfiguration();
-        cfg.setAdditionalScannedExtensions(List.of(".tf"));
+        cfg.setAdditionalScannedExtensions(List.of(".hcl"));
         assertThat(validator.validate(context(root, cfg))).hasSize(1);
     }
 
@@ -297,5 +301,161 @@ class HardcodedSecretValidatorTest {
 
         assertThat(validator.validate(context(root))).singleElement()
                 .satisfies(f -> assertThat(f.location().filePath()).startsWith("module-a/src/main"));
+    }
+
+    @Test
+    void placeholderElsewhereOnTheLineDoesNotHideASecret() throws Exception {
+        write(root, "app.properties", "db.password=hunter2hunter2 # replace this example\n"
+                + "example.password=hunter2hunter2\ndb.password=example-password\n");
+        write(root, "src/main/java/A.java",
+                "String password = \"hunter2hunter2\"; // your-password\nString password = \"your-password-here\";\n");
+
+        assertThat(validator.validate(context(root))).extracting(f -> f.location().filePath() + ":" + f.location().startLine())
+                .containsExactly("app.properties:1", "app.properties:2", "src/main/java/A.java:1");
+    }
+
+    // split up, so that this file holds no string another scanner would report
+    @ParameterizedTest
+    @CsvSource({
+            "ASIA, QWERTYUIOPASDFG7, AWS access key",
+            "ghp, _0123456789abcdefghijABCDEFGHIJ012345, GitHub token",
+            "github_pat, _11ABCDEFG0123456789ab_0123456789abcdefghijABCDEFGHIJ0123456789abcdefg, GitHub token",
+            "glpat, -0123456789abcdefghij, GitLab token",
+            "xoxb, -123456789012-abcdefGHIJ, Slack token",
+            "sk_live, _0123456789abcdefghij, Stripe",
+            "npm, _0123456789abcdefghijABCDEFGHIJ012345, npm token",
+            "sk-ant, -api03-0123456789abcdefghij, AI provider key"
+    })
+    void providerTokensAreErrors(String prefix, String rest, String label) throws Exception {
+        write(root, "deploy.yml", "value: " + prefix + rest + "\n");
+
+        assertThat(validator.validate(context(root))).singleElement().satisfies(f -> {
+            assertThat(f.ruleId()).isEqualTo("HM-SEC-001");
+            assertThat(f.message()).contains(label).doesNotContain(rest);
+        });
+    }
+
+    @Test
+    void textThatOnlyLooksLikeATokenPasses() throws Exception {
+        write(root, "docs.yml", "a: AKIAIOSFODNN7" + "EXAMPLE\nb: ASIAPACIFICSOUTHEAST\nc: xoxb-xxxxxxxxxxxxxxxxxxxxxxxx\n");
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"DSA PRIVATE KEY", "ENCRYPTED PRIVATE KEY", "OPENSSH PRIVATE KEY", "PGP PRIVATE KEY BLOCK"})
+    void everyKindOfPrivateKeyIsError(String kind) throws Exception {
+        write(root, "keys.conf", "-----BEGIN " + kind + "-----\n");
+
+        assertThat(validator.validate(context(root))).hasSize(1);
+    }
+
+    @Test
+    void publicKeyPasses() throws Exception {
+        write(root, "keys.conf", "-----BEGIN PUBLIC KEY-----\n-----BEGIN PGP PUBLIC KEY BLOCK-----\n");
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '~', value = {
+            "main.tf | password = \"hunter2hunter2\"",
+            "prod.tfvars | db_password = \"hunter2hunter2\"",
+            "app.toml | token = 'hunter2hunter2'",
+            "app.py | PASSWORD = 'hunter2hunter2'",
+            "app.js | const cfg = { password: 'hunter2hunter2' }",
+            "app.ts | const apiKey: string = 'x'; login({ token: \"hunter2hunter2\" })",
+            "app.go | password := \"hunter2hunter2\"",
+            "App.kt | val password = \"hunter2hunter2\"",
+            ".env.qa | DB_PASSWORD=hunter2hunter2",
+            ".npmrc | //registry.npmjs.org/:_authToken=hunter2hunter2"
+    })
+    void otherLanguagesAndSettingsAreScanned(String file, String line) throws Exception {
+        write(root, file, line + "\n");
+
+        assertThat(validator.validate(context(root))).singleElement()
+                .satisfies(f -> assertThat(f.ruleId()).isEqualTo("HM-SEC-001"));
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '~', value = {
+            "main.tf | password = var.db_password",
+            "main.tf | password = \"${var.db_password}\"",
+            "app.toml | token.workspace = true",
+            "app.py | password = os.environ[\"DB_PASSWORD\"]",
+            "app.js | const labels = { password: 'Password is required', token: 'Token' }",
+            "app.js | const password = document.getElementById('password').value",
+            "app.go | password := os.Getenv(\"DB_PASSWORD\")",
+            "vendor.min.js | a={password:'hunter2hunter2'}",
+            "theme.js | { token: 'string.escape', foreground: 'ce9178' },",
+            "theme.js | { token: 'stringLiteral' },",
+            "en.js | repeatPassword: 'Repeat',",
+            "zh.js | invalidPassword: '\u539f\u59cb\u5bc6\u7801\u9519\u8bef',",
+            "form.ts | apiKey: 'st******ey',",
+            "form.test.ts | apiKey: 'hunter2hunter2',",
+            "__tests__/form.js | apiKey: 'hunter2hunter2',",
+            "form_test.go | password := \"hunter2hunter2\"",
+            "test_form.py | password = \"hunter2hunter2\"",
+            "ci.yml | PASSWORD=\"Test-$(openssl rand -hex 16)\"",
+            "ci.sh | PASSWORD=Test-${SUFFIX}",
+            ".env.example | DB_PASSWORD=hunter2hunter2",
+            ".npmrc | //registry.npmjs.org/:_authToken=${NPM_TOKEN}"
+    })
+    void referencesAndMessagesInOtherLanguagesPass(String file, String line) throws Exception {
+        write(root, file, line + "\n");
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @Test
+    void bundledScriptsAreSearchedForProviderTokensOnly() throws Exception {
+        String padding = "f();".repeat(200);
+        write(root, "bundle.js", padding + "a={password:'hunter2hunter2'}\n");
+        assertThat(validator.validate(context(root))).isEmpty();
+
+        String token = "ghp" + "_0123456789abcdefghijABCDEFGHIJ012345";
+        write(root, "bundle.js", padding + "a={x:'" + token + "'}\n");
+        write(root, "vendor.min.js", "a={x:'" + token + "'}\n");
+        assertThat(validator.validate(context(root))).hasSize(2);
+    }
+
+    @Test
+    void browserScriptsAreNotEntropyScanned() throws Exception {
+        write(root, "app.js", "const icon = '" + EntropyUtilsTest.RANDOM_40 + "'\n");
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @Test
+    void ignoredFilesCanHoldSecrets() throws Exception {
+        write(root, ".env", "DB_PASSWORD=hunter2hunter2\n");
+        write(root, "local/app.properties", "db.password=hunter2hunter2\n");
+        write(root, ".gitignore", ".env\nlocal/\n");
+        assertThat(validator.validate(context(root))).as("without git").isEmpty();
+
+        TestGit.init(root);
+        assertThat(validator.validate(context(root))).as("with git").isEmpty();
+
+        TestGit.git(root, "add", "-f", ".env");
+        assertThat(validator.validate(context(root))).as("committed anyway").singleElement()
+                .satisfies(f -> assertThat(f.location().filePath()).isEqualTo(".env"));
+    }
+
+    // bundled scripts and data files have lines like these
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "bundle.js | f(\"a\",'b');",
+            "bundle.js | token",
+            "app.kt    | x = \"password=\"; ",
+            "data.yml  | password",
+            "data.yml  | aB3dE5fG7h",
+            "data.yml  | 0123456789abcdef",
+            "data.yml  | 'secret: '",
+            "data.json | \"k\": \"v\", "
+    })
+    void veryLongLinesAreScannedQuickly(String file, String part) throws Exception {
+        write(root, file, "x: " + part.repeat(1_000_000 / part.length()) + "\nx: " + " ".repeat(1_000_000) + "\n");
+
+        assertTimeoutPreemptively(Duration.ofSeconds(10), () -> new HardcodedSecretValidator().validate(context(root)));
     }
 }

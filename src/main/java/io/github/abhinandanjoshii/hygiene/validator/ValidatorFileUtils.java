@@ -18,6 +18,8 @@ public final class ValidatorFileUtils {
             ".mvn",
             "node_modules"
     );
+    static final Set<String> SCRIPT_EXTENSIONS = Set.of(".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx");
+    private static final int MAX_SCRIPT_LINE = 500;
 
     private ValidatorFileUtils() {}
 
@@ -59,6 +61,16 @@ public final class ValidatorFileUtils {
         } catch (IOException e) {
             return Collections.emptyList();
         }
+    }
+
+    // nobody writes lines like that, they come from a bundler or a minifier
+    static boolean isBundledScript(String fileName, String line) {
+        return fileName.endsWith(".min.js")
+                || (line.length() > MAX_SCRIPT_LINE && hasExtension(fileName, SCRIPT_EXTENSIONS));
+    }
+
+    static String fileName(String path) {
+        return path.substring(path.lastIndexOf('/') + 1);
     }
 
     static List<String> readGitignoreLines(File projectRoot) {

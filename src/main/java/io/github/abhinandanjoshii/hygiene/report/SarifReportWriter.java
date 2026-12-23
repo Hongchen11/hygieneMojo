@@ -41,9 +41,11 @@ public final class SarifReportWriter {
             Map.entry("HM-SEC-001", new Rule("HardcodedSecret", "Hardcoded secret", Severity.ERROR)),
             Map.entry("HM-SEC-002", new Rule("HighEntropyString", "High-entropy string, possible secret", Severity.WARNING)),
             Map.entry("HM-SEC-003", new Rule("UnignoredSensitiveFile", "Sensitive file is committed or not excluded by .gitignore", Severity.ERROR)),
+            Map.entry("HM-SEC-004", new Rule("SecretInHistory", "Secret in a commit of this branch, removed later", Severity.ERROR)),
             Map.entry("HM-SRC-001", new Rule("MergeConflictMarker", "Unresolved merge conflict marker", Severity.ERROR)),
             Map.entry("HM-SRC-002", new Rule("ConsoleOutput", "Console output instead of a logger", Severity.WARNING)),
             Map.entry("HM-SRC-003", new Rule("TodoComments", "TODO/FIXME comments", Severity.INFO)),
+            Map.entry("HM-SRC-004", new Rule("HiddenCharacters", "Characters that a reviewer can't see", Severity.ERROR)),
             Map.entry("HM-BLD-001", new Rule("JavaVersionMismatch", "Inconsistent Java version properties", Severity.WARNING)),
             Map.entry("HM-BLD-002", new Rule("LargeFile", "Large file committed to the repository", Severity.WARNING)),
             Map.entry("HM-LIC-001", new Rule("NoLicense", "Dependency has no license declared", Severity.WARNING)),
@@ -51,6 +53,13 @@ public final class SarifReportWriter {
             Map.entry("HM-LIC-003", new Rule("UnknownLicense", "Dependency license is unknown or not in the allowed list", Severity.WARNING)),
             Map.entry("HM-VLN-001", new Rule("KnownVulnerability", "Dependency has a known vulnerability", Severity.ERROR)),
             Map.entry("HM-VLN-002", new Rule("OsvApiUnavailable", "Could not reach the OSV vulnerability database", Severity.INFO)),
+            Map.entry("HM-AI-001", new Rule("UnpinnedMcpServer", "MCP server without a fixed version", Severity.WARNING)),
+            Map.entry("HM-AI-002", new Rule("McpCredential", "Credential in an MCP configuration", Severity.ERROR)),
+            Map.entry("HM-AI-003", new Rule("UnrestrictedAgent", "AI agent may run any shell command without asking", Severity.WARNING)),
+            Map.entry("HM-AI-004", new Rule("LocalPathForAgent", "Path of one developer's machine in an AI agent file", Severity.INFO)),
+            Map.entry("HM-DB-001", new Rule("ChangedMigration", "Migration was changed after it was merged", Severity.ERROR)),
+            Map.entry("HM-DB-002", new Rule("DuplicateMigration", "Two migrations have the same version", Severity.ERROR)),
+            Map.entry("HM-DB-003", new Rule("OutOfOrderMigration", "New migration has a lower version than a merged one", Severity.WARNING)),
             Map.entry("HM-SCM-001", new Rule("NonConventionalCommit", "Commit message does not follow Conventional Commits", Severity.WARNING))
     );
 

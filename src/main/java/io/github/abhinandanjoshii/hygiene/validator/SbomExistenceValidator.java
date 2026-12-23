@@ -41,9 +41,14 @@ public final class SbomExistenceValidator implements HygieneValidator {
     public List<Finding> validate(ValidationContext context) {
         if (!context.getConfiguration().isValidateSbom()) return List.of();
 
-        for (String path : SBOM_PATHS) {
-            File sbom = new File(context.getProjectRoot(), path);
-            if (sbom.isFile()) return check(path, sbom);
+        List<String> present = SBOM_PATHS.stream()
+                .filter(path -> new File(context.getProjectRoot(), path).isFile())
+                .toList();
+        // all of them, a good one from an earlier build must not hide that the current one is broken
+        if (!present.isEmpty()) {
+            return present.stream()
+                    .flatMap(path -> check(path, new File(context.getProjectRoot(), path)).stream())
+                    .toList();
         }
         return List.of(finding(MISSING, "No SBOM found in the build output (looked for " + String.join(", ", SBOM_PATHS)
                 + "). Generate one, for example with cyclonedx-maven-plugin,"

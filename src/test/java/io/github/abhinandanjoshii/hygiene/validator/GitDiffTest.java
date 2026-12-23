@@ -7,6 +7,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.stream.IntStream;
 
 import static io.github.abhinandanjoshii.hygiene.TestProjects.write;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -36,7 +37,7 @@ class GitDiffTest {
     @Test
     void nothingChangedIsAnEmptySet() throws Exception {
         repoWithBranch();
-        assertThat(GitDiff.changedFiles(root.toFile(), "main")).hasValueSatisfying(s -> assertThat(s).isEmpty());
+        assertThat(GitDiff.changes(root.toFile(), "main")).hasValueSatisfying(c -> assertThat(c.files()).isEmpty());
     }
 
     @Test
@@ -52,7 +53,7 @@ class GitDiffTest {
         write(root, "ignored.txt", "1");
 
         // asking from a module still covers the whole repository
-        assertThat(GitDiff.changedFiles(root.resolve("module").toFile(), "main").orElseThrow())
+        assertThat(GitDiff.changes(root.resolve("module").toFile(), "main").orElseThrow().files())
                 .containsExactlyInAnyOrder(root.resolve("committed é.txt"), root.resolve("staged.txt"),
                         root.resolve("module/pom.xml"), root.resolve("untracked.txt"));
     }
@@ -65,7 +66,7 @@ class GitDiffTest {
         TestGit.commitAll(root);
         TestGit.git(root, "switch", "-q", "feature");
 
-        assertThat(GitDiff.changedFiles(root.toFile(), "main").orElseThrow()).isEmpty();
+        assertThat(GitDiff.changes(root.toFile(), "main").orElseThrow().files()).isEmpty();
     }
 
     @Test
@@ -75,14 +76,61 @@ class GitDiffTest {
         TestGit.git(root, "branch", "-q", "-D", "main");
         write(root, "new.txt", "1");
 
-        assertThat(GitDiff.changedFiles(root.toFile(), "main").orElseThrow())
+        assertThat(GitDiff.changes(root.toFile(), "main").orElseThrow().files())
                 .containsExactly(root.resolve("new.txt"));
     }
 
     @Test
     void unknownBranchOrNoRepositoryIsNotTheSameAsNoChanges() throws Exception {
-        assertThat(GitDiff.changedFiles(root.toFile(), "main")).isEmpty();
+        assertThat(GitDiff.changes(root.toFile(), "main")).isEmpty();
         repoWithBranch();
-        assertThat(GitDiff.changedFiles(root.toFile(), "nope")).isEmpty();
+        assertThat(GitDiff.changes(root.toFile(), "nope")).isEmpty();
+    }
+
+    private void commitOnMain(String file, String content) throws Exception {
+        TestGit.init(root);
+        write(root, file, content);
+        TestGit.commitAll(root);
+    }
+
+    @Test
+    void knowsWhichLinesChanged() throws Exception {
+        commitOnMain("a.txt", "1\n2\n3\n4\n5\n");
+        write(root, "a.txt", "1\ntwo\n3\n5\nnew\n++ b/fake.txt\n");
+        write(root, "new.txt", "1\n");
+        GitDiff.Changes changes = GitDiff.changes(root.toFile(), "main").orElseThrow();
+        Path file = root.resolve("a.txt");
+
+        assertThat(changes.contains(file)).isTrue();
+        // 5 only moved up, an added line that looks like a header is still a line
+        assertThat(IntStream.rangeClosed(1, 7).filter(i -> changes.contains(file, i, i)))
+                .containsExactly(2, 5, 6);
+        assertThat(changes.contains(file, 3, 5)).isTrue();
+        assertThat(changes.contains(root.resolve("new.txt"), 1, 1)).isTrue();
+        assertThat(changes.contains(root.resolve("other.txt"), 1, 1)).isFalse();
+    }
+
+    @Test
+    void aFileThatOnlyLostLinesHasNoChangedLine() throws Exception {
+        commitOnMain("sub dir/é.txt", "1\n2\n3\n");
+        write(root, "sub dir/é.txt", "1\n3\n");
+        GitDiff.Changes changes = GitDiff.changes(root.toFile(), "main").orElseThrow();
+        Path file = root.resolve("sub dir/é.txt");
+
+        assertThat(changes.contains(file)).isTrue();
+        assertThat(changes.contains(file, 1, 2)).isFalse();
+    }
+
+    @Test
+    void gitSettingsOfTheUserDoNotMatter() throws Exception {
+        commitOnMain("a.txt", "1\n2\n");
+        for (String setting : new String[]{"diff.noprefix", "diff.mnemonicPrefix", "color.ui"}) {
+            TestGit.git(root, "config", setting, setting.equals("color.ui") ? "always" : "true");
+        }
+        write(root, "a.txt", "1\ntwo\n");
+        GitDiff.Changes changes = GitDiff.changes(root.toFile(), "main").orElseThrow();
+
+        assertThat(changes.contains(root.resolve("a.txt"), 1, 1)).isFalse();
+        assertThat(changes.contains(root.resolve("a.txt"), 2, 2)).isTrue();
     }
 }

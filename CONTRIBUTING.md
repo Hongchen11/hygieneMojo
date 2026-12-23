@@ -10,6 +10,8 @@ Contributions of all sizes are welcome: bug reports, false-positive reports, new
 - a minimal snippet or pom that reproduces it, **with any real secrets removed**;
 - your Maven version (`mvn -v`) and Java version.
 
+[Issue #17](https://github.com/abhinandanjoshii/hygieneMojo/issues/17) is an example of a good report, and open for a first contribution.
+
 Ideas for new checks are welcome as issues too. Describe the failure pattern you want to catch and why it should break (or warn in) a build.
 
 ## Development setup
@@ -24,12 +26,12 @@ mvn verify
 
 `mvn verify` runs the unit tests, the integration tests in `src/it` (real Maven builds of fixture projects), and writes a coverage report to `target/site/jacoco/index.html`.
 
-To try your local build on another project:
+To try your local build on another project, use the version from `pom.xml`:
 
 ```bash
 mvn install -DskipTests
 cd ../some-other-project
-mvn io.github.abhinandanjoshii:hygiene-maven-plugin:0.7.0-SNAPSHOT:check
+mvn io.github.abhinandanjoshii:hygiene-maven-plugin:0.7.0:check
 ```
 
 ## Adding a validator
@@ -42,6 +44,8 @@ mvn io.github.abhinandanjoshii:hygiene-maven-plugin:0.7.0-SNAPSHOT:check
 4. Add the rule to the tables in [README.md](README.md) and ARCHITECTURE.md.
 
 ## Pull requests
+
+[Pull request #18](https://github.com/abhinandanjoshii/hygieneMojo/pull/18) shows the format. It is only an example and stays unmerged.
 
 - Branch from `main` and open a PR. Direct pushes to `main` are blocked.
 - Keep PRs focused on one change, and include tests for any behaviour change.

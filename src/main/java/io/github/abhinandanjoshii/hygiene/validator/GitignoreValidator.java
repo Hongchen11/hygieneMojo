@@ -14,26 +14,30 @@ import java.util.Set;
 public final class GitignoreValidator implements HygieneValidator {
 
     static final String RULE_ID = "HM-GOV-003";
-    private record PatternGroup(String label, List<String> alternatives, Severity severity) {}
+
+    // covered when git would ignore one of the sample files, so .env* counts as much as .env
+    private record PatternGroup(String label, List<String> suggestions, List<String> samples, Severity severity) {}
 
     private static final List<PatternGroup> DEFAULT_PATTERN_GROUPS = List.of(
             new PatternGroup("Maven build output (target)",
-                    List.of("target/", "target"),                          Severity.WARNING),
+                    List.of("target/", "target"), List.of("target/any.file"), Severity.WARNING),
             new PatternGroup(".env files",
-                    List.of(".env"),                                        Severity.WARNING),
+                    List.of(".env"), List.of(".env"), Severity.WARNING),
             new PatternGroup("Compiled class files (*.class)",
-                    List.of("*.class"),                                     Severity.WARNING),
+                    List.of("*.class"), List.of("any/Name.class"), Severity.WARNING),
             new PatternGroup("Log files (*.log)",
-                    List.of("*.log"),                                       Severity.WARNING),
+                    List.of("*.log"), List.of("any-name.log"), Severity.WARNING),
             new PatternGroup("IntelliJ module files (*.iml)",
-                    List.of("*.iml"),                                       Severity.WARNING),
+                    List.of("*.iml"), List.of("any-name.iml"), Severity.WARNING),
             new PatternGroup("IntelliJ workspace (.idea)",
-                    List.of(".idea/", ".idea"),                             Severity.WARNING),
+                    List.of(".idea/", ".idea"), List.of(".idea/workspace.xml"), Severity.WARNING),
             new PatternGroup("Private key files (*.pem, *.key)",
-                    List.of("*.pem", "*.key"),                             Severity.INFO),
+                    List.of("*.pem", "*.key"), List.of("any-name.pem", "any-name.key"), Severity.INFO),
             new PatternGroup("Local config overrides",
-                    List.of("application-local.properties",
-                            "application-local.yml"),                       Severity.INFO)
+                    List.of("application-local.properties", "application-local.yml"),
+                    List.of("application-local.properties", "application-local.yml",
+                            "src/main/resources/application-local.properties",
+                            "src/main/resources/application-local.yml"), Severity.INFO)
     );
 
     @Override
@@ -57,19 +61,18 @@ public final class GitignoreValidator implements HygieneValidator {
 
         List<String> lines = ValidatorFileUtils.readGitignoreLines(root);
         Set<String> activeEntries = parseActiveEntries(lines);
+        GitignorePatterns patterns = GitignorePatterns.parse(lines);
 
         FindingLocation location = FindingLocation.file(".gitignore");
         List<Finding> findings = new ArrayList<>();
 
         for (PatternGroup group : DEFAULT_PATTERN_GROUPS) {
-            boolean covered = group.alternatives().stream()
-                    .anyMatch(activeEntries::contains);
-            if (!covered) {
+            if (group.samples().stream().noneMatch(patterns::isIgnored)) {
                 findings.add(Finding.of(
                         group.severity(),
                         getClass().getSimpleName(),
                         ".gitignore is missing a pattern for: " + group.label()
-                                + ". Add one of: " + group.alternatives(),
+                                + ". Add one of: " + group.suggestions(),
                         RULE_ID, location
                 ));
             }

@@ -1,8 +1,9 @@
 name: Labels
 
-# pull_request_target can label prs from forks. it is only safe because no code from the pr is checked out or run here
+# prs from forks get a read-only token and stay without a label. pull_request_target could label them too,
+# but github refuses to start such workflows by default
 on:
-  pull_request_target:
+  pull_request:
     types: [ opened, synchronize, reopened ]
 
 permissions:
@@ -11,6 +12,7 @@ permissions:
 jobs:
   label:
     name: Label
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

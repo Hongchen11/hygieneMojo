@@ -36,6 +36,9 @@ final class OsvClient {
         this.client = HttpClient.newBuilder().connectTimeout(timeout).build();
     }
 
+    // malware reports carry no rating, a package that is malicious as a whole needs none
+    static final String MALICIOUS = "MALICIOUS";
+
     record Package(String name, String version) {}
 
     record Vuln(String id, String cve, String summary, String severity) {}
@@ -118,12 +121,16 @@ final class OsvClient {
                     .findFirst().orElse(null);
             String summary = vuln.get("summary") instanceof String s ? s : "";
             String severity = map(vuln.get("database_specific")).get("severity") instanceof String s
-                    ? s.toUpperCase(Locale.ROOT) : "UNKNOWN";
+                    ? s.toUpperCase(Locale.ROOT) : unrated(id);
             return new Vuln(id, cve, summary, severity);
         } catch (IOException | IllegalStateException e) {
             // the vulnerability is confirmed either way, don't lose it over missing details
-            return new Vuln(id, null, "", "UNKNOWN");
+            return new Vuln(id, null, "", unrated(id));
         }
+    }
+
+    private static String unrated(String id) {
+        return id.startsWith("MAL-") ? MALICIOUS : "UNKNOWN";
     }
 
     private String post(String path, String body) throws IOException, InterruptedException {

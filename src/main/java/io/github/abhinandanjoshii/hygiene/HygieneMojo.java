@@ -1,15 +1,20 @@
 package io.github.abhinandanjoshii.hygiene;
 
 import io.github.abhinandanjoshii.hygiene.model.Finding;
+import io.github.abhinandanjoshii.hygiene.model.FindingLocation;
 import io.github.abhinandanjoshii.hygiene.model.HygieneConfiguration;
 import io.github.abhinandanjoshii.hygiene.model.PolicyProfile;
 import io.github.abhinandanjoshii.hygiene.model.ProfileOverrides;
 import io.github.abhinandanjoshii.hygiene.model.Severity;
 import io.github.abhinandanjoshii.hygiene.model.ValidationContext;
+import io.github.abhinandanjoshii.hygiene.model.Waiver;
 import io.github.abhinandanjoshii.hygiene.report.HygieneReport;
 import io.github.abhinandanjoshii.hygiene.report.HygieneReportWriter;
+import io.github.abhinandanjoshii.hygiene.report.ReactorFindings;
 import io.github.abhinandanjoshii.hygiene.report.SarifReportWriter;
 import io.github.abhinandanjoshii.hygiene.spi.HygieneRule;
+import io.github.abhinandanjoshii.hygiene.validator.AgentConfigValidator;
+import io.github.abhinandanjoshii.hygiene.validator.CommitHistoryValidator;
 import io.github.abhinandanjoshii.hygiene.validator.ConventionalCommitValidator;
 import io.github.abhinandanjoshii.hygiene.validator.DependencyVersionPinningValidator;
 import io.github.abhinandanjoshii.hygiene.validator.DuplicateDependencyValidator;
@@ -17,11 +22,13 @@ import io.github.abhinandanjoshii.hygiene.validator.FileExistenceValidator;
 import io.github.abhinandanjoshii.hygiene.validator.GitDiff;
 import io.github.abhinandanjoshii.hygiene.validator.GitignoreValidator;
 import io.github.abhinandanjoshii.hygiene.validator.HardcodedSecretValidator;
+import io.github.abhinandanjoshii.hygiene.validator.HiddenCharacterValidator;
 import io.github.abhinandanjoshii.hygiene.validator.HygieneValidator;
 import io.github.abhinandanjoshii.hygiene.validator.JavaVersionConsistencyValidator;
 import io.github.abhinandanjoshii.hygiene.validator.LargeFileValidator;
 import io.github.abhinandanjoshii.hygiene.validator.LicenseComplianceValidator;
 import io.github.abhinandanjoshii.hygiene.validator.MergeConflictValidator;
+import io.github.abhinandanjoshii.hygiene.validator.MigrationValidator;
 import io.github.abhinandanjoshii.hygiene.validator.PluginVersionPinningValidator;
 import io.github.abhinandanjoshii.hygiene.validator.SbomExistenceValidator;
 import io.github.abhinandanjoshii.hygiene.validator.SensitiveFileValidator;
@@ -29,6 +36,7 @@ import io.github.abhinandanjoshii.hygiene.validator.SnapshotDependencyValidator;
 import io.github.abhinandanjoshii.hygiene.validator.SystemOutValidator;
 import io.github.abhinandanjoshii.hygiene.validator.TodoCommentValidator;
 import io.github.abhinandanjoshii.hygiene.validator.ValidationScope;
+import io.github.abhinandanjoshii.hygiene.validator.ValidatorFileUtils;
 import io.github.abhinandanjoshii.hygiene.validator.VulnerabilityCheckValidator;
 import org.apache.maven.execution.MavenSession;
 import org.apache.maven.plugin.AbstractMojo;
@@ -44,6 +52,8 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -55,6 +65,17 @@ import java.util.Set;
 
 @Mojo(name = "check", defaultPhase = LifecyclePhase.VALIDATE, threadSafe = true)
 public class HygieneMojo extends AbstractMojo {
+    private static final String DEFAULT_WAIVER_FILE = "hygiene-waivers.json";
+
+    // the findings of these depend on nothing but the line they point at. a pom finding can be caused
+    // by a change somewhere else, a property for example, so those count for the whole file
+    private static final Set<String> LINE_RULES = Set.of(
+            "HM-SEC-001", "HM-SEC-002", "HM-SRC-001", "HM-SRC-002", "HM-SRC-004");
+
+    // a vulnerability can be published against a pom nobody touched, the others compare with the branch themselves
+    private static final Set<String> NOT_BASELINED = Set.of(
+            "HM-VLN-001", "HM-SEC-004", "HM-DB-001", "HM-DB-002", "HM-DB-003");
+
     @Parameter(defaultValue = "${project}", readonly = true, required = true)
     private MavenProject project;
 
@@ -166,6 +187,18 @@ public class HygieneMojo extends AbstractMojo {
     @Parameter(property = "hygiene.disabledRules")
     private List<String> disabledRules = new ArrayList<>();
 
+    @Parameter(property = "hygiene.waiverFile", defaultValue = DEFAULT_WAIVER_FILE)
+    private String waiverFile;
+
+    @Parameter(property = "hygiene.scanCommitHistory", defaultValue = "false")
+    private boolean scanCommitHistory;
+
+    @Parameter(property = "hygiene.checkMigrations", defaultValue = "false")
+    private boolean checkMigrations;
+
+    @Parameter(property = "hygiene.migrationPath", defaultValue = "db/migration")
+    private String migrationPath;
+
     @Override
     public void execute() throws MojoExecutionException, MojoFailureException {
         if (skip) {
@@ -174,6 +207,7 @@ public class HygieneMojo extends AbstractMojo {
         }
 
         ValidationContext context = buildContext();
+        List<Waiver> waivers = readWaivers();
 
         List<Finding> allFindings = runValidators(context);
         if (enableSpiRules) {
@@ -181,6 +215,7 @@ public class HygieneMojo extends AbstractMojo {
         }
         allFindings = removeDisabledRules(allFindings, context);
         allFindings = applyBaseline(allFindings, context);
+        allFindings = applyWaivers(allFindings, waivers, LocalDate.now(ZoneOffset.UTC));
         allFindings = ProfileOverrides.apply(allFindings, context.getConfiguration().getProfile());
         printReport(allFindings);
 
@@ -196,11 +231,40 @@ public class HygieneMojo extends AbstractMojo {
         }
 
         if (generateSarif) {
-            SarifReportWriter.write(allFindings, pluginVersion(), buildDirectory,
-                    project.getBasedir(), sourceRoot(), getLog());
+            writeSarif(allFindings);
         }
 
         enforcePolicy(allFindings);
+    }
+
+    private void writeSarif(List<Finding> findings) {
+        // the root module only, null when it isn't part of the build, for example with -pl
+        MavenProject root = session == null || session.getProjects().size() < 2 ? null
+                : session.getProjects().stream().filter(MavenProject::isExecutionRoot).findFirst().orElse(null);
+
+        if (root == null || !project.equals(root)) {
+            SarifReportWriter.write(findings, pluginVersion(), buildDirectory, project.getBasedir(), sourceRoot(), getLog());
+        }
+        if (root == null) return;
+
+        // rewritten after every module, so it is complete even when a later one fails the build
+        synchronized (root) {
+            List<Finding> all = ReactorFindings.add(root, session.getProjects().indexOf(project), findings,
+                    project.getBasedir(), sourceRoot());
+            SarifReportWriter.write(all, pluginVersion(), new File(root.getBuild().getDirectory()),
+                    sourceRoot(), sourceRoot(), getLog());
+        }
+    }
+
+    private List<Waiver> readWaivers() throws MojoExecutionException {
+        File file = new File(waiverFile);
+        if (!file.isAbsolute()) file = new File(sourceRoot(), waiverFile);
+        if (!file.isFile() && waiverFile.equals(DEFAULT_WAIVER_FILE)) return List.of();
+        try {
+            return Waiver.read(file);
+        } catch (IllegalArgumentException e) {
+            throw new MojoExecutionException("HygieneMojo: invalid configuration: " + e.getMessage(), e);
+        }
     }
 
     private ValidationContext buildContext() throws MojoExecutionException {
@@ -264,6 +328,9 @@ public class HygieneMojo extends AbstractMojo {
         cfg.setCheckSystemOut(checkSystemOut);
         cfg.setCheckTodos(checkTodos);
         cfg.setDisabledRules(disabledRules);
+        cfg.setScanCommitHistory(scanCommitHistory);
+        cfg.setCheckMigrations(checkMigrations);
+        cfg.setMigrationPath(migrationPath);
         return cfg;
     }
 
@@ -285,7 +352,11 @@ public class HygieneMojo extends AbstractMojo {
                 new ConventionalCommitValidator(),
                 new LicenseComplianceValidator(),
                 new VulnerabilityCheckValidator(),
-                new SbomExistenceValidator()
+                new SbomExistenceValidator(),
+                new CommitHistoryValidator(),
+                new MigrationValidator(),
+                new HiddenCharacterValidator(),
+                new AgentConfigValidator()
         );
     }
 
@@ -373,7 +444,7 @@ public class HygieneMojo extends AbstractMojo {
         HygieneConfiguration cfg = context.getConfiguration();
         if (!cfg.isBaseline()) return findings;
 
-        Optional<Set<Path>> changed = GitDiff.changedFiles(context.getProjectRoot(), cfg.getBaselineBranch());
+        Optional<GitDiff.Changes> changed = GitDiff.changes(context.getProjectRoot(), cfg.getBaselineBranch());
         if (changed.isEmpty()) {
             getLog().warn("HygieneMojo: baseline mode could not compare with '" + cfg.getBaselineBranch()
                     + "', reporting all findings (is the branch fetched? CI checkouts are often shallow)");
@@ -382,16 +453,44 @@ public class HygieneMojo extends AbstractMojo {
 
         Path root = realPath(context.getProjectRoot());
         List<Finding> kept = findings.stream().filter(f -> isNew(f, root, changed.get())).toList();
-        getLog().info("HygieneMojo: baseline mode, " + changed.get().size() + " file(s) changed vs "
+        getLog().info("HygieneMojo: baseline mode, " + changed.get().files().size() + " file(s) changed vs "
                 + cfg.getBaselineBranch() + ", " + (findings.size() - kept.size())
-                + " finding(s) in unchanged files suppressed");
+                + " finding(s) in unchanged code suppressed");
         return kept;
     }
 
-    private static boolean isNew(Finding f, Path root, Set<Path> changed) {
-        // a vulnerability can be published against a pom nobody touched
-        if (f.location() == null || "HM-VLN-001".equals(f.ruleId())) return true;
-        return changed.contains(root.resolve(f.location().filePath()).normalize());
+    private static boolean isNew(Finding f, Path root, GitDiff.Changes changed) {
+        FindingLocation loc = f.location();
+        if (loc == null || NOT_BASELINED.contains(f.ruleId())) return true;
+
+        Path file = root.resolve(loc.filePath()).normalize();
+        return loc.hasRegion() && LINE_RULES.contains(f.ruleId())
+                ? changed.contains(file, loc.startLine(), loc.endLine())
+                : changed.contains(file);
+    }
+
+    List<Finding> applyWaivers(List<Finding> findings, List<Waiver> waivers, LocalDate today) {
+        if (waivers.isEmpty()) return findings;
+
+        List<Finding> kept = new ArrayList<>();
+        for (Finding f : findings) {
+            String path = f.location() == null ? null : ValidatorFileUtils.relativePath(
+                    sourceRoot(), new File(project.getBasedir(), f.location().filePath()));
+            List<Waiver> matching = waivers.stream().filter(w -> w.covers(f, path)).toList();
+            Optional<Waiver> valid = matching.stream().filter(w -> !w.isExpired(today)).findFirst();
+
+            if (valid.isPresent()) {
+                getLog().info("HygieneMojo: waived until " + valid.get().expires() + " (" + valid.get().reason() + "): "
+                        + f.toLogLine());
+            } else if (!matching.isEmpty()) {
+                Waiver expired = matching.get(0);
+                kept.add(new Finding(f.severity(), f.validatorName(), f.message() + " (the waiver for this expired on "
+                        + expired.expires() + ": " + expired.reason() + ")", f.ruleId(), f.location()));
+            } else {
+                kept.add(f);
+            }
+        }
+        return kept;
     }
 
     // git reports resolved paths, so symlinks such as /tmp on macos must be resolved here too

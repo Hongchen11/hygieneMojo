@@ -1,6 +1,7 @@
 package io.github.abhinandanjoshii.hygiene.validator;
 
 import io.github.abhinandanjoshii.hygiene.model.Finding;
+import io.github.abhinandanjoshii.hygiene.model.FindingLocation;
 import io.github.abhinandanjoshii.hygiene.model.Severity;
 import io.github.abhinandanjoshii.hygiene.model.ValidationContext;
 import org.apache.maven.model.Dependency;
@@ -23,30 +24,18 @@ public final class DependencyVersionPinningValidator implements HygieneValidator
             "org.springframework.boot:spring-boot-test"
     );
 
+    // maven looks up the newest version for both
+    private static final Set<String> LATEST = Set.of("LATEST", "RELEASE");
+
     @Override
     public List<Finding> validate(ValidationContext context) {
-        List<Dependency> dependencies = context.getProject().getDependencies();
-        if (dependencies == null || dependencies.isEmpty()) {
-            return List.of();
-        }
-
         List<Finding> findings = new ArrayList<>();
 
-        for (Dependency dep : dependencies) {
-            String version = dep.getVersion();
-
-            if (isVersionRange(version)) {
-                findings.add(Finding.of(
-                        Severity.ERROR,
-                        getClass().getSimpleName(),
-                        "Version range detected: "
-                                + dep.getGroupId() + ":" + dep.getArtifactId()
-                                + ":" + version
-                                + " — version ranges break reproducible builds."
-                                + " Use a pinned version instead.",
-                        "HM-DEP-002",
-                        PomLocations.of(context, dep, "version")
-                ));
+        for (Dependency dep : context.getProject().getDependencies()) {
+            if (isFloating(dep.getVersion())) {
+                findings.add(floating(Severity.ERROR, dep.getVersion(), "",
+                        dep.getGroupId() + ":" + dep.getArtifactId() + ":" + dep.getVersion(),
+                        PomLocations.of(context, dep, "version")));
             }
 
             if (isTestLibraryInCompileScope(dep)) {
@@ -63,13 +52,30 @@ public final class DependencyVersionPinningValidator implements HygieneValidator
             }
         }
 
+        for (DeclaredVersions.Declared declared : DeclaredVersions.of(context)) {
+            if (isFloating(declared.version())) {
+                findings.add(floating(declared.used() ? Severity.ERROR : Severity.WARNING, declared.version(),
+                        " in " + declared.kind(), declared.coordinates(), declared.location()));
+            }
+        }
         return List.copyOf(findings);
     }
 
-    private static boolean isVersionRange(String version) {
+    private Finding floating(Severity severity, String version, String where, String coordinates,
+                             FindingLocation location) {
+        boolean range = !LATEST.contains(version.trim());
+        return Finding.of(severity, getClass().getSimpleName(),
+                (range ? "Version range" : "Version " + version.trim()) + " detected" + where + ": " + coordinates
+                        + (range ? " — version ranges break reproducible builds."
+                                 : " — the build changes whenever a new version is published.")
+                        + " Use a pinned version instead.",
+                "HM-DEP-002", location);
+    }
+
+    private static boolean isFloating(String version) {
         if (version == null || version.isBlank()) return false;
         char first = version.trim().charAt(0);
-        return first == '[' || first == '(';
+        return first == '[' || first == '(' || LATEST.contains(version.trim());
     }
 
     private static boolean isTestLibraryInCompileScope(Dependency dep) {

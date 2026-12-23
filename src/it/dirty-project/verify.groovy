@@ -9,12 +9,17 @@ assert report.passed == false
 
 def rules = report.findings*.ruleId as Set
 ['HM-GOV-002', 'HM-GOV-003', 'HM-DEP-001', 'HM-DEP-004', 'HM-DEP-005',
- 'HM-SEC-001', 'HM-SEC-003', 'HM-SRC-001', 'HM-BLD-001'].each {
+ 'HM-SEC-001', 'HM-SEC-003', 'HM-SRC-001', 'HM-SRC-004', 'HM-BLD-001', 'HM-AI-001', 'HM-DB-002'].each {
     assert rules.contains(it) : "missing ${it} in ${rules}"
 }
 
 // three marker lines in App.java
 assert report.findings.count { it.ruleId == 'HM-SRC-001' } == 3
+
+// one is waived, the waiver for the license is over
+assert report.findings.count { it.ruleId == 'HM-SEC-001' } == 1
+assert log.contains('waived until 2999-12-31 (demo data)')
+assert report.findings.find { it.ruleId == 'HM-GOV-002' }.message.contains('expired on 2020-01-31')
 
 // the secret value must never end up in the report
 assert !new File(basedir, 'target/hygiene-report.json').text.contains('hunter2')

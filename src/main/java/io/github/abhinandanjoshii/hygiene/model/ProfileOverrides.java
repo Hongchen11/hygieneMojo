@@ -6,7 +6,9 @@ import java.util.Set;
 public final class ProfileOverrides {
 
     private static final Set<String> SECURITY_RULES = Set.of(
-            "HM-SEC-001", "HM-SEC-002", "HM-SEC-003",
+            "HM-SEC-001", "HM-SEC-002", "HM-SEC-003", "HM-SEC-004",
+            "HM-SRC-004",
+            "HM-AI-001", "HM-AI-002", "HM-AI-003",
             "HM-VLN-001", "HM-VLN-002",
             "HM-LIC-001", "HM-LIC-002", "HM-LIC-003",
             // snapshots are a supply chain risk

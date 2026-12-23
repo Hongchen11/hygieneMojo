@@ -9,6 +9,7 @@ import io.github.abhinandanjoshii.hygiene.model.ValidationContext;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 
@@ -18,7 +19,11 @@ public final class SensitiveFileValidator implements HygieneValidator {
             ".env", ".env.local", ".env.production", ".env.staging", ".env.development",
             "application-local.properties", "application-local.yml", "application-local.yaml",
             "secrets.yml", "secrets.yaml", "secrets.json",
-            "credentials.json", "serviceaccount.json", "service-account.json"
+            "credentials.json", "serviceaccount.json", "service-account.json",
+            "id_rsa", "id_dsa", "id_ecdsa", "id_ed25519",
+            ".netrc", "_netrc", ".pypirc", ".git-credentials", ".pgpass", ".htpasswd", "kubeconfig",
+            // terraform keeps every resource attribute in there, passwords included
+            "terraform.tfstate", "terraform.tfstate.backup"
     );
 
     private static final Set<String> DEFAULT_SENSITIVE_EXTENSIONS = Set.of(
@@ -35,9 +40,9 @@ public final class SensitiveFileValidator implements HygieneValidator {
         HygieneConfiguration cfg = context.getConfiguration();
 
         Set<String> sensitiveFilenames  = HygieneConfiguration.merge(
-                DEFAULT_SENSITIVE_FILENAMES,  cfg.getAdditionalSensitiveFilenames());
+                DEFAULT_SENSITIVE_FILENAMES,  lower(cfg.getAdditionalSensitiveFilenames()));
         Set<String> sensitiveExtensions = HygieneConfiguration.merge(
-                DEFAULT_SENSITIVE_EXTENSIONS, cfg.getAdditionalSensitiveExtensions());
+                DEFAULT_SENSITIVE_EXTENSIONS, lower(cfg.getAdditionalSensitiveExtensions()));
 
         File root = context.getProjectRoot();
         List<String> candidates = new ArrayList<>();
@@ -45,18 +50,18 @@ public final class SensitiveFileValidator implements HygieneValidator {
         if (candidates.isEmpty()) return List.of();
 
         Optional<GitFiles> git = GitFiles.of(root);
-        List<String> gitignoreLines = ValidatorFileUtils.readGitignoreLines(root);
+        GitignorePatterns gitignore = GitignorePatterns.parse(ValidatorFileUtils.readGitignoreLines(root));
 
         List<Finding> findings = new ArrayList<>();
         for (String path : candidates) {
-            String name = path.substring(path.lastIndexOf('/') + 1);
+            String name = ValidatorFileUtils.fileName(path);
             if (git.isPresent() && git.get().tracked().contains(path)) {
                 // .gitignore has no effect on a file that is already tracked
                 findings.add(finding(path, "Sensitive file is committed to git: " + path
                         + " — run 'git rm --cached " + path + "', add it to .gitignore"
                         + " and replace any credentials it contains."));
             } else if (git.isPresent() ? git.get().untracked().contains(path)
-                    : !isGitignored(name, path, gitignoreLines)) {
+                    : !gitignore.isIgnored(path)) {
                 findings.add(finding(path, "Sensitive file present and not excluded by .gitignore: " + path
                         + " — add '" + name + "' to .gitignore."));
             }
@@ -89,35 +94,11 @@ public final class SensitiveFileValidator implements HygieneValidator {
 
     private static boolean isSensitive(String fileName,
                                        Set<String> filenames, Set<String> extensions) {
-        if (filenames.contains(fileName)) return true;
-        for (String ext : extensions) {
-            if (fileName.endsWith(ext)) return true;
-        }
-        return false;
+        String name = fileName.toLowerCase(Locale.ROOT);
+        return filenames.contains(name) || ValidatorFileUtils.hasExtension(name, extensions);
     }
 
-    // a rough reading of .gitignore, only used when git itself is not available
-    static boolean isGitignored(String fileName, String relativePath,
-                                List<String> gitignoreLines) {
-        for (String rawEntry : gitignoreLines) {
-            String entry = rawEntry.trim();
-            if (entry.isEmpty() || entry.startsWith("#")) continue;
-            if (entry.startsWith("./")) entry = entry.substring(2);
-            if (entry.startsWith("/"))  entry = entry.substring(1);
-            String pattern = entry.endsWith("/")
-                    ? entry.substring(0, entry.length() - 1) : entry;
-
-            if (pattern.equals(fileName))     return true;
-            if (pattern.equals(relativePath)) return true;
-
-            if (pattern.startsWith("*") && !pattern.contains("/")) {
-                if (fileName.endsWith(pattern.substring(1))) return true;
-            }
-            if (pattern.endsWith("*") && !pattern.contains("/")) {
-                String prefix = pattern.substring(0, pattern.length() - 1);
-                if (!prefix.isEmpty() && fileName.startsWith(prefix)) return true;
-            }
-        }
-        return false;
+    private static List<String> lower(List<String> names) {
+        return names.stream().map(n -> n.toLowerCase(Locale.ROOT)).toList();
     }
 }
