@@ -54,7 +54,7 @@ public final class SensitiveFileValidator implements HygieneValidator {
 
         List<Finding> findings = new ArrayList<>();
         for (String path : candidates) {
-            String name = path.substring(path.lastIndexOf('/') + 1);
+            String name = ValidatorFileUtils.fileName(path);
             if (git.isPresent() && git.get().tracked().contains(path)) {
                 // .gitignore has no effect on a file that is already tracked
                 findings.add(finding(path, "Sensitive file is committed to git: " + path
