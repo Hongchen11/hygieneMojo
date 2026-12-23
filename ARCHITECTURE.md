@@ -75,6 +75,8 @@ HygieneMojo aims to detect these issues early and provide clear, actionable feed
 
 ## Execution Flow
 
+[FlowUpdated.excalidraw](FlowUpdated.excalidraw) shows the same flow as a drawing. Open it on [excalidraw.com](https://excalidraw.com).
+
 ```text
 mvn hygiene:check   (or any build reaching the validate phase)
     |
