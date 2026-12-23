@@ -66,7 +66,7 @@ HygieneMojo aims to detect these issues early and provide clear, actionable feed
 * **Validators are pure.** A validator reads the project and returns findings. It never logs, never mutates shared state, and never decides the build outcome.
 * **Run everything, then decide.** Every enabled validator runs before the build result is determined, so one execution shows every problem.
 * **No runtime dependencies.** The plugin ships with nothing beyond the Maven APIs (all `provided`). JSON and SARIF are written by hand.
-* **Local and deterministic by default.** No telemetry, and no network calls unless `checkVulnerabilities` is on. The only external process is `git`, and only for commit validation and baseline mode.
+* **Local and deterministic by default.** No telemetry, and no network calls unless `checkVulnerabilities` is on. The only external process is `git`, for commit validation, baseline mode and to find out which sensitive files are committed or ignored.
 * **Never echo secrets.** Secret findings report the file and line, never the value.
 
 ---
@@ -98,6 +98,9 @@ For each registered HygieneValidator
     v
 For each HygieneRule found by ServiceLoader   (enableSpiRules)
     |-- same scope and exception handling
+    |
+    v
+Drop findings of disabled rules     (disabledRules)
     |
     v
 Baseline filter: drop findings in unchanged files   (baseline)
@@ -152,6 +155,7 @@ io.github.abhinandanjoshii.hygiene
     ├── LicenseNames                pom license names and urls to SPDX ids
     ├── OsvClient                   OSV.dev batch query and vulnerability lookup
     ├── GitDiff                     files changed since a baseline branch
+    ├── GitFiles                    tracked and untracked files, for the sensitive file check
     └── EntropyUtils                Shannon entropy for secret detection
 ```
 
@@ -237,10 +241,10 @@ Each validator handles exactly one policy concern and returns an immutable list 
 | `HM-DEP-005` | PluginVersionPinningValidator | module | raw + effective model | WARNING / INFO |
 | `HM-SEC-001` | HardcodedSecretValidator (regex) | root | source files | ERROR |
 | `HM-SEC-002` | HardcodedSecretValidator (entropy) | root | source files | WARNING |
-| `HM-SEC-003` | SensitiveFileValidator | root | filesystem + `.gitignore` | ERROR |
+| `HM-SEC-003` | SensitiveFileValidator | root | filesystem + git, `.gitignore` without git | ERROR |
 | `HM-SRC-001` | MergeConflictValidator | root | source files | ERROR |
-| `HM-SRC-002` | SystemOutValidator | root | `*.java` | WARNING |
-| `HM-SRC-003` | TodoCommentValidator | root | source files | INFO / WARNING |
+| `HM-SRC-002` | SystemOutValidator (opt-in) | root | `*.java` | WARNING |
+| `HM-SRC-003` | TodoCommentValidator (opt-in) | root | source files | INFO / WARNING |
 | `HM-BLD-001` | JavaVersionConsistencyValidator | module | effective model properties | WARNING / INFO |
 | `HM-BLD-002` | LargeFileValidator | root | filesystem | WARNING |
 | `HM-SCM-001` | ConventionalCommitValidator (opt-in) | root | `git log` | WARNING / INFO |
@@ -274,8 +278,8 @@ Two checks need the raw model, because the effective model hides the problem:
 
 Validators that walk the tree share `ValidatorFileUtils`:
 
-* `target`, `.git`, `.idea`, `.mvn` and `node_modules` are always skipped, plus anything in `additionalSkipDirectories`.
-* `src/test` at any depth is skipped by the secret, console-output and TODO scans, because test fixtures legitimately contain fake credentials and debug output.
+* `target`, `.git`, `.idea`, `.mvn` and `node_modules` are always skipped, plus anything in `additionalSkipDirectories`. The secret scan does read `.mvn`, because `jvm.config` and `maven.config` can hold credentials.
+* `src/test` at any depth is skipped by the secret, sensitive-file, console-output and TODO scans, because test fixtures legitimately contain fake credentials, certificates and debug output.
 * Files that can't be decoded as text (binaries) are skipped without an error.
 * Paths in findings are relative to the module root and always use `/`.
 
@@ -286,9 +290,12 @@ Validators that walk the tree share `ValidatorFileUtils`:
 ```text
 line
   |-- comment (//, #, *, <!--)?          --> skip
-  |-- placeholder (${, changeme, ...)?   --> skip
-  |-- regex pattern match?               --> ERROR HM-SEC-001, next line
-  |-- entropy enabled and not a lockfile?
+  |-- placeholder (${, $(, changeme, ...)? --> skip
+  |-- AWS key ID, bearer token, PEM key? --> ERROR HM-SEC-001, next line
+  |-- credential assignment?             --> ERROR HM-SEC-001, next line
+  |     config files: any value
+  |     code files:   string literals only, and not the name of a setting
+  |-- entropy enabled, not a lockfile, checksum, commit pin or image digest?
         take the value after the first '=' or ':'
         find base64 runs >= 20 chars with entropy >= threshold
         find hex runs    >= 20 chars with entropy >= threshold - 1.5
@@ -296,7 +303,17 @@ line
         any left?                        --> WARNING HM-SEC-002 (one per line)
 ```
 
+Code is treated differently because `token = parseToken(input)` looks like an assignment of a credential but can't be one. A PEM header in code counts only when a key body follows on the same or the next line, since code that reads keys mentions the header too.
+
 Regex matches are high-confidence and fail the build. Entropy is probabilistic (it can flag hashes or other random-looking values), so it stays at WARNING. Note that a 20-character string can never exceed log2(20) ≈ 4.32 bits/char, so short IDs such as AWS key IDs rely on the regex.
+
+## Sensitive Files
+
+`SensitiveFileValidator` collects candidates by name and then asks git about them (`GitFiles`). A tracked file is reported whatever `.gitignore` says, an ignored one is not reported, and an untracked one is reported because the next `git add` would commit it. If git can't answer, or the project sits in an ignored directory of another repository, the root `.gitignore` is matched directly.
+
+## SNAPSHOT Dependencies
+
+Modules of the same build are released together, so they are not reported. They are recognized by the full reactor (`getAllProjects`, which also covers `-pl`), or by having the project's own groupId and version, because the reactor has only one entry when Maven runs inside a module.
 
 ## Commit Validation
 

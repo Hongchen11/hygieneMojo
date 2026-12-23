@@ -9,6 +9,7 @@ import io.github.abhinandanjoshii.hygiene.model.ValidationContext;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 public final class SensitiveFileValidator implements HygieneValidator {
@@ -39,44 +40,49 @@ public final class SensitiveFileValidator implements HygieneValidator {
                 DEFAULT_SENSITIVE_EXTENSIONS, cfg.getAdditionalSensitiveExtensions());
 
         File root = context.getProjectRoot();
+        List<String> candidates = new ArrayList<>();
+        scanDirectory(root, root, sensitiveFilenames, sensitiveExtensions, candidates, context);
+        if (candidates.isEmpty()) return List.of();
+
+        Optional<GitFiles> git = GitFiles.of(root);
         List<String> gitignoreLines = ValidatorFileUtils.readGitignoreLines(root);
 
         List<Finding> findings = new ArrayList<>();
-        scanDirectory(root, root, gitignoreLines,
-                sensitiveFilenames, sensitiveExtensions, findings, context);
+        for (String path : candidates) {
+            String name = path.substring(path.lastIndexOf('/') + 1);
+            if (git.isPresent() && git.get().tracked().contains(path)) {
+                // .gitignore has no effect on a file that is already tracked
+                findings.add(finding(path, "Sensitive file is committed to git: " + path
+                        + " — run 'git rm --cached " + path + "', add it to .gitignore"
+                        + " and replace any credentials it contains."));
+            } else if (git.isPresent() ? git.get().untracked().contains(path)
+                    : !isGitignored(name, path, gitignoreLines)) {
+                findings.add(finding(path, "Sensitive file present and not excluded by .gitignore: " + path
+                        + " — add '" + name + "' to .gitignore."));
+            }
+        }
         return List.copyOf(findings);
     }
 
+    private Finding finding(String path, String message) {
+        return Finding.of(Severity.ERROR, getClass().getSimpleName(), message,
+                "HM-SEC-003", FindingLocation.file(path));
+    }
+
     private void scanDirectory(File projectRoot, File directory,
-                               List<String> gitignoreLines,
                                Set<String> filenames, Set<String> extensions,
-                               List<Finding> findings, ValidationContext context) {
+                               List<String> candidates, ValidationContext context) {
         File[] entries = directory.listFiles();
         if (entries == null) return;
 
         for (File entry : entries) {
             if (entry.isDirectory()) {
-                if (!ValidatorFileUtils.shouldSkipDirectory(entry, context)) {
-                    scanDirectory(projectRoot, entry, gitignoreLines,
-                            filenames, extensions, findings, context);
-                }
+                if (ValidatorFileUtils.shouldSkipDirectory(entry, context)) continue;
+                // tls tests need certificates and keys, they protect nothing
+                if (ValidatorFileUtils.isTestSourceDirectory(projectRoot, entry)) continue;
+                scanDirectory(projectRoot, entry, filenames, extensions, candidates, context);
             } else if (isSensitive(entry.getName(), filenames, extensions)) {
-                String relativePath = projectRoot.toPath()
-                        .relativize(entry.toPath())
-                        .toString()
-                        .replace(File.separatorChar, '/');
-
-                if (!isGitignored(entry.getName(), relativePath, gitignoreLines)) {
-                    findings.add(Finding.of(
-                            Severity.ERROR,
-                            getClass().getSimpleName(),
-                            "Sensitive file present and not excluded by .gitignore: "
-                                    + entry.getAbsolutePath()
-                                    + " — add '" + entry.getName() + "' to .gitignore.",
-                            "HM-SEC-003",
-                            FindingLocation.file(relativePath)
-                    ));
-                }
+                candidates.add(ValidatorFileUtils.relativePath(projectRoot, entry));
             }
         }
     }
@@ -90,6 +96,7 @@ public final class SensitiveFileValidator implements HygieneValidator {
         return false;
     }
 
+    // a rough reading of .gitignore, only used when git itself is not available
     static boolean isGitignored(String fileName, String relativePath,
                                 List<String> gitignoreLines) {
         for (String rawEntry : gitignoreLines) {

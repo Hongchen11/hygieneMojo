@@ -29,6 +29,8 @@ public class TodoCommentValidator implements HygieneValidator{
 
     @Override
     public List<Finding> validate(ValidationContext context) {
+        if (!context.getConfiguration().isCheckTodos()) return List.of();
+
         int threshold = context.getConfiguration().getTodoThreshold();
 
         Map<String, Integer> packageCounts = new LinkedHashMap<>();
