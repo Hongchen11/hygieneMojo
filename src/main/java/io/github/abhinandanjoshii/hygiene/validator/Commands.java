@@ -44,6 +44,14 @@ final class Commands {
         return builder;
     }
 
+    // null when the command fails or hangs
+    static String gitOutput(File dir, String... args) throws IOException, InterruptedException {
+        return run(git(dir, List.of(args)).redirectError(ProcessBuilder.Redirect.DISCARD), TIMEOUT)
+                .filter(r -> r.exitCode() == 0)
+                .map(Result::output)
+                .orElse(null);
+    }
+
     private static String read(Process process) {
         try {
             return new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
