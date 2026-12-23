@@ -28,6 +28,8 @@ public class SystemOutValidator implements HygieneValidator{
 
     @Override
     public List<Finding> validate(ValidationContext context) {
+        if (!context.getConfiguration().isCheckSystemOut()) return List.of();
+
         List<Finding> findings = new ArrayList<>();
         scanDirectory(context.getProjectRoot(), context.getProjectRoot(), findings, context);
         return List.copyOf(findings);

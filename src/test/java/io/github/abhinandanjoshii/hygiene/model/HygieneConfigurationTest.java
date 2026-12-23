@@ -3,6 +3,7 @@ package io.github.abhinandanjoshii.hygiene.model;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 
@@ -60,6 +61,16 @@ class HygieneConfigurationTest {
         assertThatThrownBy(() -> cfg.setCommitCheckCount(0)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> cfg.setEntropyThreshold(0)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> cfg.setEntropyThreshold(Double.NaN)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void disabledRulesAreNormalized() {
+        HygieneConfiguration cfg = new HygieneConfiguration();
+        cfg.setDisabledRules(Arrays.asList(" hm-sec-002", "ACME-1", "", null));
+        assertThat(cfg.getDisabledRules()).containsExactly("ACME-1", "HM-SEC-002");
+
+        cfg.setDisabledRules(null);
+        assertThat(cfg.getDisabledRules()).isEmpty();
     }
 
     @Test

@@ -42,10 +42,6 @@ It needs no accounts and has no runtime dependencies. It makes no network calls 
 
 ---
 
-> This README describes the `main` branch. The [supply chain checks](#supply-chain-checks), [baseline mode](#adopting-it-on-an-existing-project), [policy profiles](#policy-profiles) and [custom rules](#custom-rules) are part of 0.6.0, which is not released yet. The latest release is 0.5.0.
-
----
-
 ## Quick start
 
 Requires **Java 17+** and **Maven 3.6.3+**.
@@ -58,7 +54,7 @@ Add the plugin to your `pom.xml`:
         <plugin>
             <groupId>io.github.abhinandanjoshii</groupId>
             <artifactId>hygiene-maven-plugin</artifactId>
-            <version>0.5.0</version>
+            <version>0.6.0</version>
             <executions>
                 <execution>
                     <goals>
@@ -80,7 +76,7 @@ mvn hygiene:check
 Or try it on any project without touching the pom:
 
 ```bash
-mvn io.github.abhinandanjoshii:hygiene-maven-plugin:0.5.0:check
+mvn io.github.abhinandanjoshii:hygiene-maven-plugin:0.6.0:check
 ```
 
 Example output:
@@ -109,17 +105,17 @@ ERROR findings fail the build by default. WARNING findings are reported but don'
 | `HM-GOV-003` | GitignoreValidator | WARNING / INFO | `.gitignore` exists and covers build output, IDE files, `.env`, keys |
 | `HM-GOV-004` | SbomExistenceValidator | WARNING | the build output contains an SBOM (opt-in) |
 | `HM-GOV-005` | SbomExistenceValidator | WARNING | the SBOM is readable and lists components (opt-in) |
-| `HM-DEP-001` | SnapshotDependencyValidator | ERROR | no `-SNAPSHOT` dependencies |
+| `HM-DEP-001` | SnapshotDependencyValidator | ERROR | no `-SNAPSHOT` dependencies, except modules of the same build |
 | `HM-DEP-002` | DependencyVersionPinningValidator | ERROR | no version ranges like `[1.0,2.0)` |
 | `HM-DEP-003` | DependencyVersionPinningValidator | WARNING | test libraries (JUnit, Mockito, AssertJ...) are not in compile scope |
 | `HM-DEP-004` | DuplicateDependencyValidator | WARNING | no dependency is declared twice in `<dependencies>` or `<dependencyManagement>` |
 | `HM-DEP-005` | PluginVersionPinningValidator | WARNING / INFO | build plugins declare a version (INFO when Maven itself supplies it) |
-| `HM-SEC-001` | HardcodedSecretValidator | ERROR | passwords, API keys, tokens, AWS key IDs, PEM private key headers |
+| `HM-SEC-001` | HardcodedSecretValidator | ERROR | passwords, API keys, tokens, AWS key IDs, PEM private keys |
 | `HM-SEC-002` | HardcodedSecretValidator | WARNING | high-entropy assigned values that look like secrets |
-| `HM-SEC-003` | SensitiveFileValidator | ERROR | `.env`, keystores, `*.pem` and similar files are excluded by `.gitignore` |
+| `HM-SEC-003` | SensitiveFileValidator | ERROR | `.env`, keystores, `*.pem` and similar files are not committed and are excluded by `.gitignore` |
 | `HM-SRC-001` | MergeConflictValidator | ERROR | no unresolved `<<<<<<<` / `>>>>>>>` conflict blocks |
-| `HM-SRC-002` | SystemOutValidator | WARNING | no `System.out` / `System.err` / `printStackTrace()` in main sources |
-| `HM-SRC-003` | TodoCommentValidator | INFO / WARNING | TODO/FIXME/HACK count, WARNING above `todoThreshold` |
+| `HM-SRC-002` | SystemOutValidator | WARNING | no `System.out` / `System.err` / `printStackTrace()` in main sources (opt-in) |
+| `HM-SRC-003` | TodoCommentValidator | INFO / WARNING | TODO/FIXME/HACK count, WARNING above `todoThreshold` (opt-in) |
 | `HM-BLD-001` | JavaVersionConsistencyValidator | WARNING | `maven.compiler.source/target/release` and `java.version` agree |
 | `HM-BLD-002` | LargeFileValidator | WARNING | no files above `maxFileSizeMb` |
 | `HM-SCM-001` | ConventionalCommitValidator | WARNING | recent commits follow [Conventional Commits](https://www.conventionalcommits.org) (opt-in) |
@@ -132,8 +128,10 @@ ERROR findings fail the build by default. WARNING findings are reported but don'
 A few things worth knowing:
 
 - **Secrets are never printed.** Findings report the file and line only.
-- **Test code is treated differently.** `src/test` is skipped by the secret, console-output and TODO checks, because fixtures legitimately contain fake credentials and debug output.
-- **Secret detection has two passes.** Regex patterns catch known credential shapes and fail the build. Values that slip past the regexes are checked for Shannon entropy and reported as WARNING, because entropy is probabilistic. Placeholders (`${DB_PASS}`, `changeme`, `System.getenv(...)`), comments, character-set constants and npm lockfiles are ignored.
+- **Test code is treated differently.** `src/test` is skipped by the secret, sensitive-file, console-output and TODO checks, because fixtures legitimately contain fake credentials, test certificates and debug output.
+- **Secret detection has two passes.** Regex patterns catch known credential shapes and fail the build. Values that slip past the regexes are checked for Shannon entropy and reported as WARNING, because entropy is probabilistic. Placeholders (`${DB_PASS}`, `changeme`, `System.getenv(...)`), comments, character-set constants, npm lockfiles, checksums and pinned commits or image digests are ignored.
+- **In code, only string literals count as secrets.** `password = request.getParameter("p")` is fine, `password = "hunter2"` is not. A literal that only names a setting, such as `PASSWORD = "db.password"`, is ignored too. Config files, shell scripts, Dockerfiles and `.mvn` are checked for any value.
+- **Git decides what is ignored.** A `.env` that is already committed is reported even when `.gitignore` lists it, because `.gitignore` has no effect on tracked files. Without git, the root `.gitignore` is read directly.
 - **Duplicate and plugin-version checks read your actual `pom.xml`.** Maven's effective model already hides both problems, so these checks look at what you wrote.
 
 ---
@@ -145,6 +143,7 @@ Every setting can go in the pom or on the command line as `-Dhygiene.<name>`:
 ```bash
 mvn verify -Dhygiene.failOnWarning=true
 mvn verify -Dhygiene.validateCommits=true -Dhygiene.commitCheckCount=50
+mvn verify -Dhygiene.disabledRules=HM-GOV-003,HM-SEC-002
 mvn verify -Dhygiene.skip=true
 ```
 
@@ -153,6 +152,7 @@ mvn verify -Dhygiene.skip=true
     <failOnError>true</failOnError>
     <failOnWarning>false</failOnWarning>
     <maxFileSizeMb>10</maxFileSizeMb>
+    <checkTodos>true</checkTodos>
     <todoThreshold>20</todoThreshold>
     <entropyThreshold>4.5</entropyThreshold>
     <validateCommits>true</validateCommits>
@@ -173,11 +173,14 @@ mvn verify -Dhygiene.skip=true
 | Parameter | Property | Default | Description |
 |-----------|----------|---------|-------------|
 | `skip` | `hygiene.skip` | `false` | skip all checks |
+| `disabledRules` | `hygiene.disabledRules` | | rule IDs to turn off, custom rules included |
 | `failOnError` | `hygiene.failOnError` | `true` | fail the build on any ERROR finding |
 | `failOnWarning` | `hygiene.failOnWarning` | `false` | also fail on WARNING findings |
 | `generateReport` | `hygiene.generateReport` | `true` | write `target/hygiene-report.json` |
 | `generateSarif` | `hygiene.generateSarif` | `true` | write `target/hygiene-report.sarif` |
 | `maxFileSizeMb` | `hygiene.maxFileSizeMb` | `10` | large-file threshold |
+| `checkSystemOut` | `hygiene.checkSystemOut` | `false` | report console output in main sources |
+| `checkTodos` | `hygiene.checkTodos` | `false` | count TODO comments |
 | `todoThreshold` | `hygiene.todoThreshold` | `20` | TODO count before INFO becomes WARNING |
 | `entropyDetection` | `hygiene.entropyDetection` | `true` | enable the entropy pass of secret detection |
 | `entropyThreshold` | `hygiene.entropyThreshold` | `4.5` | bits/char for base64 values (hex uses this minus 1.5) |
@@ -200,7 +203,7 @@ mvn verify -Dhygiene.skip=true
 | `additionalScannedExtensions` | | | extra extensions for the secret and merge-conflict scans |
 | `additionalSensitiveFilenames` | | | extra filenames treated as sensitive |
 | `additionalSensitiveExtensions` | | | extra extensions treated as sensitive |
-| `additionalSkipDirectories` | | | extra directory names to skip (`target`, `.git`, `.idea`, `.mvn`, `node_modules` are always skipped) |
+| `additionalSkipDirectories` | | | extra directory names to skip (`target`, `.git`, `.idea`, `.mvn`, `node_modules` are always skipped, except that `.mvn` is scanned for secrets unless you list it here) |
 | `additionalRequiredGitignorePatterns` | | | extra patterns `.gitignore` must contain |
 
 ---
@@ -420,61 +423,13 @@ It is built on a few principles:
 
 ## Contributing
 
-Contributions of all sizes are welcome: bug reports, false-positive reports, new rules, docs fixes.
-
-### Reporting bugs and false positives
-
-[Open an issue](https://github.com/abhinandanjoshii/hygieneMojo/issues/new) with:
-
-- the rule ID (for example `HM-SEC-002`) and the message you got;
-- a minimal snippet or pom that reproduces it, **with any real secrets removed**;
-- your Maven version (`mvn -v`) and Java version.
-
-Ideas for new checks are welcome as issues too. Describe the failure pattern you want to catch and why it should break (or warn in) a build.
-
-### Development setup
-
-You need JDK 17 or newer and Maven 3.6.3 or newer.
-
-```bash
-git clone https://github.com/abhinandanjoshii/hygieneMojo.git
-cd hygieneMojo
-mvn verify
-```
-
-`mvn verify` runs the unit tests, the integration tests in `src/it` (real Maven builds of fixture projects), and writes a coverage report to `target/site/jacoco/index.html`.
-
-To try your local build on another project:
-
-```bash
-mvn install -DskipTests
-cd ../some-other-project
-mvn io.github.abhinandanjoshii:hygiene-maven-plugin:0.6.0-SNAPSHOT:check
-```
-
-### Adding a validator
-
-[ARCHITECTURE.md](ARCHITECTURE.md) explains the design, with a step-by-step checklist. In short:
-
-1. Implement `HygieneValidator` in the `validator` package and give every finding a rule ID and, where possible, a file location.
-2. Register it in `HygieneMojo.buildValidators()` and add its rule to the catalog in `SarifReportWriter`.
-3. Add a unit test next to the existing `*ValidatorTest` classes.
-4. Add the rule to the tables in this README and in ARCHITECTURE.md.
-
-### Pull requests
-
-- Branch from `main` and open a PR. Direct pushes to `main` are blocked.
-- Keep PRs focused on one change, and include tests for any behaviour change.
-- `mvn verify` must pass. CI runs it on JDK 17 and 21, and also runs the plugin against this repository.
-- Commit messages follow [Conventional Commits](https://www.conventionalcommits.org) (`feat:`, `fix:`, `docs:`, `test:`...).
-- Add a line to the `Unreleased` section of [CHANGELOG.md](CHANGELOG.md) for user-facing changes.
-- Only comment where the reason isn't obvious from the code.
+Contributions of all sizes are welcome: bug reports, false-positive reports, new rules, docs fixes. [CONTRIBUTING.md](CONTRIBUTING.md) covers the development setup, how to add a rule and the checks a pull request has to pass.
 
 ---
 
 ## Security
 
-If you find a security problem in HygieneMojo itself, please **do not open a public issue**. Report it privately through [GitHub's vulnerability reporting](https://github.com/abhinandanjoshii/hygieneMojo/security/advisories/new) (**Security → Report a vulnerability**).
+If you find a security problem in HygieneMojo itself, please **do not open a public issue**. Report it privately, as described in [SECURITY.md](SECURITY.md), through [GitHub's vulnerability reporting](https://github.com/abhinandanjoshii/hygieneMojo/security/advisories/new) (**Security → Report a vulnerability**).
 
 If HygieneMojo flags a real credential in your repository, rotate that credential. Deleting the line is not enough, because the secret stays in git history.
 
@@ -485,7 +440,7 @@ If HygieneMojo flags a real credential in your repository, rotate that credentia
 * organization-wide policy packs
 * license and vulnerability checks for transitive dependencies
 * release artifact governance
-* per-rule severity overrides and suppressions
+* per-rule severity overrides and suppressions for single findings
 * a Gradle port
 
 [CHANGELOG.md](CHANGELOG.md) lists what shipped in each release. Discussion and help on any roadmap item is welcome in the issues.

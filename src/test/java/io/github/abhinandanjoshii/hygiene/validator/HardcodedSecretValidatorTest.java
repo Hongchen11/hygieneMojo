@@ -5,6 +5,8 @@ import io.github.abhinandanjoshii.hygiene.model.HygieneConfiguration;
 import io.github.abhinandanjoshii.hygiene.model.Severity;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.nio.file.Path;
 import java.util.List;
@@ -160,6 +162,124 @@ class HardcodedSecretValidatorTest {
 
         assertThat(validator.validate(context(root))).singleElement()
                 .satisfies(f -> assertThat(f.ruleId()).isEqualTo("HM-SEC-002"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "String token = parseToken(pattern, indexRef);",
+            "String password = request.getParameter(\"password\");",
+            "this.clientSecret = clientSecret;",
+            "TypeToken<?> typeToken = TypeToken.get(type);",
+            "for (TypeToken<?> typeToken : allTokens) {",
+            ".transform(TypeToken::getRawType)",
+            "sb.append(\", password=\").append(password);",
+            "String url = \"SELECT 1 WHERE password=:password\";",
+            "String sql = \"UPDATE t SET lease_token=lease_token+1, lease_expire_at=?\";",
+            "char quote = '\"'; String token = nextToken(quote);",
+            "boolean pkcs1 = text.contains(\"-----BEGIN RSA PRIVATE KEY-----\");"
+    })
+    void codeThatHandlesCredentialsIsNotASecret(String line) throws Exception {
+        write(root, "src/main/java/A.java", line + "\n");
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "static final String PASSWORD = \"password\";",
+            "static final String SOCKS_PASSWORD = \"java.net.socks.password\";",
+            "static final String CLIENT_SECRET = \"client-secret\";",
+            "static final String TLS_PWD = \".tls.certPrivateKeyPassword\";",
+            "static final String ENV_API_KEY = \"OPENAI_API_KEY\";",
+            "static final String AUTH_DISABLED_TOKEN = \"AUTH_DISABLED\";"
+    })
+    void namesOfSettingsAreNotSecrets(String line) throws Exception {
+        write(root, "src/main/java/A.java", line + "\n");
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "String password = \"hunter2hunter2\";",
+            "private static final String DB_PASSWORD = \"Tr0ub4dor&3\";",
+            "@Login(user = \"sa\", password = \"hunter2hunter2\")",
+            "String url = \"jdbc:mysql://db/app?user=sa&password=hunter2hunter2\";",
+            "char quote = '\"'; String token = \"s3cr3t-t0ken-value\";"
+    })
+    void literalCredentialInCodeIsError(String line) throws Exception {
+        write(root, "src/main/java/A.java", line + "\n");
+
+        assertThat(validator.validate(context(root))).singleElement()
+                .satisfies(f -> assertThat(f.ruleId()).isEqualTo("HM-SEC-001"));
+    }
+
+    @Test
+    void literalCredentialInTextBlockIsError() throws Exception {
+        write(root, "src/main/java/A.java",
+                "String p = \"\"\"\n  user=sa\n  password=hunter2hunter2\n  \"\"\";\nString token = nextToken();\n");
+
+        assertThat(validator.validate(context(root))).singleElement()
+                .satisfies(f -> assertThat(f.location().startLine()).isEqualTo(3));
+    }
+
+    @Test
+    void privateKeyInCodeIsErrorWhenItHasABody() throws Exception {
+        write(root, "src/main/java/A.java", "String key = \"-----BEGIN PRIVATE KEY-----\\n\"\n    + \""
+                + "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcw" + "ggSjAgEAAoIBAQ" + "\";\n");
+
+        assertThat(validator.validate(context(root)))
+                .filteredOn(f -> f.ruleId().equals("HM-SEC-001")).singleElement()
+                .satisfies(f -> assertThat(f.location().startLine()).isEqualTo(1));
+    }
+
+    @Test
+    void settingNameIsStillAValueInConfigFiles() throws Exception {
+        write(root, "application.yml", "jwt:\n  secret: mall-admin-secret\n");
+
+        assertThat(validator.validate(context(root))).hasSize(1);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Dockerfile", "Dockerfile.dev", "docker/api.Dockerfile", "deploy.sh", ".mvn/jvm.config",
+            ".mvn/settings.xml"})
+    void buildAndDeployFilesAreScanned(String path) throws Exception {
+        write(root, path, "KEY=AKIA" + "QWERTYUIOPASDFGH\n");
+
+        assertThat(validator.validate(context(root))).singleElement()
+                .satisfies(f -> assertThat(f.location().filePath()).isEqualTo(path));
+    }
+
+    @Test
+    void mavenDirectoryCanBeSkipped() throws Exception {
+        write(root, ".mvn/jvm.config", "-Dtoken=s3cr3t-t0ken-value\n");
+        HygieneConfiguration cfg = new HygieneConfiguration();
+        cfg.setAdditionalSkipDirectories(List.of(".mvn"));
+
+        assertThat(validator.validate(context(root))).hasSize(1);
+        assertThat(validator.validate(context(root, cfg))).isEmpty();
+    }
+
+    @Test
+    void valuesProducedAtRunTimeAreNotSecrets() throws Exception {
+        write(root, "deploy.sh", String.join("\n",
+                "PASSWORD=\"it-$(openssl rand -hex 16)\"",
+                "TOKEN=`cat /run/secrets/token`",
+                "PASSWORD=$1",
+                "echo \"usage: deploy --password=<password>\"") + "\n");
+        write(root, "pom.xml", "<replace token=\"javax.servlet\" value=\"jakarta.servlet\">\n");
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @Test
+    void pinsAndChecksumsAreNotHighEntropySecrets() throws Exception {
+        String hex = EntropyUtilsTest.HEX_40;
+        write(root, ".github/workflows/ci.yml", "      - uses: actions/checkout@" + hex + " # v6\n");
+        write(root, "Dockerfile", "ARG BASE=eclipse-temurin@sha256:" + hex + hex.substring(0, 24) + "\n");
+        write(root, ".mvn/wrapper/maven-wrapper.properties", "distributionSha256Sum=" + hex + "\n");
+
+        assertThat(validator.validate(context(root))).isEmpty();
     }
 
     @Test

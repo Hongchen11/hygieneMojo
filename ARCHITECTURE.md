@@ -66,7 +66,7 @@ HygieneMojo aims to detect these issues early and provide clear, actionable feed
 * **Validators are pure.** A validator reads the project and returns findings. It never logs, never mutates shared state, and never decides the build outcome.
 * **Run everything, then decide.** Every enabled validator runs before the build result is determined, so one execution shows every problem.
 * **No runtime dependencies.** The plugin ships with nothing beyond the Maven APIs (all `provided`). JSON and SARIF are written by hand.
-* **Local and deterministic by default.** No telemetry, and no network calls unless `checkVulnerabilities` is on. The only external process is `git`, and only for commit validation and baseline mode.
+* **Local and deterministic by default.** No telemetry, and no network calls unless `checkVulnerabilities` is on. The only external process is `git`, for commit validation, baseline mode and to find out which sensitive files are committed or ignored.
 * **Never echo secrets.** Secret findings report the file and line, never the value.
 
 ---
@@ -98,6 +98,9 @@ For each registered HygieneValidator
     v
 For each HygieneRule found by ServiceLoader   (enableSpiRules)
     |-- same scope and exception handling
+    |
+    v
+Drop findings of disabled rules     (disabledRules)
     |
     v
 Baseline filter: drop findings in unchanged files   (baseline)
@@ -152,6 +155,7 @@ io.github.abhinandanjoshii.hygiene
     ├── LicenseNames                pom license names and urls to SPDX ids
     ├── OsvClient                   OSV.dev batch query and vulnerability lookup
     ├── GitDiff                     files changed since a baseline branch
+    ├── GitFiles                    tracked and untracked files, for the sensitive file check
     └── EntropyUtils                Shannon entropy for secret detection
 ```
 
@@ -237,10 +241,10 @@ Each validator handles exactly one policy concern and returns an immutable list 
 | `HM-DEP-005` | PluginVersionPinningValidator | module | raw + effective model | WARNING / INFO |
 | `HM-SEC-001` | HardcodedSecretValidator (regex) | root | source files | ERROR |
 | `HM-SEC-002` | HardcodedSecretValidator (entropy) | root | source files | WARNING |
-| `HM-SEC-003` | SensitiveFileValidator | root | filesystem + `.gitignore` | ERROR |
+| `HM-SEC-003` | SensitiveFileValidator | root | filesystem + git, `.gitignore` without git | ERROR |
 | `HM-SRC-001` | MergeConflictValidator | root | source files | ERROR |
-| `HM-SRC-002` | SystemOutValidator | root | `*.java` | WARNING |
-| `HM-SRC-003` | TodoCommentValidator | root | source files | INFO / WARNING |
+| `HM-SRC-002` | SystemOutValidator (opt-in) | root | `*.java` | WARNING |
+| `HM-SRC-003` | TodoCommentValidator (opt-in) | root | source files | INFO / WARNING |
 | `HM-BLD-001` | JavaVersionConsistencyValidator | module | effective model properties | WARNING / INFO |
 | `HM-BLD-002` | LargeFileValidator | root | filesystem | WARNING |
 | `HM-SCM-001` | ConventionalCommitValidator (opt-in) | root | `git log` | WARNING / INFO |
@@ -274,8 +278,8 @@ Two checks need the raw model, because the effective model hides the problem:
 
 Validators that walk the tree share `ValidatorFileUtils`:
 
-* `target`, `.git`, `.idea`, `.mvn` and `node_modules` are always skipped, plus anything in `additionalSkipDirectories`.
-* `src/test` at any depth is skipped by the secret, console-output and TODO scans, because test fixtures legitimately contain fake credentials and debug output.
+* `target`, `.git`, `.idea`, `.mvn` and `node_modules` are always skipped, plus anything in `additionalSkipDirectories`. The secret scan does read `.mvn`, because `jvm.config` and `maven.config` can hold credentials.
+* `src/test` at any depth is skipped by the secret, sensitive-file, console-output and TODO scans, because test fixtures legitimately contain fake credentials, certificates and debug output.
 * Files that can't be decoded as text (binaries) are skipped without an error.
 * Paths in findings are relative to the module root and always use `/`.
 
@@ -286,9 +290,12 @@ Validators that walk the tree share `ValidatorFileUtils`:
 ```text
 line
   |-- comment (//, #, *, <!--)?          --> skip
-  |-- placeholder (${, changeme, ...)?   --> skip
-  |-- regex pattern match?               --> ERROR HM-SEC-001, next line
-  |-- entropy enabled and not a lockfile?
+  |-- placeholder (${, $(, changeme, ...)? --> skip
+  |-- AWS key ID, bearer token, PEM key? --> ERROR HM-SEC-001, next line
+  |-- credential assignment?             --> ERROR HM-SEC-001, next line
+  |     config files: any value
+  |     code files:   string literals only, and not the name of a setting
+  |-- entropy enabled, not a lockfile, checksum, commit pin or image digest?
         take the value after the first '=' or ':'
         find base64 runs >= 20 chars with entropy >= threshold
         find hex runs    >= 20 chars with entropy >= threshold - 1.5
@@ -296,7 +303,17 @@ line
         any left?                        --> WARNING HM-SEC-002 (one per line)
 ```
 
+Code is treated differently because `token = parseToken(input)` looks like an assignment of a credential but can't be one. A PEM header in code counts only when a key body follows on the same or the next line, since code that reads keys mentions the header too.
+
 Regex matches are high-confidence and fail the build. Entropy is probabilistic (it can flag hashes or other random-looking values), so it stays at WARNING. Note that a 20-character string can never exceed log2(20) ≈ 4.32 bits/char, so short IDs such as AWS key IDs rely on the regex.
+
+## Sensitive Files
+
+`SensitiveFileValidator` collects candidates by name and then asks git about them (`GitFiles`). A tracked file is reported whatever `.gitignore` says, an ignored one is not reported, and an untracked one is reported because the next `git add` would commit it. If git can't answer, or the project sits in an ignored directory of another repository, the root `.gitignore` is matched directly.
+
+## SNAPSHOT Dependencies
+
+Modules of the same build are released together, so they are not reported. They are recognized by the full reactor (`getAllProjects`, which also covers `-pl`), or by having the project's own groupId and version, because the reactor has only one entry when Maven runs inside a module.
 
 ## Commit Validation
 
@@ -501,8 +518,10 @@ mvn verify    # unit tests + integration tests + coverage
 
 # Build and Release
 
-* Java 17 baseline (`maven.compiler.release=17`), Maven 3.6.3+.
-* CI (`.github/workflows/ci.yml`) runs `mvn clean install` on JDK 17 and 21. It then runs the self-check with license validation, runs an informational vulnerability check, uploads coverage to Codecov, and uploads the SARIF report to Code Scanning.
+* Java 17 baseline (`maven.compiler.release=17`), Maven 3.6.3+ to use the plugin, Maven 3.9+ to build it.
+* CI (`.github/workflows/ci.yml`) runs on every pull request and on `main`. It runs `mvn clean verify` on JDK 17, 21 and 25, and on Windows, the integration builds with Maven 3.6.3, the self-check with license validation, an informational vulnerability check, a release build without signing, a commit message check and a dependency review. The SARIF report goes to Code Scanning. `CI passed` sums up all jobs, so it is the only one the branch ruleset needs to require.
+* `mvn verify` fails when line coverage drops below 90%.
+* CodeQL (`.github/workflows/codeql.yml`) scans the Java code and the workflows. Dependabot opens weekly update PRs for Maven dependencies and GitHub Actions. The labeler sets `bug`, `enhancement` or `documentation` from the branch name and the changed files.
 * Source and javadoc jars, GPG signing and Central publishing are in the `release` profile, so normal builds need no signing key:
 
 ```bash
@@ -516,7 +535,9 @@ mvn clean deploy -P release
 ```text
 hygieneMojo
 │
-├── .github/workflows/ci.yml
+├── .github
+│   ├── ISSUE_TEMPLATE
+│   └── workflows
 ├── src
 │   ├── main/java/io/github/abhinandanjoshii/hygiene
 │   │   ├── model
@@ -532,7 +553,10 @@ hygieneMojo
 │       ├── multi-module
 │       └── settings.xml
 │
+├── CODE_OF_CONDUCT.md
+├── CONTRIBUTING.md
 ├── README.md
+├── SECURITY.md
 ├── CHANGELOG.md
 ├── ARCHITECTURE.md
 ├── LICENSE
@@ -550,7 +574,7 @@ hygieneMojo
 | 0.3 | Interface-based validator pipeline, `Finding` and `Severity` model, configuration |
 | 0.4 | `System.out`, TODO, Java version and dependency pinning validators, JSON report |
 | 0.5 | Rule IDs and locations, SARIF, duplicate dependency, plugin version and commit validators, entropy detection, multi-module support, tests and CI |
-| 0.6 (in development) | Custom rules, license, vulnerability and SBOM checks, baseline mode, policy profiles |
+| 0.6 | Custom rules, license, vulnerability and SBOM checks, baseline mode, policy profiles |
 
 See [CHANGELOG.md](CHANGELOG.md) for details.
 

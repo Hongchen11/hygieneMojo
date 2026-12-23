@@ -60,7 +60,7 @@ class HygieneMojoTest {
         for (String list : new String[]{"additionalScannedExtensions", "additionalSensitiveFilenames",
                 "additionalSensitiveExtensions", "readmeCandidates", "licenseCandidates",
                 "additionalSkipDirectories", "additionalRequiredGitignorePatterns", "allowedCommitTypes",
-                "allowedLicenses", "deniedLicenses"}) {
+                "allowedLicenses", "deniedLicenses", "disabledRules"}) {
             set(list, new ArrayList<String>());
         }
     }
@@ -205,6 +205,7 @@ class HygieneMojoTest {
         TestGit.commitAll(root);
         TestGit.git(root, "switch", "-q", "-c", "feature");
         set("baseline", true);
+        set("checkSystemOut", true);
     }
 
     private String report() throws Exception {
@@ -267,6 +268,32 @@ class HygieneMojoTest {
         set("profile", "RELAXED");
         project.getModel().addDependency(dependency("com.example", "lib", "1.0-SNAPSHOT"));
         assertThatCode(mojo::execute).doesNotThrowAnyException();
+    }
+
+    @Test
+    void disabledRulesAreNotReportedAndDoNotFailTheBuild() throws Exception {
+        cleanProject();
+        project.getModel().addDependency(dependency("com.example", "lib", "1.0-SNAPSHOT"));
+        project.getModel().addDependency(dependency("com.example", "range", "[1,2)"));
+        set("disabledRules", List.of("hm-dep-001"));
+
+        assertThatThrownBy(mojo::execute).isInstanceOf(MojoFailureException.class);
+        assertThat(report()).contains("HM-DEP-002").doesNotContain("HM-DEP-001");
+
+        set("disabledRules", List.of("HM-DEP-001", "HM-DEP-002"));
+        assertThatCode(mojo::execute).doesNotThrowAnyException();
+    }
+
+    @Test
+    void customRulesCanBeDisabledById() throws Exception {
+        cleanProject();
+        project.getProperties().setProperty(MarkerRule.PROPERTY, "report");
+        set("enableSpiRules", true);
+        set("disabledRules", List.of("TEST-001"));
+
+        mojo.execute();
+
+        assertThat(report()).contains("TEST-002").doesNotContain("TEST-001");
     }
 
     @Test

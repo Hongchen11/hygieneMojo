@@ -4,7 +4,9 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
+import java.util.TreeSet;
 
 public final class HygieneConfiguration {
     private List<String> additionalScannedExtensions        = new ArrayList<>();
@@ -30,6 +32,9 @@ public final class HygieneConfiguration {
     private String baselineBranch = "main";
     private PolicyProfile profile = PolicyProfile.DEFAULT;
     private boolean validateSbom = false;
+    private boolean checkSystemOut = false;
+    private boolean checkTodos = false;
+    private Set<String> disabledRules = Set.of();
 
     public List<String> getAdditionalScannedExtensions() {
         return Collections.unmodifiableList(additionalScannedExtensions);
@@ -218,6 +223,37 @@ public final class HygieneConfiguration {
 
     public void setValidateSbom(boolean v) {
         this.validateSbom = v;
+    }
+
+    public boolean isCheckSystemOut() {
+        return checkSystemOut;
+    }
+
+    public void setCheckSystemOut(boolean v) {
+        this.checkSystemOut = v;
+    }
+
+    public boolean isCheckTodos() {
+        return checkTodos;
+    }
+
+    public void setCheckTodos(boolean v) {
+        this.checkTodos = v;
+    }
+
+    // upper case, sorted
+    public Set<String> getDisabledRules() {
+        return disabledRules;
+    }
+
+    public void setDisabledRules(List<String> v) {
+        Set<String> ids = new TreeSet<>();
+        if (v != null) {
+            for (String id : v) {
+                if (id != null && !id.isBlank()) ids.add(id.strip().toUpperCase(Locale.ROOT));
+            }
+        }
+        this.disabledRules = Collections.unmodifiableSet(ids);
     }
 
     public static Set<String> merge(Set<String> defaults, List<String> additional) {
