@@ -21,6 +21,7 @@ import io.github.abhinandanjoshii.hygiene.validator.FileExistenceValidator;
 import io.github.abhinandanjoshii.hygiene.validator.GitDiff;
 import io.github.abhinandanjoshii.hygiene.validator.GitignoreValidator;
 import io.github.abhinandanjoshii.hygiene.validator.HardcodedSecretValidator;
+import io.github.abhinandanjoshii.hygiene.validator.HiddenCharacterValidator;
 import io.github.abhinandanjoshii.hygiene.validator.HygieneValidator;
 import io.github.abhinandanjoshii.hygiene.validator.JavaVersionConsistencyValidator;
 import io.github.abhinandanjoshii.hygiene.validator.LargeFileValidator;
@@ -68,7 +69,7 @@ public class HygieneMojo extends AbstractMojo {
     // the findings of these depend on nothing but the line they point at. a pom finding can be caused
     // by a change somewhere else, a property for example, so those count for the whole file
     private static final Set<String> LINE_RULES = Set.of(
-            "HM-SEC-001", "HM-SEC-002", "HM-SRC-001", "HM-SRC-002");
+            "HM-SEC-001", "HM-SEC-002", "HM-SRC-001", "HM-SRC-002", "HM-SRC-004");
 
     // a vulnerability can be published against a pom nobody touched, the others compare with the branch themselves
     private static final Set<String> NOT_BASELINED = Set.of(
@@ -352,7 +353,8 @@ public class HygieneMojo extends AbstractMojo {
                 new VulnerabilityCheckValidator(),
                 new SbomExistenceValidator(),
                 new CommitHistoryValidator(),
-                new MigrationValidator()
+                new MigrationValidator(),
+                new HiddenCharacterValidator()
         );
     }
 

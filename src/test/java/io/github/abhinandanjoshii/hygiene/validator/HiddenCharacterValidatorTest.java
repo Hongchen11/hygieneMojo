@@ -1,0 +1,111 @@
+package io.github.abhinandanjoshii.hygiene.validator;
+
+import io.github.abhinandanjoshii.hygiene.model.Finding;
+import io.github.abhinandanjoshii.hygiene.model.FindingLocation;
+import io.github.abhinandanjoshii.hygiene.model.Severity;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import java.nio.file.Path;
+import java.util.List;
+
+import static io.github.abhinandanjoshii.hygiene.TestProjects.context;
+import static io.github.abhinandanjoshii.hygiene.TestProjects.write;
+import static org.assertj.core.api.Assertions.assertThat;
+
+// the characters are written as escapes, so that this file does not contain them
+class HiddenCharacterValidatorTest {
+
+    private static final String OVERRIDE = "\u202E";
+    private static final String TAG_A = new String(Character.toChars(0xE0041));
+    private static final String SELECTOR = new String(Character.toChars(0xE0110));
+
+    @TempDir
+    Path root;
+
+    private List<Finding> run() {
+        return new HiddenCharacterValidator().validate(context(root));
+    }
+
+    @Test
+    void directionOverrideInCodeIsError() throws Exception {
+        write(root, "src/main/java/A.java", "class A {\n  // " + OVERRIDE + " } \u2066if (admin)\n}\n");
+
+        assertThat(run()).singleElement().satisfies(f -> {
+            assertThat(f.severity()).isEqualTo(Severity.ERROR);
+            assertThat(f.ruleId()).isEqualTo("HM-SRC-004");
+            assertThat(f.message()).contains("U+202E RIGHT-TO-LEFT OVERRIDE", "U+2066 LEFT-TO-RIGHT ISOLATE")
+                    .doesNotContain(OVERRIDE);
+            assertThat(f.location()).isEqualTo(FindingLocation.at("src/main/java/A.java", 2));
+        });
+    }
+
+    @ParameterizedTest
+    @CsvSource({"messages_ar.properties, WARNING", "README.md, WARNING", "AGENTS.md, ERROR", "pom.xml, ERROR",
+            ".cursor/rules/java.mdc, ERROR", ".github/copilot-instructions.md, ERROR", ".mcp.json, ERROR",
+            ".github/workflows/ci.yml, ERROR", "Dockerfile, ERROR"})
+    void directionOverrideCanBelongToTextButNotToInstructions(String file, Severity expected) throws Exception {
+        write(root, file, "text " + OVERRIDE + "\n");
+
+        assertThat(run()).extracting(Finding::severity).containsExactly(expected);
+    }
+
+    @Test
+    void disguisedTextIsErrorEverywhere() throws Exception {
+        write(root, "a.md", "hello" + TAG_A + TAG_A + "\n");
+        write(root, "b.txt", "hello" + SELECTOR + SELECTOR + "\n");
+
+        assertThat(run()).hasSize(2).allSatisfy(f -> assertThat(f.severity()).isEqualTo(Severity.ERROR));
+    }
+
+    @Test
+    void bundledScriptsAreSearchedForDisguisedTextOnly() throws Exception {
+        String padding = "f();".repeat(200);
+        write(root, "bundle.js", padding + "/[" + OVERRIDE + "\u200B]/\n");
+        assertThat(run()).isEmpty();
+
+        write(root, "bundle.js", padding + SELECTOR + SELECTOR + "\n");
+        assertThat(run()).hasSize(1);
+    }
+
+    @Test
+    void blanksAreWarnings() throws Exception {
+        write(root, "A.java", "class A { int a\u200B = 1; }\nclass \u3164 {}\n x\uFEFF\n");
+
+        assertThat(run()).hasSize(3).allSatisfy(f -> assertThat(f.severity()).isEqualTo(Severity.WARNING));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "\uFEFFclass A {}",
+            "family \uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 and heart \u2764\uFE0F",
+            "warning \u26A0\uFE0F\uFE0F with the selector twice",
+            "\u0645\u06CC\u200C\u062E\u0648\u0627\u0647\u0645",
+            "String s = \"\\u202E\";"
+    })
+    void ordinaryTextPasses(String line) throws Exception {
+        write(root, "A.java", line + "\n");
+
+        assertThat(run()).isEmpty();
+    }
+
+    @Test
+    void flagOfScotlandPasses() throws Exception {
+        StringBuilder flag = new StringBuilder().appendCodePoint(0x1F3F4);
+        for (char c : "gbsct".toCharArray()) flag.appendCodePoint(0xE0000 + c);
+        write(root, "README.md", flag.appendCodePoint(0xE007F) + " made in Scotland\n");
+
+        assertThat(run()).isEmpty();
+    }
+
+    @Test
+    void binaryAndUnknownFilesAreSkipped() throws Exception {
+        write(root, "data.bin", OVERRIDE);
+        write(root, "target/A.java", OVERRIDE);
+
+        assertThat(run()).isEmpty();
+    }
+}
