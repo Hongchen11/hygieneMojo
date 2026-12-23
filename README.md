@@ -5,7 +5,9 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](#contributing)
 
-**A Maven plugin that checks the repository itself, not just the code.**
+**An open-source Maven plugin that checks the repository itself, not just the code.**
+
+HygieneMojo is free to use, change and share under the [MIT license](LICENSE). Bug reports, ideas and pull requests are welcome, see [Contributing](#contributing).
 
 HygieneMojo runs in your normal Maven build and catches the problems that slip through code review and static analysis:
 - committed credentials;
@@ -26,6 +28,7 @@ It needs no accounts and has no runtime dependencies. It makes no network calls 
 ## Table of contents
 
 - [Quick start](#quick-start)
+- [How it works](#how-it-works)
 - [What it checks](#what-it-checks)
 - [Configuration](#configuration)
 - [Supply chain checks](#supply-chain-checks)
@@ -93,6 +96,26 @@ Example output:
 ```
 
 ERROR findings fail the build by default. WARNING findings are reported but don't fail the build unless you set `failOnWarning`.
+
+---
+
+## How it works
+
+```mermaid
+flowchart LR
+    A["mvn verify"] --> B["Run all checks"]
+    B --> C["Filter findings"]
+    C --> D["Write reports"]
+    D --> E{"Errors?"}
+    E -->|no| F["Build continues"]
+    E -->|yes| G["Build fails"]
+```
+
+1. **Run all checks.** Built-in checks and [custom rules](#custom-rules) all run before the build is stopped, so one run shows every problem.
+2. **Filter findings.** Disabled rules are dropped, [baseline mode](#adopting-it-on-an-existing-project) hides findings in unchanged files, and the [policy profile](#policy-profiles) adjusts severities.
+3. **Write reports.** Findings go to the Maven log and to a JSON and a SARIF file, also when the build fails.
+
+[ARCHITECTURE.md](ARCHITECTURE.md) has the full flow and the design behind it.
 
 ---
 
