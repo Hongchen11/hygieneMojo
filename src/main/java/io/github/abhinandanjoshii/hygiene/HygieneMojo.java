@@ -47,6 +47,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.ServiceConfigurationError;
 import java.util.ServiceLoader;
@@ -156,6 +157,15 @@ public class HygieneMojo extends AbstractMojo {
     @Parameter(property = "hygiene.validateSbom", defaultValue = "false")
     private boolean validateSbom;
 
+    @Parameter(property = "hygiene.checkSystemOut", defaultValue = "false")
+    private boolean checkSystemOut;
+
+    @Parameter(property = "hygiene.checkTodos", defaultValue = "false")
+    private boolean checkTodos;
+
+    @Parameter(property = "hygiene.disabledRules")
+    private List<String> disabledRules = new ArrayList<>();
+
     @Override
     public void execute() throws MojoExecutionException, MojoFailureException {
         if (skip) {
@@ -169,6 +179,7 @@ public class HygieneMojo extends AbstractMojo {
         if (enableSpiRules) {
             allFindings.addAll(runSpiRules(context));
         }
+        allFindings = removeDisabledRules(allFindings, context);
         allFindings = applyBaseline(allFindings, context);
         allFindings = ProfileOverrides.apply(allFindings, context.getConfiguration().getProfile());
         printReport(allFindings);
@@ -250,6 +261,9 @@ public class HygieneMojo extends AbstractMojo {
         cfg.setBaselineBranch(baselineBranch);
         cfg.setProfile(PolicyProfile.parse(profile));
         cfg.setValidateSbom(validateSbom);
+        cfg.setCheckSystemOut(checkSystemOut);
+        cfg.setCheckTodos(checkTodos);
+        cfg.setDisabledRules(disabledRules);
         return cfg;
     }
 
@@ -336,6 +350,23 @@ public class HygieneMojo extends AbstractMojo {
                     + "' threw an unexpected exception: " + e.getMessage(), e);
             return List.of();
         }
+    }
+
+    List<Finding> removeDisabledRules(List<Finding> findings, ValidationContext context) {
+        Set<String> disabled = context.getConfiguration().getDisabledRules();
+        if (disabled.isEmpty()) return findings;
+
+        if (context.isExecutionRoot()) {
+            getLog().info("HygieneMojo: disabled rules: " + String.join(", ", disabled));
+            for (String id : disabled) {
+                if (id.startsWith("HM-") && !SarifReportWriter.isBuiltInRule(id)) {
+                    getLog().warn("HygieneMojo: disabledRules contains '" + id + "', there is no such rule");
+                }
+            }
+        }
+        return findings.stream()
+                .filter(f -> f.ruleId() == null || !disabled.contains(f.ruleId().toUpperCase(Locale.ROOT)))
+                .toList();
     }
 
     List<Finding> applyBaseline(List<Finding> findings, ValidationContext context) {

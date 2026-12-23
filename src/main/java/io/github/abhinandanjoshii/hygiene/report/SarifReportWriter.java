@@ -56,6 +56,10 @@ public final class SarifReportWriter {
 
     private SarifReportWriter() {}
 
+    public static boolean isBuiltInRule(String ruleId) {
+        return RULES.containsKey(ruleId);
+    }
+
     public static void write(List<Finding> findings, String toolVersion, File buildDirectory,
                              File projectRoot, File sourceRoot, Log log) {
         if (!buildDirectory.exists() && !buildDirectory.mkdirs()) {
