@@ -24,7 +24,12 @@ public final class HygieneReportWriter {
 
         try (Writer writer = Files.newBufferedWriter(outputFile.toPath(), StandardCharsets.UTF_8)) {
             writer.write(toJson(report));
-            log.info("HygieneMojo: report written to " + outputFile.getAbsolutePath());
+            String message = "HygieneMojo: report written to " + outputFile.getAbsolutePath();
+            if (report.getFindings().isEmpty()) {
+                log.debug(message);
+            } else {
+                log.info(message);
+            }
         } catch (IOException e) {
             log.warn("HygieneMojo: could not write hygiene report — " + e.getMessage());
         }
