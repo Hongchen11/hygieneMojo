@@ -41,6 +41,9 @@ final class SecretPatterns {
             new Credential("password/passwd assignment", PASSWORD_KEYS, 6),
             new Credential("api_key assignment", "api_key|apikey|api-key", 8),
             new Credential("secret/client_secret assignment", "secret_key|client_secret|secret", 8),
+            // aws_secret_access_key in the credentials file and the environment, secretAccessKey in json and scripts,
+            // aws-secret-access-key in github workflows
+            new Credential("AWS secret access key assignment", "secret_access_key|secretaccesskey|secret-access-key", 16),
             new Credential(TOKEN_ASSIGNMENT, "token|auth_token|access_token", 8),
             new Credential("private_key assignment", "private_key|privatekey", 8)
     );
