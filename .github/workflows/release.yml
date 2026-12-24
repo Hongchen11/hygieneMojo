@@ -86,10 +86,29 @@ jobs:
       # says which commit and workflow built the jars. the version is already published here,
       # so a problem must not stop the github release
       - name: Sign the proof of origin
+        id: proof
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         continue-on-error: true
         with:
           subject-path: target/*.jar
+
+      - name: Collect the files for the github release
+        continue-on-error: true
+        env:
+          PROOF: ${{ steps.proof.outputs.bundle-path }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          mkdir target/release
+          cp target/*.jar target/*.jar.asc target/release
+          if [ -n "$PROOF" ]; then
+            cp "$PROOF" "target/release/hygiene-maven-plugin-$VERSION.intoto.jsonl"
+          fi
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        continue-on-error: true
+        with:
+          name: release
+          path: target/release
 
   github-release:
     name: GitHub release
@@ -102,6 +121,14 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # the release is also fine without them, everything is on maven central
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.publish.result == 'success'
+        continue-on-error: true
+        with:
+          name: release
+          path: ${{ runner.temp }}/files
 
       - name: Create the tag and the release
         env:
@@ -120,6 +147,9 @@ jobs:
           if gh release view "$TAG" > /dev/null 2>&1; then
             echo "$TAG already has a release"
           else
+            shopt -s nullglob
+            files=("$RUNNER_TEMP"/files/*)
             # github adds the merged pull requests and the new contributors below the changelog
-            gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md" --generate-notes
+            gh release create "$TAG" "${files[@]}" --verify-tag --title "$TAG" \
+              --notes-file "$RUNNER_TEMP/notes.md" --generate-notes
           fi
