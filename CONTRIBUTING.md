@@ -48,6 +48,7 @@ mvn io.github.abhinandanjoshii:hygiene-maven-plugin:0.7.1:check
 [Pull request #18](https://github.com/abhinandanjoshii/hygieneMojo/pull/18) shows the format. It is only an example and stays unmerged.
 
 - Branch from `main` and open a PR. Direct pushes to `main` are blocked.
+- AI tools are welcome, see [AI_POLICY.md](AI_POLICY.md).
 - Keep PRs focused on one change, and include tests for any behaviour change.
 - `mvn verify` must pass. It also fails when line coverage drops below 90%.
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org) (`feat:`, `fix:`, `docs:`, `test:`...).
