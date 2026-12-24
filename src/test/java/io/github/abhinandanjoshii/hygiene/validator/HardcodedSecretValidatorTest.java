@@ -171,7 +171,8 @@ class HardcodedSecretValidatorTest {
             "aws.ini | aws_secret_access_key = Zt8q/Lm3+Vb7NcX2kR9sWd4Fh6Jp1Ty5Ug0Ae8Qo",
             "deploy.sh | export AWS_SECRET_ACCESS_KEY=Zt8q/Lm3+Vb7NcX2kR9sWd4Fh6Jp1Ty5Ug0Ae8Qo",
             "aws.json | \"secretAccessKey\": \"Zt8q/Lm3+Vb7NcX2kR9sWd4Fh6Jp1Ty5Ug0Ae8Qo\",",
-            "client.js | const s3 = new S3({ secretAccessKey: 'Zt8q/Lm3+Vb7NcX2kR9sWd4Fh6Jp1Ty5Ug0Ae8Qo' })"
+            "client.js | const s3 = new S3({ secretAccessKey: 'Zt8q/Lm3+Vb7NcX2kR9sWd4Fh6Jp1Ty5Ug0Ae8Qo' })",
+            ".github/workflows/deploy.yml | aws-secret-access-key: Zt8q/Lm3+Vb7NcX2kR9sWd4Fh6Jp1Ty5Ug0Ae8Qo"
     })
     void awsSecretAccessKeyIsOneError(String file, String line) throws Exception {
         write(root, file, line + "\n");
@@ -199,6 +200,14 @@ class HardcodedSecretValidatorTest {
     })
     void awsSecretAccessKeyReferencesPass(String line) throws Exception {
         write(root, "deploy.sh", line + "\n");
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @Test
+    void awsSecretAccessKeyFromTheSecretsOfAWorkflowPasses() throws Exception {
+        write(root, ".github/workflows/deploy.yml",
+                "aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}\n");
 
         assertThat(validator.validate(context(root))).isEmpty();
     }
