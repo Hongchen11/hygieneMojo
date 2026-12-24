@@ -71,6 +71,12 @@ public final class SarifReportWriter {
 
     public static void write(List<Finding> findings, String toolVersion, File buildDirectory,
                              File projectRoot, File sourceRoot, Log log) {
+        write(findings, toolVersion, buildDirectory, projectRoot, sourceRoot, log, findings.isEmpty());
+    }
+
+    // quiet: the path is logged at debug level, for a module without findings of its own
+    public static void write(List<Finding> findings, String toolVersion, File buildDirectory,
+                             File projectRoot, File sourceRoot, Log log, boolean quiet) {
         if (!buildDirectory.exists() && !buildDirectory.mkdirs()) {
             log.warn("HygieneMojo: could not create " + buildDirectory + " for the SARIF report");
             return;
@@ -80,7 +86,7 @@ public final class SarifReportWriter {
             Files.writeString(outputFile.toPath(), toSarif(findings, toolVersion, projectRoot, sourceRoot),
                     StandardCharsets.UTF_8);
             String message = "HygieneMojo: SARIF report written to " + outputFile.getAbsolutePath();
-            if (findings.isEmpty()) {
+            if (quiet) {
                 log.debug(message);
             } else {
                 log.info(message);
