@@ -137,13 +137,13 @@ jobs:
           key: maven-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
 
       - name: Package with sources and javadoc
-        run: mvn -B -ntp -P release package -DskipTests
+        run: ./mvnw -B -ntp -P release package -DskipTests
 
       # otherwise nobody could check that a release was built from this code
       - name: Build again and compare the jars
         run: |
           sha256sum target/*.jar | tee "$RUNNER_TEMP/first-build"
-          mvn -B -ntp -P release clean package -DskipTests
+          ./mvnw -B -ntp -P release clean package -DskipTests
           sha256sum --check "$RUNNER_TEMP/first-build"
 
   commits:

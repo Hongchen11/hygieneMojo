@@ -24,7 +24,7 @@ The tag and the GitHub release are created after Maven Central has the version. 
 ### By hand
 
 ```bash
-mvn clean deploy -P release
+./mvnw clean deploy -P release
 git tag -a vX.Y.Z -m vX.Y.Z
 git push origin vX.Y.Z
 ```

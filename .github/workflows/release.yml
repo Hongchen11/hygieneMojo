@@ -68,8 +68,9 @@ jobs:
           server-username-env-var: MAVEN_CENTRAL_USERNAME
           server-password-env-var: MAVEN_CENTRAL_PASSWORD
 
+      # the maven of the wrapper has a fixed version and a checksum, so that others can build the same jars
       - name: Test
-        run: mvn -B -ntp clean verify
+        run: ./mvnw -B -ntp clean verify
 
       # only this step sees the secrets
       - name: Sign and publish
@@ -79,7 +80,7 @@ jobs:
           MAVEN_GPG_KEY: ${{ secrets.MAVEN_GPG_KEY }}
           MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
         run: >
-          mvn -B -ntp -P release clean deploy -DskipTests -Dinvoker.skip=true
+          ./mvnw -B -ntp -P release clean deploy -DskipTests -Dinvoker.skip=true
           -Dgpg.signer=bc -DwaitUntil=published -DwaitMaxTime=3600
 
       # says which commit and workflow built the jars. the version is already published here,
