@@ -1,7 +1,7 @@
 name: Release
 
 # by button: checks the version, publishes it to maven central after an approval, then creates the tag
-# and the github release. RELEASING.md has the steps
+# and the github release, and tells the contributors. RELEASING.md has the steps
 on:
   workflow_dispatch:
     inputs:
@@ -156,3 +156,41 @@ jobs:
             gh release create "$TAG" "${files[@]}" --verify-tag --title "$TAG" \
               --notes-file "$RUNNER_TEMP/notes.md" --generate-notes
           fi
+
+  thanks:
+    name: Tell contributors
+    needs: github-release
+    if: ${{ !cancelled() && needs.github-release.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    env:
+      APP: ${{ vars.MOJO_CLIENT_ID }}
+    steps:
+      # with the tag from the job before
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Sign in as console-mojoAdmin
+        id: app
+        if: env.APP != ''
+        continue-on-error: true
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.MOJO_CLIENT_ID }}
+          private-key: ${{ secrets.MOJO_PRIVATE_KEY }}
+          permission-issues: write
+          permission-pull-requests: write
+
+      - name: Tell them that their work is released
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          BOT_TOKEN: ${{ steps.app.outputs.token }}
+          TAG: ${{ github.event_name == 'push' && github.ref_name || format('v{0}', inputs.version) }}
+        run: python3 .github/scripts/release-thanks.py "${TAG#v}"
