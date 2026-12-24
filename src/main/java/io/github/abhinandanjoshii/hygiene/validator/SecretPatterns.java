@@ -35,7 +35,8 @@ final class SecretPatterns {
     private static final String TOKEN_ASSIGNMENT = "token assignment";
     // keys that hold a credential, and how long a value must be to count as one
     private static final List<Credential> CREDENTIALS = List.of(
-            new Credential("password/passwd assignment", "password|passwd|pwd", 6),
+            // pass only on its own: bypass, compass and pass-through are other words
+            new Credential("password/passwd assignment", "password|passwd|pwd|(?<![a-z])pass(?![a-z-])", 6),
             new Credential("api_key assignment", "api_key|apikey|api-key", 8),
             new Credential("secret/client_secret assignment", "secret_key|client_secret|secret", 8),
             new Credential(TOKEN_ASSIGNMENT, "token|auth_token|access_token", 8),
