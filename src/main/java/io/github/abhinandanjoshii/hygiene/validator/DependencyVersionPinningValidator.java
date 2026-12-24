@@ -21,7 +21,11 @@ public final class DependencyVersionPinningValidator implements HygieneValidator
             "org.easymock",
             "com.github.tomakehurst",
             "com.h2database",
-            "org.springframework.boot:spring-boot-test"
+            "org.springframework.boot:spring-boot-test",
+            "org.springframework.boot:spring-boot-starter-test",
+            "org.testcontainers",
+            "io.rest-assured",
+            "org.awaitility"
     );
 
     // maven looks up the newest version for both
@@ -86,6 +90,10 @@ public final class DependencyVersionPinningValidator implements HygieneValidator
 
         String groupId = dep.getGroupId();
         if (groupId == null) return false;
+
+        if ("runtime".equalsIgnoreCase(scope) && groupId.startsWith("com.h2database")) {
+            return false;
+        }
 
         // some entries are groupId:artifactId so match against both forms
         String coordinates = groupId + ":" + dep.getArtifactId();
