@@ -136,7 +136,9 @@ final class SecretPatterns {
     }
 
     // what kind of credential the line holds, null when there is none
-    static String match(String fileName, String line, String nextLine, boolean inTextBlock) {
+    // path is relative to the project, with / between folders
+    static String match(String path, String line, String nextLine, boolean inTextBlock) {
+        String fileName = ValidatorFileUtils.fileName(path);
         if (isComment(fileName, line.trim()) || ANT_REPLACE.matcher(line).find()) return null;
 
         String match = matchToken(line);
@@ -148,7 +150,8 @@ final class SecretPatterns {
                 && (!code || PEM_BODY.matcher(line).find() || PEM_BODY.matcher(nextLine).find())) {
             return "private key block (PEM header)";
         }
-        return code ? matchCode(fileName, line, inTextBlock) : matchAssignment(fileName, line);
+        boolean templates = readsVariables(path, fileName);
+        return code ? matchCode(fileName, templates, line, inTextBlock) : matchAssignment(templates, line);
     }
 
     static String matchToken(String line) {
@@ -162,26 +165,26 @@ final class SecretPatterns {
         return null;
     }
 
-    private static String matchAssignment(String fileName, String line) {
+    private static String matchAssignment(boolean templates, String line) {
         for (Credential c : CREDENTIALS) {
             Matcher matcher = c.assignment().matcher(line);
             while (matcher.find()) {
                 if (!isPlaceholder(matcher.group(2)) && !isContinued(line, matcher.end(2))
-                        && !hasDollarReference(fileName, matcher.group(2))) return c.label();
+                        && !madeAtRunTime(templates, c, matcher.group(2))) return c.label();
             }
             Matcher quoted = c.quotedKey().matcher(line);
             while (quoted.find()) {
-                if (isQuotedSecret(fileName, c, quoted.group(3))) return c.label();
+                if (isQuotedSecret(templates, c, quoted.group(3))) return c.label();
             }
         }
         return null;
     }
 
     // "password": "Password" and "changePassword": "Change Password" are labels, "^1.0.0" is a version
-    private static boolean isQuotedSecret(String fileName, Credential credential, String value) {
+    private static boolean isQuotedSecret(boolean templates, Credential credential, String value) {
         return credential.quotedValue().matcher(value).matches()
                 && !isPlaceholder(value)
-                && !hasDollarReference(fileName, value)
+                && !madeAtRunTime(templates, credential, value)
                 && !looksLikeName(value)
                 && !PROSE.matcher(value).matches()
                 && !LABEL.matcher(value).matches()
@@ -189,7 +192,7 @@ final class SecretPatterns {
     }
 
     // in code only a string literal can be a hardcoded secret, password = request.getParameter("x") is not one
-    private static String matchCode(String fileName, String line, boolean inTextBlock) {
+    private static String matchCode(String fileName, boolean templates, String line, boolean inTextBlock) {
         if (inTextBlock) return matchInsideLiteral(line);
 
         for (Literal literal : literals(line)) {
@@ -205,7 +208,7 @@ final class SecretPatterns {
                 if (credentialBefore
                         && c.value().matcher(literal.content()).find()
                         && !isPlaceholder(literal.content())
-                        && !hasDollarReference(fileName, literal.content())
+                        && !madeAtRunTime(templates, c, literal.content())
                         && !looksLikeName(literal.content())
                         && !isText(fileName, c, literal.content())) {
                     return c.label();
@@ -239,11 +242,21 @@ final class SecretPatterns {
 
     // a $ inside a value is part of it, Pa$$w0rd. in shell scripts, compose files and string templates
     // $NAME reads a variable, so the value is not written down
-    private static boolean hasDollarReference(String fileName, String value) {
-        return DOLLAR_REFERENCE.matcher(value).find()
-                && (ValidatorFileUtils.hasExtension(fileName, DOLLAR_TEMPLATE_EXTENSIONS)
-                    || fileName.equals("Dockerfile") || fileName.startsWith("Dockerfile.") || fileName.endsWith(".Dockerfile")
-                    || fileName.equals("Jenkinsfile") || COMPOSE_FILE.matcher(fileName).matches());
+    // files where $NAME reads a variable: scripts, dockerfiles, compose files, .env, ci pipelines and string templates
+    private static boolean readsVariables(String path, String fileName) {
+        return ValidatorFileUtils.hasExtension(fileName, DOLLAR_TEMPLATE_EXTENSIONS)
+                || fileName.equals("Dockerfile") || fileName.startsWith("Dockerfile.") || fileName.endsWith(".Dockerfile")
+                || fileName.equals("Jenkinsfile") || COMPOSE_FILE.matcher(fileName).matches()
+                || fileName.equals(".env") || fileName.startsWith(".env.") || fileName.equals(".gitlab-ci.yml")
+                || ("/" + path).contains("/.github/workflows/");
+    }
+
+    // in those files ci$GITHUB_RUN_ID is made at run time. hunter2hunter2$X is not, the part before the $ is
+    // long enough on its own
+    private static boolean madeAtRunTime(boolean templates, Credential credential, String value) {
+        if (!templates) return false;
+        Matcher reference = DOLLAR_REFERENCE.matcher(value);
+        return reference.find() && !credential.value().matcher(value.substring(0, reference.start())).find();
     }
 
     // PASSWORD="test-$(openssl rand -hex 16)" is made up at run time

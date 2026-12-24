@@ -79,7 +79,7 @@ public final class HardcodedSecretValidator implements HygieneValidator {
             if (code && togglesTextBlock(line)) inTextBlock = !inTextBlock;
 
             String next = i + 1 < lines.size() ? lines.get(i + 1) : "";
-            String match = SecretPatterns.match(name, line, next, textBlockLine);
+            String match = SecretPatterns.match(path, line, next, textBlockLine);
             if (match != null) {
                 findings.add(Finding.of(
                         Severity.ERROR,
