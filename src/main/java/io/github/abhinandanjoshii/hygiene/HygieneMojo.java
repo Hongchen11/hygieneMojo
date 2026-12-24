@@ -503,6 +503,10 @@ public class HygieneMojo extends AbstractMojo {
     }
 
     private void printReport(List<Finding> findings) {
+        if (findings.isEmpty()) {
+            getLog().info("HygieneMojo: all checks passed");
+            return;
+        }
         getLog().info("");
         getLog().info("──────────────────────────────────────────");
         getLog().info("  HygieneMojo Report");
