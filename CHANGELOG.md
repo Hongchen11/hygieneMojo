@@ -3,6 +3,12 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- A folder named `target` inside `src`, such as the package `com/acme/target`, is checked like any other folder. Before, every folder named `target` was skipped. A `target` with a `pom.xml` next to it and one outside `src` are still skipped as build output.
+
 ## [0.7.2] - 2026-12-24
 
 ### Fixed
