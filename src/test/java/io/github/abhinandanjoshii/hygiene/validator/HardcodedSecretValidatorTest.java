@@ -68,6 +68,31 @@ class HardcodedSecretValidatorTest {
     }
 
     @Test
+    void jsonLabelsAreSkipped() throws Exception {
+        write(root, "src/main/resources/i18n/en.json",
+                "{\n  \"password\": \"Password\",\n  \"changePassword\": \"Change Password\",\n"
+                        + "  \"secret\": \"Secret\"\n}\n");
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @Test
+    void jsonVersionsAreSkipped() throws Exception {
+        write(root, "package.json",
+                "{\n  \"devDependencies\": {\n    \"parse-passwd\": \"^1.0.0\",\n"
+                        + "    \"token-stream\": \"~2.1.0-beta.1\"\n  }\n}\n");
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @Test
+    void shellComparisonIsSkipped() throws Exception {
+        write(root, "scripts/release.sh", "if [ \"$TOKEN\" = \"undefined\" ]; then\n  exit 1\nfi\n");
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @Test
     void placeholderIsSkipped() throws Exception {
         write(root, "app.properties", "db.password=${DB_PASS}\n");
 
