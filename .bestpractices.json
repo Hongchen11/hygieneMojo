@@ -16,7 +16,7 @@
   "documentation_basics_status": "Met",
   "documentation_basics_justification": "https://github.com/abhinandanjoshii/hygieneMojo/blob/main/README.md",
   "documentation_interface_status": "Met",
-  "documentation_interface_justification": "The README lists all rules and parameters and describes the JSON and SARIF reports. https://github.com/abhinandanjoshii/hygieneMojo/blob/main/README.md",
+  "documentation_interface_justification": "The docs folder lists all rules and parameters and describes the JSON and SARIF reports. https://github.com/abhinandanjoshii/hygieneMojo/tree/main/docs",
   "sites_https_status": "Met",
   "sites_https_justification": "The project uses GitHub and Maven Central, both only over HTTPS.",
   "discussion_status": "Met",

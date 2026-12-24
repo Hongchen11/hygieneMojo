@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="626" viewBox="0 0 420 626" role="img">
+  <title>How a release works</title>
+  <style>
+    text { font-family: -apple-system, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; text-anchor: middle; }
+    .title { font-size: 16px; font-weight: 600; }
+    .note { font-size: 13px; }
+    .step rect { fill: #ddf4ff; stroke: #0969da; } .step text { fill: #0a3069; }
+    .question rect { fill: #fff8c5; stroke: #9a6700; } .question text { fill: #4d2d00; }
+    .good rect { fill: #dafbe1; stroke: #1a7f37; } .good text { fill: #044f1e; }
+    .bad rect { fill: #ffebe9; stroke: #cf222e; } .bad text { fill: #82071e; }
+    .answer rect { fill: #ffffff; stroke: #818b98; } .answer text { fill: #1f2328; font-size: 13px; }
+    .line { fill: none; stroke: #818b98; stroke-width: 2; }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#818b98"/>
+    </marker>
+  </defs>
+  <path class="line" d="M 175 74 L 175 108" marker-end="url(#arrow)"/>
+  <path class="line" d="M 175 154 L 175 188" marker-end="url(#arrow)"/>
+  <path class="line" d="M 175 242 L 175 292" marker-end="url(#arrow)"/>
+  <path class="line" d="M 175 338 L 175 372" marker-end="url(#arrow)"/>
+  <path class="line" d="M 175 438 L 175 472" marker-end="url(#arrow)"/>
+  <path class="line" d="M 175 518 L 175 552" marker-end="url(#arrow)"/>
+  <path class="line" d="M 340 215 L 404 215 L 404 41 L 340 41" marker-end="url(#arrow)"/>
+  <g class="step">
+    <rect x="10" y="8" width="330" height="66" rx="8" stroke-width="1.5"/>
+    <text class="title" x="175" y="36">Merge the pull request</text>
+    <text class="title" x="175" y="56">with the new version</text>
+  </g>
+  <g class="step">
+    <rect x="10" y="108" width="330" height="46" rx="8" stroke-width="1.5"/>
+    <text class="title" x="175" y="136">Start the workflow Release</text>
+  </g>
+  <g class="question">
+    <rect x="10" y="188" width="330" height="54" rx="8" stroke-width="1.5"/>
+    <text class="title" x="175" y="220">Version, changelog and CI fine?</text>
+  </g>
+  <g class="step">
+    <rect x="10" y="292" width="330" height="46" rx="8" stroke-width="1.5"/>
+    <text class="title" x="175" y="320">A maintainer approves</text>
+  </g>
+  <g class="step">
+    <rect x="10" y="372" width="330" height="66" rx="8" stroke-width="1.5"/>
+    <text class="title" x="175" y="400">Test, sign and publish</text>
+    <text class="title" x="175" y="420">to Maven Central</text>
+  </g>
+  <g class="step">
+    <rect x="10" y="472" width="330" height="46" rx="8" stroke-width="1.5"/>
+    <text class="title" x="175" y="500">Tag and GitHub release</text>
+  </g>
+  <g class="good">
+    <rect x="10" y="552" width="330" height="66" rx="8" stroke-width="1.5"/>
+    <text class="title" x="175" y="580">The helper bot</text>
+    <text class="title" x="175" y="600">tells the contributors</text>
+  </g>
+  <g class="answer">
+    <rect x="350" y="204" width="40" height="22" rx="11"/>
+    <text x="370" y="219.5">no</text>
+  </g>
+  <g class="answer">
+    <rect x="151" y="249" width="48" height="22" rx="11"/>
+    <text x="175" y="264.5">yes</text>
+  </g>
+</svg>

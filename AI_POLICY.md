@@ -16,31 +16,11 @@ These points apply to every contribution, with or without AI:
 
 ## Before you open a pull request
 
-```mermaid
-flowchart TD
-    A["Pick an issue or bring an idea"] --> B["Make the change, with or without AI"]
-    B --> C{"Can you explain what it does?"}
-    C -->|"not yet"| D["Read it again, or ask in the issue"]
-    D --> C
-    C -->|"yes"| E{"Have you seen it work?"}
-    E -->|"not yet"| F["Try it or add a test"]
-    F --> E
-    E -->|"yes"| G["Open the pull request"]
-```
+![Pick an issue, make the change with or without AI, and open the pull request once you can explain what it does and have seen it work](docs/images/before-a-pull-request.svg)
 
 ## After you open it
 
-```mermaid
-flowchart TD
-    A["Pull request opened"] --> B["CI runs the checks"]
-    B --> C{"All checks green?"}
-    C -->|"no"| D["Push a fix, or ask for help"]
-    D --> B
-    C -->|"yes"| E["A maintainer reviews it"]
-    E --> F{"Changes needed?"}
-    F -->|"yes"| D
-    F -->|"no"| G["Merged"]
-```
+![After you open a pull request, CI runs the checks and a maintainer reviews it. If a check fails or the review asks for changes, push a fix or ask for help. Then it is merged](docs/images/after-you-open-it.svg)
 
 The review is the same for every pull request. [CONTRIBUTING.md](CONTRIBUTING.md) lists the checks and how to run them on your machine.
 
