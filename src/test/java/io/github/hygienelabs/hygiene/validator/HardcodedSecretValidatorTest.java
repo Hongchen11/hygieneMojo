@@ -92,6 +92,16 @@ class HardcodedSecretValidatorTest {
     }
 
     @Test
+    void uppercaseExtensionIsScanned() throws Exception {
+        write(root, "src/main/resources/App.YML", "db.password: mysecret123\n");
+
+        assertThat(validator.validate(context(root))).singleElement().satisfies(f -> {
+            assertThat(f.ruleId()).isEqualTo("HM-SEC-001");
+            assertThat(f.location()).isEqualTo(FindingLocation.at("src/main/resources/App.YML", 1));
+        });
+    }
+
+    @Test
     void nameOfAPassSettingIsSkipped() throws Exception {
         write(root, "src/main/java/Keys.java",
                 "class Keys {\n    static final String DB_PASS = \"db.pass\";\n    String smtpPass = \"smtp-pass\";\n}\n");

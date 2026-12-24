@@ -84,6 +84,30 @@ class ValidatorFileUtilsTest {
     }
 
     @Test
+    void uppercaseExtensionOfAFileMatches() {
+        assertThat(ValidatorFileUtils.hasExtension("App.YML", Set.of(".yml", ".yaml"))).isTrue();
+        assertThat(ValidatorFileUtils.hasExtension("Main.JAVA", Set.of(".java"))).isTrue();
+        assertThat(ValidatorFileUtils.hasExtension("Main.JAVAX", Set.of(".java"))).isFalse();
+    }
+
+    @Test
+    void uppercaseExtensionInTheSettingsMatches() {
+        HygieneConfiguration cfg = new HygieneConfiguration();
+        cfg.setAdditionalScannedExtensions(List.of(".TPL"));
+        Set<String> extensions = HygieneConfiguration.merge(Set.of(".java"), cfg.getAdditionalScannedExtensions());
+
+        assertThat(ValidatorFileUtils.hasExtension("mail.tpl", extensions)).isTrue();
+        assertThat(ValidatorFileUtils.hasExtension("mail.TPL", extensions)).isTrue();
+    }
+
+    @Test
+    void minifiedScriptIsBundledInAnyCase() {
+        assertThat(ValidatorFileUtils.isBundledScript("app.min.js", "a=1")).isTrue();
+        assertThat(ValidatorFileUtils.isBundledScript("APP.MIN.JS", "a=1")).isTrue();
+        assertThat(ValidatorFileUtils.isBundledScript("APP.JS", "a=1")).isFalse();
+    }
+
+    @Test
     void readLinesOfMissingFileIsEmpty() {
         assertThat(ValidatorFileUtils.readLinesSilently(root.resolve("nope.txt").toFile())).isEmpty();
     }
