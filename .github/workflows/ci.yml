@@ -146,6 +146,28 @@ jobs:
           ./mvnw -B -ntp -P release clean package -DskipTests
           sha256sum --check "$RUNNER_TEMP/first-build"
 
+  # only shows that these tests still work, fuzz.yml searches for new inputs
+  fuzz-tests:
+    name: Fuzz tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: 21
+          distribution: temurin
+
+      # a cache of its own, setup-java would share it with the build jobs, which need other plugins
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
+
+      - name: Run each one once
+        run: ./mvnw -B -ntp -P fuzz test
+
   commits:
     name: Commit messages
     if: github.event_name == 'pull_request'
@@ -201,7 +223,7 @@ jobs:
   ci-passed:
     name: CI passed
     if: always()
-    needs: [ build, oldest-maven, self-check, release-build, commits, changelog, dependency-review ]
+    needs: [ build, oldest-maven, self-check, release-build, fuzz-tests, commits, changelog, dependency-review ]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

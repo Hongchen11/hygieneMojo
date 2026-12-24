@@ -1,0 +1,69 @@
+name: Fuzzing
+
+# throws random input at the code that reads files of other people. CI only checks that these tests
+# still run, here they get two minutes each to find something
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'src/main/**'
+      - 'src/fuzz/**'
+      - '.github/workflows/fuzz.yml'
+  schedule:
+    - cron: '17 3 * * 3'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fuzzing
+  cancel-in-progress: true
+
+jobs:
+  fuzz:
+    name: Fuzz the parsers
+    if: ${{ !github.event.repository.fork }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: 21
+          distribution: temurin
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
+
+      # jazzer can only search with one test at a time
+      - name: Search for inputs that break something
+        env:
+          JAZZER_FUZZ: 1
+        run: |
+          tests=$(grep -rA1 --include='*.java' '@FuzzTest' src/fuzz | sed -nE 's|.*/(\w+)\.java- +void (\w+).*|\1#\2|p')
+          [ -n "$tests" ]
+          failed=0
+          for test in $tests; do
+            echo "::group::$test"
+            result=0
+            ./mvnw -B -ntp -P fuzz test "-Dtest=$test" || result=$?
+            echo "::endgroup::"
+            if [ "$result" != 0 ]; then
+              echo "::error::$test failed. If it found something, the input is in the files of this run"
+              failed=1
+            fi
+          done
+          exit "$failed"
+
+      - name: Keep the inputs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: inputs
+          path: src/test/resources/**/*Inputs/**

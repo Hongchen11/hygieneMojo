@@ -75,8 +75,10 @@ final class McpServer {
     // an address can hold a password, in front of the host, in the path or in the query
     static String printable(String spec) {
         Matcher address = ADDRESS.matcher(spec);
-        if (address.matches()) return address.group(1) + address.group(2) + "/...";
-        return MAYBE_PASSWORD.matcher(spec).find() ? "an address" : spec;
+        boolean found = address.matches();
+        // a mistyped address can have the password in front of the https://
+        if (MAYBE_PASSWORD.matcher(found ? address.group(1) : spec).find()) return "an address";
+        return found ? address.group(1) + address.group(2) + "/..." : spec;
     }
 
     private static String program(String command) {
