@@ -57,9 +57,8 @@ public final class CommitHistoryValidator implements HygieneValidator {
             String path = line.path();
             if (!HardcodedSecretValidator.isScanned(path, context.getConfiguration()) || isSkipped(path, context)) continue;
 
-            String name = ValidatorFileUtils.fileName(path);
             String next = i + 1 < added.size() && added.get(i + 1).line() == line.line() + 1 ? added.get(i + 1).text() : "";
-            String match = SecretPatterns.match(name, line.text(), next, false);
+            String match = SecretPatterns.match(path, line.text(), next, false);
             if (match == null || !seen.add(path + "\0" + line.text().strip())) continue;
 
             // still there, so the scan of the files reports it. a file that git ignores by now is not scanned

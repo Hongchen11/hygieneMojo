@@ -105,7 +105,7 @@ public final class AgentConfigValidator implements HygieneValidator {
 
         int line = lineOf(lines, text);
         // already reported by the secret scan
-        if (line > 0 && SecretPatterns.match(ValidatorFileUtils.fileName(path), lines.get(line - 1), "", false) != null) return;
+        if (line > 0 && SecretPatterns.match(path, lines.get(line - 1), "", false) != null) return;
         findings.add(finding(Severity.ERROR, CREDENTIAL, path, line,
                 "Credential for MCP server '" + server + "' in " + path + ": " + name
                         + " — replace it, and read the new one from an environment variable such as ${"
