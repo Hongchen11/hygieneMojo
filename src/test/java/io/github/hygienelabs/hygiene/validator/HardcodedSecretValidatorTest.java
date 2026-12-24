@@ -408,6 +408,38 @@ class HardcodedSecretValidatorTest {
     }
 
     @Test
+    void textBlockDelimiterInACommentOrStringDoesNotHideTheRestOfTheFile() throws Exception {
+        write(root, "src/main/java/A.java",
+                "// a text block starts with \"\"\"\nclass A {\n    String password = \"hunter2hunter2\";\n}\n");
+        write(root, "src/main/java/B.java",
+                "String quotes = \"\\\"\\\"\\\"\";\n/* \"\"\" */\nString password = \"hunter2hunter2\";\n");
+        write(root, "src/main/java/C.java",
+                "/**\n * use \"\"\" for a text block\n */\nString password = \"hunter2hunter2\";\n");
+
+        assertThat(validator.validate(context(root)))
+                .extracting(f -> f.location().filePath() + ":" + f.location().startLine())
+                .containsExactlyInAnyOrder("src/main/java/A.java:3", "src/main/java/B.java:3",
+                        "src/main/java/C.java:4");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Jenkinsfile", "build.groovy", "build.gradle", "deploy.py"})
+    void literalCredentialInASingleQuoteTextBlockIsError(String file) throws Exception {
+        write(root, file, "sh '''\n  export PASSWORD=hunter2hunter2\n'''\n");
+
+        assertThat(validator.validate(context(root))).singleElement()
+                .satisfies(f -> assertThat(f.location().startLine()).isEqualTo(2));
+    }
+
+    @Test
+    void singleQuotesStartNoTextBlockInJava() throws Exception {
+        write(root, "src/main/java/A.java", "char c = '\\'';\nString password = \"hunter2hunter2\";\n");
+        write(root, "deploy.py", "# see '''\npassword = \"hunter2hunter2\"\n");
+
+        assertThat(validator.validate(context(root))).hasSize(2);
+    }
+
+    @Test
     void privateKeyInCodeIsErrorWhenItHasABody() throws Exception {
         write(root, "src/main/java/A.java", "String key = \"-----BEGIN PRIVATE KEY-----\\n\"\n    + \""
                 + "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcw" + "ggSjAgEAAoIBAQ" + "\";\n");
