@@ -23,8 +23,17 @@ QUERY = """query($owner: String!, $name: String!) { repository(owner: $owner, na
 
 def gh(*args, token=None):
     env = {**os.environ, "GH_TOKEN": token} if token else None
-    done = subprocess.run(["gh", "api", *args], check=True, stdout=subprocess.PIPE, encoding="utf-8", env=env)
-    return json.loads(done.stdout) if done.stdout else None
+    # now and then the answer of github is empty. asking again is fine, writing a comment again is not
+    asks = args[0] == "graphql" or not {"-X", "-f"} & set(args)
+    for wait in (3, 10, 0) if asks else (0,):
+        done = subprocess.run(["gh", "api", *args], stdout=subprocess.PIPE, encoding="utf-8", env=env)
+        try:
+            if done.returncode == 0:
+                return json.loads(done.stdout) if done.stdout or asks else None
+        except ValueError:
+            pass
+        time.sleep(wait)
+    raise subprocess.CalledProcessError(done.returncode, done.args)
 
 
 def pull_requests(repo):
