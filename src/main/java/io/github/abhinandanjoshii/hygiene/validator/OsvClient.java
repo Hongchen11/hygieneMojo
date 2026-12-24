@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
 final class OsvClient {
@@ -34,6 +35,8 @@ final class OsvClient {
     private static final int DETAIL_ATTEMPTS = 3;
     private static final Duration FIRST_WAIT = Duration.ofSeconds(1);
     private static final Duration MAX_WAIT = Duration.ofSeconds(30);
+    // all waits of one check together, so a busy osv can't hold a build with many findings for long
+    static final Duration TOTAL_WAIT = Duration.ofMinutes(1);
 
     interface Sleeper {
         void sleep(Duration duration) throws InterruptedException;
@@ -43,6 +46,7 @@ final class OsvClient {
     private final Duration timeout;
     private final HttpClient client;
     private final Sleeper sleeper;
+    private final AtomicLong waitLeftNanos = new AtomicLong(TOTAL_WAIT.toNanos());
 
     OsvClient(String baseUrl, int timeoutSeconds) {
         this(baseUrl, timeoutSeconds, d -> Thread.sleep(d.toMillis()));
@@ -159,10 +163,16 @@ final class OsvClient {
                 if (attempt == DETAIL_ATTEMPTS || !(e.status == 429 || e.status >= 500)) throw e;
                 Duration wait = e.retryAfter != null ? e.retryAfter : FIRST_WAIT.multipliedBy(1L << (attempt - 1));
                 // osv asked for a longer pause than a build should sit through
-                if (wait.compareTo(MAX_WAIT) > 0) throw e;
+                if (wait.compareTo(MAX_WAIT) > 0 || !takeWait(wait)) throw e;
                 sleeper.sleep(wait);
             }
         }
+    }
+
+    // once the time for waiting is used up, the rest of the check doesn't wait anymore
+    private boolean takeWait(Duration wait) {
+        long nanos = wait.toNanos();
+        return waitLeftNanos.getAndUpdate(left -> left >= nanos ? left - nanos : left) >= nanos;
     }
 
     // retry-after is either seconds or an http date
