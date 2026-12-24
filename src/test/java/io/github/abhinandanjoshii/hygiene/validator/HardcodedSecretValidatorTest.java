@@ -352,7 +352,8 @@ class HardcodedSecretValidatorTest {
             "settings.json | {\"password\": \"S3$cretValue99\"}",
             "Db.java | String password = \"Pa$$w0rd123\";",
             "application.yml | password: Pa$$w0rd123",
-            ".env | DB_PASSWORD=Pa$$w0rd123"
+            "Dockerfile | ENV PASSWORD=hunter2hunter2$X",
+            ".github/workflows/ci.yml | run: DB_PASSWORD=hunter2hunter2$GITHUB_RUN_ID ./mvnw verify"
     })
     void passwordWithADollarIsFound(String file, String line) throws Exception {
         write(root, file, line + "\n");
@@ -368,7 +369,10 @@ class HardcodedSecretValidatorTest {
             "Dockerfile | ENV PASSWORD=pre$SUFFIX",
             "App.kt | val password = \"pre$suffix\"",
             "settings.json | {\"password\": \"$DB_PASSWORD\"}",
-            "application.yml | password: $2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy"
+            "application.yml | password: $2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy",
+            ".github/workflows/ci.yml | run: DB_PASSWORD=ci$GITHUB_RUN_ID ./mvnw verify",
+            ".gitlab-ci.yml | DB_PASSWORD: ci$CI_JOB_ID",
+            ".env | DB_PASSWORD=dev$SUFFIX"
     })
     void dollarThatReadsAVariableOrStartsAHashIsNotASecret(String file, String line) throws Exception {
         write(root, file, line + "\n");
