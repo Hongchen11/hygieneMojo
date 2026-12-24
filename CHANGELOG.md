@@ -3,11 +3,15 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.7.3] - 2026-12-24
 
-### Fixed
+### Added
 
-- `HardcodedSecretValidator` (`HM-SEC-001`) finds a password passed straight to a setter or builder, such as `setPassword("...")`, `.password("...")`, `withPassword("...")` and `set_password("...")` (#134). Only the password keys count here. A variable, a setting name such as `setPassword("db.password")`, a field name or label such as `setPassword("Kennwort")`, a constructor and calls with more than one argument are still skipped.
+- The jars of a release can be [checked](RELEASING.md#check-a-release). The build is reproducible, and the release workflow signs which commit they come from.
+
+### Security
+
+- `AgentConfigValidator` (`HM-AI-001`) still printed the password of an address without `://`, such as `https:user:password@host/tool.tgz` or `github:user:password@owner/repo`. npm and uv accept some of these forms. If your MCP configuration has such an address, replace the password.
 
 ## [0.7.2] - 2026-12-24
 

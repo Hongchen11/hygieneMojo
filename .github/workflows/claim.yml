@@ -1,6 +1,7 @@
 name: Claim an issue
 
 # "take" assigns an issue to whoever wrote the comment, "untake" gives it back.
+# everybody can have three open issues at a time, so that some are left for others.
 # somebody who asks for the issue in a sentence gets told how it works
 on:
   issue_comment:
@@ -26,6 +27,10 @@ jobs:
       github.event.comment.user.type == 'User'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # one run per person at a time, "take" on five issues at once would pass the limit otherwise
+    concurrency:
+      group: claim-by-${{ github.event.comment.user.login }}
+      queue: max
     permissions:
       issues: write
     steps:
@@ -37,6 +42,7 @@ jobs:
           COMMENT: ${{ github.event.comment.id }}
           LOGIN: ${{ github.event.comment.user.login }}
           ROLE: ${{ github.event.comment.author_association }}
+          LIMIT: 3
           BODY: ${{ github.event.comment.body }}
         run: |
           reply() { gh api "repos/$REPO/issues/$ISSUE/comments" -f body="$1" --silent; }
@@ -46,6 +52,7 @@ jobs:
           text=$(sed -e '/^[[:space:]]*>/d' -e "s/’/'/g" <<< "$BODY" | tr '[:upper:]' '[:lower:]' | tr -s '[:space:]' ' ' |
             sed -E -e 's/^ | $//g' -e 's/take (a|another) [a-z ]*(look|while|break)//g')
 
+          maintainer='^(OWNER|MEMBER|COLLABORATOR)$'
           verb='(work|take|tak|pick|fix|solv|implement|handl|tackl|contribut|do )'
           asks="(i|we)('d| would)? (really |also )?(like|love|want|wish) to (try to |help to )?$verb"
           asks+="|(can|could|may) (i|we) (please )?($verb|have |get |be assigned)"
@@ -58,7 +65,7 @@ jobs:
             wish=untake
           elif [[ $text =~ ^/?take(\ (this|it))?(\ issue)?[.!]*$ ]]; then
             wish=take
-          elif [[ ! $ROLE =~ ^(OWNER|MEMBER|COLLABORATOR)$ && $text =~ $asks ]]; then
+          elif [[ ! $ROLE =~ $maintainer && $text =~ $asks ]]; then
             wish=ask
           else
             exit 0
@@ -94,12 +101,19 @@ jobs:
             hello="${greeting}thank you for your interest! "
           fi
 
+          # pull requests are in this list too, they don't count
+          taken=$(gh api "repos/$REPO/issues?state=open&assignee=$LOGIN&per_page=100" --jq '
+            map(select(.pull_request == null)) | length')
+
+          theirs="https://github.com/$REPO/issues?q=is%3Aissue+is%3Aopen+assignee%3A$LOGIN"
           list="https://github.com/$REPO/issues?q=is%3Aissue+is%3Aopen+no%3Aassignee+label%3A%22good+first+issue%22%2C%22help+wanted%22"
           guide="[CONTRIBUTING.md](https://github.com/$REPO/blob/HEAD/CONTRIBUTING.md)"
           if [ "$others" = true ]; then
             reply "${hello}Somebody is already working on this issue. The [free ones]($list) have nobody assigned."
           elif [ "$free" != true ]; then
             reply "${hello}This issue isn't free to take yet, a maintainer has to decide something first. Ideas and comments are welcome. The [free ones]($list) are labelled \`good first issue\` or \`help wanted\`."
+          elif [ "$taken" -ge "$LIMIT" ] && [[ ! $ROLE =~ $maintainer ]]; then
+            reply "${hello}You already have [$taken open issues]($theirs), and $LIMIT at a time is the limit, so that others find something too. As soon as you have fewer than $LIMIT, write \`take\` here again. An issue counts until it is closed, or until you give it back with \`untake\`."
           elif [ "$wish" = ask ]; then
             reply "${hello}This issue is free. To get it, write a new comment with only this word: \`take\`. It is assigned to you right away, and you can start. $guide explains the setup."
           else
