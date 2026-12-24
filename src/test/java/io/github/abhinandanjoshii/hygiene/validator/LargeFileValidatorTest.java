@@ -68,6 +68,14 @@ class LargeFileValidatorTest {
     }
 
     @Test
+    void buildFolderOfNativeCodeInsideSrcIsSkipped() throws Exception {
+        write(root, "src/main/rust/native/Cargo.toml", "[package]\n");
+        sized(root.resolve("src/main/rust/native/target/debug/libnative.a"), 2 * 1024 * 1024);
+
+        assertThat(validator.validate(context(new HygieneConfiguration()))).isEmpty();
+    }
+
+    @Test
     void customSkipDirectoryIsHonored() throws Exception {
         sized(root.resolve("vendor/big.zip"), 2 * 1024 * 1024);
         HygieneConfiguration cfg = new HygieneConfiguration();

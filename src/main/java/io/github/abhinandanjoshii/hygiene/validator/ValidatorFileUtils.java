@@ -10,6 +10,7 @@ import java.nio.file.InvalidPathException;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 public final class ValidatorFileUtils {
     static final Set<String> DEFAULT_SKIP_DIRS = Set.of(
@@ -20,6 +21,8 @@ public final class ValidatorFileUtils {
             "node_modules"
     );
     private static final String BUILD_DIRECTORY = "target";
+    private static final Pattern PACKAGE_NAMED_TARGET =
+            Pattern.compile("(.*/)?src/[^/]+/(java|kotlin|groovy|scala)/(.*/)?" + BUILD_DIRECTORY);
     static final Set<String> SCRIPT_EXTENSIONS = Set.of(".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx");
     private static final int MAX_SCRIPT_LINE = 500;
 
@@ -34,17 +37,12 @@ public final class ValidatorFileUtils {
         return shouldSkipDirectory(dir.getName(), additional);
     }
 
-    // com/acme/target is a package. the build folder of a module has the pom next to it and is never inside src
+    // com/acme/target below src/main/java is a package. elsewhere in src it can be a build folder,
+    // for example next to the Cargo.toml of native code
     static boolean isPackageNamedTarget(File root, String relativeDir) {
-        String[] parts = relativeDir.split("/");
-        if (parts.length < 2 || !parts[parts.length - 1].equals(BUILD_DIRECTORY)) return false;
-
-        boolean inSources = false;
-        for (int i = 0; i < parts.length - 1; i++) {
-            if (parts[i].equals("src")) inSources = true;
-        }
-        String parent = relativeDir.substring(0, relativeDir.length() - BUILD_DIRECTORY.length() - 1);
-        return inSources && !new File(new File(root, parent), "pom.xml").isFile();
+        if (!PACKAGE_NAMED_TARGET.matcher(relativeDir).matches()) return false;
+        String parent = relativeDir.substring(0, relativeDir.length() - BUILD_DIRECTORY.length());
+        return !new File(root, parent + "pom.xml").isFile();
     }
 
     public static boolean shouldSkipDirectory(String dirName, List<String> additionalSkips) {

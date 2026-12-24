@@ -277,7 +277,7 @@ mvn verify -Dhygiene.skip=true
 | `additionalScannedExtensions` | | | extra extensions for the secret, merge-conflict and hidden character scans |
 | `additionalSensitiveFilenames` | | | extra filenames treated as sensitive |
 | `additionalSensitiveExtensions` | | | extra extensions treated as sensitive |
-| `additionalSkipDirectories` | | | extra directory names to skip (`target`, `.git`, `.idea`, `.mvn`, `node_modules` are always skipped, except that `.mvn` is scanned for secrets unless you list it here, and a `target` inside `src` without a `pom.xml` next to it is a package and is scanned) |
+| `additionalSkipDirectories` | | | extra directory names to skip (`target`, `.git`, `.idea`, `.mvn`, `node_modules` are always skipped, except that `.mvn` is scanned for secrets unless you list it here, and a package named `target`, for example below `src/main/java`, is scanned) |
 | `additionalRequiredGitignorePatterns` | | | extra patterns `.gitignore` must contain |
 
 ---
