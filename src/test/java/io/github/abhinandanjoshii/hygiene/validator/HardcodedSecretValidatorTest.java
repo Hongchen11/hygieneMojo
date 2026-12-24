@@ -310,6 +310,36 @@ class HardcodedSecretValidatorTest {
         assertThat(validator.validate(context(root, cfg))).isEmpty();
     }
 
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '~', value = {
+            "application.properties | db.password=Pa$$w0rd123",
+            "settings.json | {\"password\": \"S3$cretValue99\"}",
+            "Db.java | String password = \"Pa$$w0rd123\";",
+            "application.yml | password: Pa$$w0rd123",
+            ".env | DB_PASSWORD=Pa$$w0rd123"
+    })
+    void passwordWithADollarIsFound(String file, String line) throws Exception {
+        write(root, file, line + "\n");
+
+        assertThat(validator.validate(context(root))).singleElement()
+                .satisfies(f -> assertThat(f.ruleId()).isEqualTo("HM-SEC-001"));
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '~', value = {
+            "deploy.sh | PASSWORD=pre$DB_PASSWORD",
+            "docker-compose.yml | POSTGRES_PASSWORD: pg$POSTGRES_SUFFIX",
+            "Dockerfile | ENV PASSWORD=pre$SUFFIX",
+            "App.kt | val password = \"pre$suffix\"",
+            "settings.json | {\"password\": \"$DB_PASSWORD\"}",
+            "application.yml | password: $2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy"
+    })
+    void dollarThatReadsAVariableOrStartsAHashIsNotASecret(String file, String line) throws Exception {
+        write(root, file, line + "\n");
+
+        assertThat(validator.validate(context(root))).extracting(f -> f.ruleId()).doesNotContain("HM-SEC-001");
+    }
+
     @Test
     void valuesProducedAtRunTimeAreNotSecrets() throws Exception {
         write(root, "deploy.sh", String.join("\n",
