@@ -264,6 +264,42 @@ class HardcodedSecretValidatorTest {
                 .satisfies(f -> assertThat(f.ruleId()).isEqualTo("HM-SEC-001"));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "dataSource.setPassword(\"hunter2hunter2\");",
+            "Config config = Config.builder().password(\"hunter2hunter2\").build();",
+            "postgres.withPassword(\"hunter2hunter2\");",
+            "user.set_password('hunter2hunter2')"
+    })
+    void literalCredentialPassedToASetterOrBuilderIsError(String line) throws Exception {
+        write(root, "src/main/java/A.java", line + "\n");
+
+        assertThat(validator.validate(context(root))).singleElement().satisfies(f -> {
+            assertThat(f.ruleId()).isEqualTo("HM-SEC-001");
+            assertThat(f.message()).doesNotContain("hunter2hunter2");
+        });
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "String fallback = System.getProperty(\"password\", \"\");",
+            "dataSource.setPassword(password);",
+            "log.info(\"password\", \"is missing\");",
+            "dataSource.setPassword(\"db.password\");",
+            "String stored = vault.getPassword(\"hunter2hunter2\");",
+            "Secret secret = new Secret(\"database-credentials\");",
+            "volume.secret(\"database-credentials\");",
+            "page.password(\"password-field\");",
+            "labels.setPassword(\"Kennwort\");",
+            "client.token(\"hunter2hunter2\");",
+            "Password password = new Password(\"hunter2hunter2\");"
+    })
+    void callsThatOnlyMentionACredentialAreSkipped(String line) throws Exception {
+        write(root, "src/main/java/A.java", line + "\n");
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
     @Test
     void literalCredentialInTextBlockIsError() throws Exception {
         write(root, "src/main/java/A.java",

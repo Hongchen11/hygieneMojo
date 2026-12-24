@@ -34,8 +34,11 @@ final class SecretPatterns {
 
     private static final String TOKEN_ASSIGNMENT = "token assignment";
     // keys that hold a credential, and how long a value must be to count as one
+    // only a password is looked for as the argument of a call, secret("name") is mostly a name
+    private static final String PASSWORD_KEYS = "password|passwd|pwd";
+
     private static final List<Credential> CREDENTIALS = List.of(
-            new Credential("password/passwd assignment", "password|passwd|pwd", 6),
+            new Credential("password/passwd assignment", PASSWORD_KEYS, 6),
             new Credential("api_key assignment", "api_key|apikey|api-key", 8),
             new Credential("secret/client_secret assignment", "secret_key|client_secret|secret", 8),
             new Credential(TOKEN_ASSIGNMENT, "token|auth_token|access_token", 8),
@@ -87,7 +90,7 @@ final class SecretPatterns {
     }
 
     private record Credential(String label, Pattern assignment, Pattern quotedKey, Pattern quotedValue,
-                              Pattern beforeLiteral, Pattern value, Pattern insideLiteral) {
+                              Pattern beforeLiteral, Pattern beforeArgument, Pattern value, Pattern insideLiteral) {
 
         Credential(String label, String keys, int minLength) {
             this(label,
@@ -98,13 +101,19 @@ final class SecretPatterns {
                     Pattern.compile("(?![<`])[^\\s'\"${}]{" + minLength + ",}"),
                     // the code in front of the literal in: String password = "x", or in go: password := "x"
                     Pattern.compile("(?i)(" + keys + ")\\s*(:=|[:=])$"),
+                    // a call that takes a password as its argument: setPassword("x"), builder.password("x"),
+                    // withPassword("x"), set_password("x") in python. not a constructor, new Password("x")
+                    keys.equals(PASSWORD_KEYS)
+                            ? Pattern.compile("(?i)(^|[.\\s])(?<!new\\s)((set|with)_?)?(" + keys + ")\\s*\\($")
+                            : null,
                     Pattern.compile("^[^\\s'\"${}]{" + minLength + ",}"),
                     // "jdbc:h2:mem?user=sa&password=x"
                     Pattern.compile("(?i)(" + keys + ")=([a-z0-9][^\\s'\"${}&;]{" + (minLength - 1) + ",})"));
         }
     }
 
-    private record Literal(String before, String content) {}
+    // next is the first character after the literal that isn't a space, 0 at the end of the line
+    private record Literal(String before, String content, char next) {}
 
     private SecretPatterns() {}
 
@@ -175,8 +184,15 @@ final class SecretPatterns {
 
         for (Literal literal : literals(line)) {
             boolean assigned = literal.before().endsWith("=") || literal.before().endsWith(":");
+            // the only argument of the call, setPassword("x", y) or getProperty("password", "") is something else
+            boolean argument = literal.before().endsWith("(") && literal.next() == ')';
             for (Credential c : CREDENTIALS) {
-                if (assigned && c.beforeLiteral().matcher(literal.before()).find()
+                boolean passedToCall = argument && c.beforeArgument() != null
+                        && c.beforeArgument().matcher(literal.before()).find()
+                        // the name of a field or a label: page.password("password-field"), setPassword("Kennwort")
+                        && !WORDS.matcher(literal.content()).matches();
+                boolean credentialBefore = (assigned && c.beforeLiteral().matcher(literal.before()).find()) || passedToCall;
+                if (credentialBefore
                         && c.value().matcher(literal.content()).find()
                         && !isPlaceholder(literal.content())
                         && !looksLikeName(literal.content())
@@ -233,6 +249,13 @@ final class SecretPatterns {
         return PLACEHOLDERS.stream().anyMatch(lower::contains);
     }
 
+    private static char nextNonSpace(String line, int from) {
+        for (int i = from; i < line.length(); i++) {
+            if (!Character.isWhitespace(line.charAt(i))) return line.charAt(i);
+        }
+        return 0;
+    }
+
     // a literal without an end on this line is left out
     private static List<Literal> literals(String line) {
         List<Literal> result = new ArrayList<>();
@@ -245,7 +268,7 @@ final class SecretPatterns {
                 start = i;
             } else if (start >= 0 && c == line.charAt(start)) {
                 result.add(new Literal(line.substring(Math.max(0, start - MAX_BEFORE), start).stripTrailing(),
-                        line.substring(start + 1, i)));
+                        line.substring(start + 1, i), nextNonSpace(line, i + 1)));
                 start = -1;
             }
         }
