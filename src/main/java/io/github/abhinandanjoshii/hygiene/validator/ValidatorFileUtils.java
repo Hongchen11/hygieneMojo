@@ -7,8 +7,10 @@ import java.io.IOException;
 import java.nio.charset.MalformedInputException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 public final class ValidatorFileUtils {
@@ -57,10 +59,11 @@ public final class ValidatorFileUtils {
 
     public static String relativePath(File root, File file) {
         if (root == null) return file.getPath().replace(File.separatorChar, '/');
-        return root.toPath().toAbsolutePath().normalize()
-                .relativize(file.toPath().toAbsolutePath().normalize())
-                .toString()
-                .replace(File.separatorChar, '/');
+        Path base = root.toPath().toAbsolutePath().normalize();
+        Path target = file.toPath().toAbsolutePath().normalize();
+        // on windows there is no relative path from one drive to another
+        if (!Objects.equals(base.getRoot(), target.getRoot())) return target.toString().replace(File.separatorChar, '/');
+        return base.relativize(target).toString().replace(File.separatorChar, '/');
     }
 
     // src/test at any depth so module test dirs are skipped when scanning from the reactor root

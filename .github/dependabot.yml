@@ -4,6 +4,9 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # a bad release is usually found within days. security updates don't wait
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: build
       include: scope
@@ -14,11 +17,17 @@ updates:
     ignore:
       # these decide the oldest maven version the plugin asks for, so raise them by hand
       - dependency-name: 'org.apache.maven:*'
+      # version 4 no longer has the xml classes that maven 3 needs
+      - dependency-name: 'org.codehaus.plexus:plexus-utils'
+        update-types: [ 'version-update:semver-major' ]
 
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    # a bad release is usually found within days. security updates don't wait
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: ci
       include: scope
