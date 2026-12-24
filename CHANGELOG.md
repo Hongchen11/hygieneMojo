@@ -3,6 +3,12 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- `HardcodedSecretValidator` (`HM-SEC-001`) finds passwords and keys with a `$` inside, such as `Pa$$w0rd123`. Before, the value ended at the `$` and was too short to count. A value that starts with `$`, `${...}` and `$(...)` are still not reported, and neither is `$NAME` in shell and PowerShell scripts, Dockerfiles, compose files, Kotlin and Groovy.
+
 ## [0.7.2] - 2026-12-24
 
 ### Fixed
