@@ -33,10 +33,23 @@ jobs:
       queue: max
     permissions:
       issues: write
+    env:
+      APP: ${{ vars.MOJO_CLIENT_ID }}
     steps:
+      - name: Sign in as console-mojoAdmin
+        id: app
+        if: env.APP != ''
+        # somebody waits for an answer, so better with the name github-actions than none
+        continue-on-error: true
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.MOJO_CLIENT_ID }}
+          private-key: ${{ secrets.MOJO_PRIVATE_KEY }}
+          permission-issues: write
       - name: Assign, unassign or explain
         env:
           GH_TOKEN: ${{ github.token }}
+          BOT_TOKEN: ${{ steps.app.outputs.token || github.token }}
           REPO: ${{ github.repository }}
           ISSUE: ${{ github.event.issue.number }}
           COMMENT: ${{ github.event.comment.id }}
@@ -45,8 +58,9 @@ jobs:
           LIMIT: 3
           BODY: ${{ github.event.comment.body }}
         run: |
-          reply() { gh api "repos/$REPO/issues/$ISSUE/comments" -f body="$1" --silent; }
-          done_with() { gh api "repos/$REPO/issues/comments/$COMMENT/reactions" -f content="$1" --silent; }
+          bot() { GH_TOKEN=$BOT_TOKEN gh api "$@" --silent; }
+          reply() { bot "repos/$REPO/issues/$ISSUE/comments" -f body="$1"; }
+          done_with() { bot "repos/$REPO/issues/comments/$COMMENT/reactions" -f content="$1"; }
 
           # one line in small letters, without quotes of other comments. "take a look" is no request
           text=$(sed -e '/^[[:space:]]*>/d' -e "s/’/'/g" <<< "$BODY" | tr '[:upper:]' '[:lower:]' | tr -s '[:space:]' ' ' |
@@ -80,7 +94,7 @@ jobs:
 
           if [ "$wish" = untake ]; then
             if [ "$mine" = true ]; then
-              gh api -X DELETE "repos/$REPO/issues/$ISSUE/assignees" -f "assignees[]=$LOGIN" --silent
+              bot -X DELETE "repos/$REPO/issues/$ISSUE/assignees" -f "assignees[]=$LOGIN"
             fi
             done_with +1
             exit 0
@@ -96,9 +110,9 @@ jobs:
             # once is enough
             export greeting="Hi @$LOGIN, "
             told=$(gh api --paginate "repos/$REPO/issues/$ISSUE/comments?per_page=100" --jq '
-              .[] | select(.user.login == "github-actions[bot]" and (.body | startswith(env.greeting))) | .id')
+              .[] | select(.user.type == "Bot" and (.body | startswith(env.greeting))) | .id')
             [ -z "$told" ] || exit 0
-            hello="${greeting}thank you for your interest! "
+            hello="${greeting}I'm console-mojoAdmin, the helper bot of this project. Thank you for your interest! "
           fi
 
           # pull requests are in this list too, they don't count
@@ -117,7 +131,7 @@ jobs:
           elif [ "$wish" = ask ]; then
             reply "${hello}This issue is free. To get it, write a new comment with only this word: \`take\`. It is assigned to you right away, and you can start. $guide explains the setup."
           else
-            gh api "repos/$REPO/issues/$ISSUE/assignees" -f "assignees[]=$LOGIN" --silent
+            bot "repos/$REPO/issues/$ISSUE/assignees" -f "assignees[]=$LOGIN"
             reply "It's yours, thank you! $guide explains the setup. If you have a question, ask it here. If you can't continue, comment \`untake\` so that somebody else can."
             done_with +1
           fi
