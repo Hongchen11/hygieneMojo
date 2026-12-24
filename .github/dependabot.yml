@@ -4,6 +4,9 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # a bad release is usually found within days. security updates don't wait
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: build
       include: scope
@@ -22,6 +25,9 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # a bad release is usually found within days. security updates don't wait
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: ci
       include: scope
