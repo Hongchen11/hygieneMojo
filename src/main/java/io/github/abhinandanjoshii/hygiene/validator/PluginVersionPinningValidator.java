@@ -82,12 +82,14 @@ public final class PluginVersionPinningValidator implements HygieneValidator {
         return null;
     }
 
-    // maven fills in a version it resolved itself without a location, so only a version written in a pom counts
+    // only a version written in a pom counts. one maven resolved itself has no location,
+    // and the versions of its lifecycle bindings have no line
     private static boolean isFromParentPom(Plugin plugin) {
         if (plugin == null || isBlank(plugin.getVersion())) return false;
         InputLocation loc = plugin.getLocation("version");
-        return loc != null && loc.getSource() != null && loc.getSource().getModelId() != null
-                && !isFromSuperPom(plugin);
+        if (loc == null || loc.getLineNumber() <= 0 || loc.getSource() == null) return false;
+        String modelId = loc.getSource().getModelId();
+        return modelId != null && !modelId.contains("default-lifecycle-bindings") && !isFromSuperPom(plugin);
     }
 
     private static boolean isFromSuperPom(Plugin plugin) {
