@@ -146,7 +146,11 @@ jobs:
             # the explanation is already written, on the first issue
             done_with confused
             if [ $((refused + 1)) -ge "$REFUSED" ]; then
-              reply "@$LOGIN, you asked for $((refused + 1)) more issues although you already have [$taken]($theirs), and $LIMIT at a time is the limit. Please stop, others want to contribute too. For the next 7 days, \`take\` doesn't give you any new issues. The ones you have stay yours. If it goes on, a maintainer can block the account, see [Keep it fair](https://github.com/$REPO/blob/HEAD/CONTRIBUTING.md#keep-it-fair)."
+              # github shows this as a red box
+              reply "@$LOGIN
+
+          > [!CAUTION]
+          > You asked for $((refused + 1)) more issues although you already have [$taken]($theirs), and $LIMIT at a time is the limit. Please stop, others want to contribute too. For the next 7 days, \`take\` doesn't give you any new issues. The ones you have stay yours. If it goes on, a maintainer can block the account, see [Keep it fair](https://github.com/$REPO/blob/HEAD/CONTRIBUTING.md#keep-it-fair)."
             fi
           elif [ "$taken" -ge "$LIMIT" ] && [[ ! $ROLE =~ $maintainer ]]; then
             [ "$wish" = ask ] || done_with confused
