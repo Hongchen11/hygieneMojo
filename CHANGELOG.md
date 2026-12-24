@@ -3,6 +3,13 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- `DependencyVersionPinningValidator` (`HM-DEP-003`) also finds `spring-boot-starter-test`, Testcontainers, REST Assured and Awaitility outside the `test` scope. H2 with the scope `runtime` is no longer reported.
+- `FileExistenceValidator` (`HM-GOV-001`) accepts `README.adoc`.
+
 ## [0.7.1] - 2026-12-24
 
 ### Changed
