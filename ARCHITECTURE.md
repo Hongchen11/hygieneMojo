@@ -443,7 +443,7 @@ parent (execution root)      ROOT_ONLY + PER_MODULE   scans the whole tree, incl
 └── module-b                 PER_MODULE only
 ```
 
-Running `mvn -pl module-b` from the root leaves the root project out of the reactor, so repository-wide checks don't run in that invocation.
+Running `mvn -pl module-b` from the root leaves the root project out of the reactor, so repository-wide checks don't run in that invocation. The first module of such a build logs one warning about it, and so does a build whose root project doesn't declare the plugin (`HygieneMojo.warnWhenRepositoryChecksAreSkipped`). A goal given on the command line runs in every project, the root included, so it gets no warning.
 
 ---
 

@@ -522,6 +522,8 @@ Declare the plugin once in the parent POM. Repository-wide checks run once at th
 |-----------------------|-----------------|
 | file existence, `.gitignore`, secrets, sensitive files, large files, merge conflicts, `System.out`, TODOs, hidden characters, AI agent files, commits, migrations, SBOM | SNAPSHOTs, version ranges, test scope, duplicate dependencies, plugin versions, Java version, licenses, vulnerabilities |
 
+The root is the project Maven was started from. With `-pl` or `-rf` it is usually not part of the build, and a root pom that only lists the modules doesn't run the plugin either. The repository-wide checks don't run then, and the build logs a warning that says why.
+
 ---
 
 ## Why HygieneMojo
