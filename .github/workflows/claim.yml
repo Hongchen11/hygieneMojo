@@ -2,7 +2,7 @@ name: Claim an issue
 
 # "take" assigns an issue to whoever wrote the comment, "untake" gives it back.
 # everybody can have three open issues at a time, so that some are left for others. who asks for many more
-# gets one warning, and no issues for a week
+# gets one warning, and no issues for a week. the owners get a mail about it, and a question if it goes on
 # somebody who asks for the issue in a sentence gets told how it works
 on:
   issue_comment:
@@ -33,6 +33,7 @@ jobs:
       group: claim-by-${{ github.event.comment.user.login }}
       queue: max
     permissions:
+      contents: read # CODEOWNERS
       issues: write
     env:
       APP: ${{ vars.MOJO_CLIENT_ID }}
@@ -54,6 +55,7 @@ jobs:
           REPO: ${{ github.repository }}
           ISSUE: ${{ github.event.issue.number }}
           COMMENT: ${{ github.event.comment.id }}
+          WRITTEN: ${{ github.event.comment.created_at }}
           LOGIN: ${{ github.event.comment.user.login }}
           ROLE: ${{ github.event.comment.author_association }}
           LIMIT: 3
@@ -119,13 +121,49 @@ jobs:
             hello="${greeting}I'm console-mojoAdmin, the helper bot of this project. Thank you for your interest! "
           fi
 
-          # a "take" above the limit gets a confused face from this job, which is how it counts them later
+          fair="https://github.com/$REPO/blob/HEAD/CONTRIBUTING.md#keep-it-fair"
+          # who is mentioned gets a mail from github
+          owners() {
+            gh api "repos/$REPO/contents/.github/CODEOWNERS" -H 'Accept: application/vnd.github.raw' | sed -n 's/^\* *//p' || true
+          }
+
           refused=0
-          if [ "$wish" = take ] && [[ ! $ROLE =~ $maintainer ]]; then
+          if [[ ! $ROLE =~ $maintainer ]]; then
             week=$(date -u -d '7 days ago' +%FT%TZ)
-            refused=$(gh api --paginate "repos/$REPO/issues/comments?since=$week&per_page=100" --jq '
-              .[] | select(.user.login == env.LOGIN and .reactions.confused > 0
-                and (.body | test("^\\s*/?take\\b.{0,12}$"; "i"))) | .id' | wc -l)
+            past=$(gh api --paginate "repos/$REPO/issues/comments?since=$week&per_page=100" --jq '
+              .[] | {login: .user.login, bot: (.user.type == "Bot"), role: .author_association,
+                     at: .created_at, confused: .reactions.confused, body}')
+            # a "take" above the limit gets a confused face from this job, which is how it counts them later
+            if [ "$wish" = take ]; then
+              refused=$(jq -s 'map(select(.login == env.LOGIN and .confused > 0
+                and (.body | test("^\\s*/?take\\b.{0,12}$"; "i")))) | length' <<< "$past")
+            fi
+            # red boxes about the rules for this person, from here or from a maintainer
+            warned=$(jq -rs --arg week "$week" '
+              map(select(.at >= $week and (.bot or (.role | IN("OWNER", "MEMBER", "COLLABORATOR")))
+                and (.body | contains("[!CAUTION]") and contains("#keep-it-fair")
+                  and test("@" + env.LOGIN + "([^a-z0-9-]|$)"; "i"))))
+              | if length == 0 then "no"
+                elif any(.[]; .bot and (.body | contains("<!-- went on -->"))) then "twice"
+                elif any(.[]; (env.WRITTEN | fromdate) - (.at | fromdate) > 600) then "yes"
+                else "just now" end' <<< "$past")
+            if [ "$warned" != no ]; then
+              # nothing new for a week, and no friendly text below the red box
+              [ "$wish" = take ] || exit 0
+              done_with confused
+              # ten minutes are there to read the warning, and the second one comes once
+              if [ "$warned" = yes ]; then
+                reply "@$LOGIN
+
+          > [!CAUTION]
+          > You were asked to stop claiming issues for now, and went on. This issue isn't reserved for you. A maintainer decides whether your account is blocked, see [Keep it fair]($fair).
+
+          $(owners) should this account be [blocked](https://github.com/organizations/${REPO%/*}/settings/blocked_users)?
+
+          <!-- went on -->"
+              fi
+              exit 0
+            fi
           fi
 
           # pull requests are in this list too, they don't count
@@ -150,7 +188,9 @@ jobs:
               reply "@$LOGIN
 
           > [!CAUTION]
-          > You asked for $((refused + 1)) more issues although you already have [$taken]($theirs), and $LIMIT at a time is the limit. Please stop, others want to contribute too. For the next 7 days, \`take\` doesn't give you any new issues. The ones you have stay yours. If it goes on, a maintainer can block the account, see [Keep it fair](https://github.com/$REPO/blob/HEAD/CONTRIBUTING.md#keep-it-fair)."
+          > You asked for $((refused + 1)) more issues although you already have [$taken]($theirs), and $LIMIT at a time is the limit. Please stop, others want to contribute too. For the next 7 days, \`take\` doesn't give you any new issues. The ones you have stay yours. If it goes on, a maintainer can block the account, see [Keep it fair]($fair).
+
+          cc $(owners)"
             fi
           elif [ "$taken" -ge "$LIMIT" ] && [[ ! $ROLE =~ $maintainer ]]; then
             [ "$wish" = ask ] || done_with confused
