@@ -1,0 +1,180 @@
+package io.github.hygienelabs.hygiene.validator;
+
+import io.github.hygienelabs.hygiene.model.Finding;
+import io.github.hygienelabs.hygiene.model.FindingLocation;
+import io.github.hygienelabs.hygiene.model.HygieneConfiguration;
+import io.github.hygienelabs.hygiene.model.Severity;
+import io.github.hygienelabs.hygiene.model.ValidationContext;
+
+import java.io.File;
+import java.io.IOException;
+import java.math.BigInteger;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+// flyway migrations that git merges without a conflict, but that fail when they reach a database
+public final class MigrationValidator implements HygieneValidator {
+
+    static final String CHANGED = "HM-DB-001";
+    static final String DUPLICATE = "HM-DB-002";
+    static final String OUT_OF_ORDER = "HM-DB-003";
+
+    // V1__init.sql, V2.1__x.sql, V2_1__x.sql. repeatable (R__) and undo (U1__) migrations may change
+    private static final Pattern VERSIONED = Pattern.compile("V(\\d+(?:[._]\\d+)*)__.*\\.sql");
+
+    record Version(List<BigInteger> parts) implements Comparable<Version> {
+
+        // null when the file is not a versioned migration
+        static Version of(String path) {
+            Matcher matcher = VERSIONED.matcher(ValidatorFileUtils.fileName(path));
+            if (!matcher.matches()) return null;
+            List<BigInteger> parts = new ArrayList<>();
+            for (String part : matcher.group(1).split("[._]")) parts.add(new BigInteger(part));
+            // for flyway 1.0 and 1 are the same version
+            while (parts.size() > 1 && parts.get(parts.size() - 1).signum() == 0) parts.remove(parts.size() - 1);
+            return new Version(List.copyOf(parts));
+        }
+
+        @Override
+        public int compareTo(Version other) {
+            for (int i = 0; i < Math.max(parts.size(), other.parts.size()); i++) {
+                int result = part(i).compareTo(other.part(i));
+                if (result != 0) return result;
+            }
+            return 0;
+        }
+
+        private BigInteger part(int i) {
+            return i < parts.size() ? parts.get(i) : BigInteger.ZERO;
+        }
+    }
+
+    @Override
+    public ValidationScope scope() {
+        return ValidationScope.ROOT_ONLY;
+    }
+
+    @Override
+    public List<Finding> validate(ValidationContext context) {
+        HygieneConfiguration cfg = context.getConfiguration();
+        if (!cfg.isCheckMigrations()) return List.of();
+
+        Set<String> current = migrations(RepositoryFiles.list(context), cfg);
+        List<Finding> findings = new ArrayList<>();
+        findDuplicates(current, findings);
+        try {
+            compare(context.getProjectRoot(), current, cfg, findings);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            findings.add(notCompared(cfg.getBaselineBranch()));
+        } catch (IOException e) {
+            findings.add(notCompared(cfg.getBaselineBranch()));
+        }
+        return List.copyOf(findings);
+    }
+
+    private static Set<String> migrations(List<String> paths, HygieneConfiguration cfg) {
+        Set<String> result = new TreeSet<>();
+        for (String path : paths) {
+            if (("/" + path).contains("/" + cfg.getMigrationPath() + "/")
+                    && !RepositoryFiles.isTestSource(path) && Version.of(path) != null) {
+                result.add(path);
+            }
+        }
+        return result;
+    }
+
+    // per directory, db/migration/h2 and db/migration/postgresql have the same versions on purpose
+    private void findDuplicates(Set<String> current, List<Finding> findings) {
+        Map<String, Map<Version, List<String>>> byDirectory = new LinkedHashMap<>();
+        for (String path : current) {
+            byDirectory.computeIfAbsent(directory(path), d -> new TreeMap<>())
+                    .computeIfAbsent(Version.of(path), v -> new ArrayList<>()).add(path);
+        }
+        byDirectory.forEach((directory, versions) -> versions.values().forEach(paths -> {
+            if (paths.size() < 2) return;
+            String names = String.join(", ", paths.stream().map(ValidatorFileUtils::fileName).toList());
+            findings.add(finding(Severity.ERROR, DUPLICATE, paths.get(paths.size() - 1),
+                    "Migrations with the same version in " + directory + ": " + names
+                            + " — Flyway refuses to start. Give one of them a new version."));
+        }));
+    }
+
+    private void compare(File root, Set<String> current, HygieneConfiguration cfg, List<Finding> findings)
+            throws IOException, InterruptedException {
+        String base = GitDiff.mergeBase(root, cfg.getBaselineBranch());
+        String known = base == null ? null : Commands.gitOutput(root, "ls-tree", "-r", "--name-only", "-z", base);
+        String modified = base == null ? null : Commands.gitOutput(root,
+                "diff", "--name-only", "-z", "--no-renames", "--diff-filter=M", "--relative", base);
+        if (known == null || modified == null) {
+            findings.add(notCompared(cfg.getBaselineBranch()));
+            return;
+        }
+
+        Set<String> before = migrations(List.of(known.split("\0")), cfg);
+        Set<String> changed = migrations(List.of(modified.split("\0")), cfg);
+        for (String path : before) {
+            if (!current.contains(path)) {
+                findings.add(finding(Severity.ERROR, CHANGED, null, "Migration that is already on "
+                        + cfg.getBaselineBranch() + " was deleted or renamed: " + path
+                        + " — databases that ran it fail Flyway's validation. Restore it and add a new migration instead."));
+            } else if (changed.contains(path)) {
+                findings.add(finding(Severity.ERROR, CHANGED, path, "Migration that is already on "
+                        + cfg.getBaselineBranch() + " was edited: " + path
+                        + " — databases that ran it fail Flyway's checksum validation. Undo the edit and add a new migration instead."));
+            }
+        }
+
+        // the branch may have moved on since this one was started, and git merges two new files without a conflict
+        Set<String> onBranch = new TreeSet<>(before);
+        for (String ref : List.of(cfg.getBaselineBranch(), "origin/" + cfg.getBaselineBranch())) {
+            String tree = Commands.gitOutput(root, "ls-tree", "-r", "--name-only", "-z", ref);
+            if (tree != null) onBranch.addAll(migrations(List.of(tree.split("\0")), cfg));
+        }
+        for (String path : current) {
+            if (!onBranch.contains(path)) checkNew(path, current, onBranch, cfg.getBaselineBranch(), findings);
+        }
+    }
+
+    private void checkNew(String path, Set<String> current, Set<String> onBranch, String branch, List<Finding> findings) {
+        Version version = Version.of(path);
+        String newer = null;
+        for (String other : onBranch) {
+            if (!directory(other).equals(directory(path))) continue;
+            int order = Version.of(other).compareTo(version);
+            if (order == 0 && !current.contains(other)) {
+                findings.add(finding(Severity.ERROR, DUPLICATE, path, "New migration " + path
+                        + " has the same version as " + other + " on " + branch
+                        + " — once both are merged, Flyway refuses to start. Give yours a new version."));
+                return;
+            }
+            if (order > 0) newer = other;
+        }
+        if (newer != null) {
+            findings.add(finding(Severity.WARNING, OUT_OF_ORDER, path, "New migration " + path
+                    + " has a lower version than " + newer + " on " + branch
+                    + " — unless outOfOrder is set, Flyway does not run it on databases that are ahead."));
+        }
+    }
+
+    private static String directory(String path) {
+        return path.substring(0, path.lastIndexOf('/'));
+    }
+
+    private Finding finding(Severity severity, String ruleId, String path, String message) {
+        return Finding.of(severity, getClass().getSimpleName(), message, ruleId,
+                path == null ? null : FindingLocation.file(path));
+    }
+
+    private Finding notCompared(String branch) {
+        return finding(Severity.INFO, CHANGED, null, "Migrations were not checked for edits: could not compare with '"
+                + branch + "'. Is the branch fetched? CI checkouts are often shallow.");
+    }
+}

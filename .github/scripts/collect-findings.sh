@@ -31,7 +31,7 @@ for folder in "$projects"/*/; do
   rm -rf "$folder/target"
   # the root project is enough, it scans the files of all modules. the log can hold parts of the scanned
   # files, so it is kept out of the output
-  (cd "$folder" && mvn -B -ntp -N "io.github.abhinandanjoshii:hygiene-maven-plugin:$version:check" \
+  (cd "$folder" && mvn -B -ntp -N "io.github.hygienelabs:hygiene-maven-plugin:$version:check" \
     -Dhygiene.failOnError=false -Dhygiene.checkSystemOut=true -Dhygiene.checkTodos=true) \
     > "$reports/$name.log" 2>&1 || echo "$name: the build failed"
   if [ -f "$folder/target/hygiene-report.json" ]; then

@@ -133,7 +133,7 @@ Reports are written before the policy is enforced, so a failed build still leave
 ## Package Layout
 
 ```text
-io.github.abhinandanjoshii.hygiene
+io.github.hygienelabs.hygiene
 ├── HygieneMojo                     the `check` goal, orchestration and build policy
 ├── model
 │   ├── Finding                     severity, validator, message, ruleId, location
@@ -617,13 +617,13 @@ hygieneMojo
 ├── docs
 │   └── images
 ├── src
-│   ├── main/java/io/github/abhinandanjoshii/hygiene
+│   ├── main/java/io/github/hygienelabs/hygiene
 │   │   ├── model
 │   │   ├── report
 │   │   ├── spi
 │   │   └── validator
-│   ├── test/java/io/github/abhinandanjoshii/hygiene
-│   ├── fuzz/java/io/github/abhinandanjoshii/hygiene
+│   ├── test/java/io/github/hygienelabs/hygiene
+│   ├── fuzz/java/io/github/hygienelabs/hygiene
 │   └── it
 │       ├── clean-project
 │       ├── custom-rule

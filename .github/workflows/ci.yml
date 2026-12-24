@@ -100,7 +100,7 @@ jobs:
         run: |
           mvn -B -ntp clean install -DskipTests -Dinvoker.skip=true
           VERSION=$(mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout)
-          echo "PLUGIN=io.github.abhinandanjoshii:hygiene-maven-plugin:${VERSION}" >> "$GITHUB_ENV"
+          echo "PLUGIN=io.github.hygienelabs:hygiene-maven-plugin:${VERSION}" >> "$GITHUB_ENV"
 
       # run the plugin that was just built against this repo
       - name: Self-check

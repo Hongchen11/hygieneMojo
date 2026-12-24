@@ -26,12 +26,12 @@ public class ArtifactIdRule extends AbstractHygieneRule {
 ```
 
 1. In the rule's project, add `hygiene-maven-plugin` and `maven-core` as `provided` dependencies.
-2. List the class name in `src/main/resources/META-INF/services/io.github.abhinandanjoshii.hygiene.spi.HygieneRule`.
+2. List the class name in `src/main/resources/META-INF/services/io.github.hygienelabs.hygiene.spi.HygieneRule`.
 3. Add the jar to the plugin:
 
 ```xml
 <plugin>
-    <groupId>io.github.abhinandanjoshii</groupId>
+    <groupId>io.github.hygienelabs</groupId>
     <artifactId>hygiene-maven-plugin</artifactId>
     <version>0.7.3</version>
     <dependencies>
