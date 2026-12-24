@@ -1,6 +1,7 @@
-"""What GitHub knows about the pull requests, for helper-bot.py and merge-plan.py."""
+"""What GitHub knows about the pull requests, for helper-bot.py, merge-plan.py and waiting.py."""
 import json
 import os
+import re
 import subprocess
 import time
 
@@ -12,7 +13,7 @@ FIELDS = """number title isDraft mergeable reviewDecision authorAssociation merg
   labels(first: 20) { nodes { name } }
   files(first: 100) { nodes { path } }
   comments(last: 100) { nodes { databaseId body createdAt author { login __typename } } }
-  reviews(last: 50) { nodes { state submittedAt } }
+  reviews(last: 50) { nodes { state submittedAt commit { oid } author { login __typename } } }
   commits(last: 1) { nodes { commit { committedDate statusCheckRollup { contexts(first: 100) { nodes {
     ... on CheckRun { name status conclusion detailsUrl checkSuite { workflowRun { workflow { name } } } } } } } } } }"""
 QUERY = """query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) {
@@ -23,8 +24,17 @@ QUERY = """query($owner: String!, $name: String!) { repository(owner: $owner, na
 
 def gh(*args, token=None):
     env = {**os.environ, "GH_TOKEN": token} if token else None
-    done = subprocess.run(["gh", "api", *args], check=True, stdout=subprocess.PIPE, encoding="utf-8", env=env)
-    return json.loads(done.stdout) if done.stdout else None
+    # now and then the answer of github is empty. asking again is fine, writing a comment again is not
+    asks = args[0] == "graphql" or not {"-X", "-f"} & set(args)
+    for wait in (3, 10, 0) if asks else (0,):
+        done = subprocess.run(["gh", "api", *args], stdout=subprocess.PIPE, encoding="utf-8", env=env)
+        try:
+            if done.returncode == 0:
+                return json.loads(done.stdout) if done.stdout or asks else None
+        except ValueError:
+            pass
+        time.sleep(wait)
+    raise subprocess.CalledProcessError(done.returncode, done.args)
 
 
 def pull_requests(repo):
@@ -35,6 +45,8 @@ def pull_requests(repo):
         if not wait or all(pr["mergeable"] != "UNKNOWN" for pr in found["open"]["nodes"]):
             break
         time.sleep(wait)
+    for pr in found["open"]["nodes"]:
+        pr["waitsForAuthor"] = waits_for_author(pr, repo)
     return found["open"]["nodes"], found["merged"]["nodes"]
 
 
@@ -47,12 +59,46 @@ def of_ci(check):
     return ((check["checkSuite"] or {}).get("workflowRun") or {}).get("workflow", {}).get("name") == "CI"
 
 
-def waits_for_author(pr):
-    reviews = pr["reviews"]["nodes"]
-    asked = max((r["submittedAt"] for r in reviews if r["state"] == "CHANGES_REQUESTED"), default="")
-    answers = [c["createdAt"] for c in pr["comments"]["nodes"] if c["author"] == pr["author"]]
-    answers.append(pr["commits"]["nodes"][0]["commit"]["committedDate"])
-    return pr["reviewDecision"] == "CHANGES_REQUESTED" and asked > max(answers)
+def changes(commit, repo):
+    """The lines that a commit changes compared to main, and apart from them the texts for the changelog."""
+    code, entries = {}, {}
+    for file in gh(f"repos/{repo}/compare/HEAD...{commit}")["files"]:
+        name = file["filename"]
+        # big and binary files have no patch
+        lines = [line.rstrip() for line in file.get("patch", f"+{file['sha']}").split("\n") if line[:1] in "+-" and line[1:].strip()]
+        if name == "CHANGELOG.md" or name.startswith("changelog.d/"):
+            text = "".join(line[1:].removeprefix("- ") for line in lines if line[0] == "+")
+            # an entry often gets the number of its issue when it moves
+            entries[name] = re.sub(r"\(#\d+\)|\s", "", text)
+        else:
+            code[name] = lines
+    return code, entries
+
+
+def same_changes(before, after, repo):
+    """Merging main and moving the changelog entry to its own file change nothing. A new text for the entry does."""
+    (code, entries), (new_code, new_entries) = changes(before, repo), changes(after, repo)
+    known = "\n".join(entries.values())
+    return code == new_code and all(text in known for name, text in new_entries.items() if name != "CHANGELOG.md")
+
+
+def waits_for_author(pr, repo):
+    """True when a review asks for changes, and since then the author has neither said nor changed anything."""
+    asked = max((r for r in pr["reviews"]["nodes"] if r["state"] == "CHANGES_REQUESTED"), key=lambda r: r["submittedAt"], default=None)
+    if pr["reviewDecision"] != "CHANGES_REQUESTED" or not asked or not asked["commit"]:
+        return False
+    said = [c["createdAt"] for c in pr["comments"]["nodes"] if c["author"] == pr["author"]]
+    # an answer to a line of the review
+    said += [r["submittedAt"] for r in pr["reviews"]["nodes"] if r["author"] == pr["author"] and r["submittedAt"]]
+    if any(date > asked["submittedAt"] for date in said):
+        return False
+    before, now = asked["commit"]["oid"], pr["headRefOid"]
+    try:
+        return before == now or same_changes(before, now, repo)
+    except subprocess.CalledProcessError as error:
+        # better a review too many than an author who waits for nothing
+        print(f"::warning::#{pr['number']}: {error}")
+        return False
 
 
 def state(pr, refused):
@@ -70,12 +116,14 @@ def state(pr, refused):
         return "running"
     if failed(pr):
         only_ci = all(of_ci(c) for c in failed(pr))
-        return refused.get(pr["headRefOid"], "failed") if only_ci else "failed"
-    if waits_for_author(pr):
+        # with a wrong address in there, the download of maven fails too
+        wrapper = any(f["path"].startswith((".mvn/", "mvnw")) for f in pr["files"]["nodes"])
+        return refused.get(pr["headRefOid"], "failed") if only_ci and not wrapper else "failed"
+    if pr["waitsForAuthor"]:
         return "review"
     if pr["isDraft"]:
         return "draft"
-    return "approved" if pr["reviewDecision"] == "APPROVED" else "green"
+    return {"APPROVED": "approved", "CHANGES_REQUESTED": "answered"}.get(pr["reviewDecision"], "green")
 
 
 def failed(pr):

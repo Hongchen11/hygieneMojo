@@ -20,7 +20,7 @@ MARKER = "<!-- merge-plan -->"
 SKIP = {"do not merge"}
 # entries belong into changelog.d, so this conflict goes away without a decision
 IGNORED = {"CHANGELOG.md"}
-READY = {"approved": "approved", "green": "needs a review"}
+READY = {"approved": "approved", "green": "needs a review", "answered": "needs another review, the last one asked for changes"}
 OURS = {"start": "the checks wait for a click on **Approve and run**",
         "refused": "Maven Central refused downloads, the checks have to be started again"}
 THEIRS = {"conflict": "has a conflict with `main` in {}", "failed": "a check fails", "review": "the review asks for changes"}
@@ -94,8 +94,9 @@ class Plan:
 
 
 def names(files):
-    """Only the file names, and nothing in them that could become a link, call somebody or break the drawing."""
-    clean = sorted({re.sub(r"[^\w.-]", "", f.rsplit("/", 1)[-1])[:60] for f in files} - {""}) or ["some files"]
+    """Only the file names, the code first, and nothing in them that could become a link, call somebody or break the drawing."""
+    ordered = sorted(files, key=lambda f: (f in IGNORED, not f.startswith("src/main/"), not f.startswith("src/"), f))
+    clean = [name for name in dict.fromkeys(re.sub(r"[^\w.-]", "", f.rsplit("/", 1)[-1])[:60] for f in ordered) if name] or ["some files"]
     return clean[0] + (f" and {len(clean) - 1} more" if len(clean) > 1 else "")
 
 
