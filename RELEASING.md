@@ -19,7 +19,7 @@ flowchart TD
 3. When CI on `main` is green, open **Actions → Release → Run workflow** and enter the version.
 4. Approve the job **Publish to Maven Central**. This can't be undone, a published version can't be changed or deleted.
 
-The tag and the GitHub release are created after Maven Central has the version. The text comes from the changelog, and GitHub adds the merged pull requests and new contributors.
+The tag and the GitHub release are created after Maven Central has the version. The text comes from the changelog, and GitHub adds the merged pull requests and new contributors. The jars, their signatures and the proof of origin are attached to it.
 
 ### By hand
 
@@ -29,7 +29,7 @@ git tag -a vX.Y.Z -m vX.Y.Z
 git push origin vX.Y.Z
 ```
 
-This needs the signing key and a `central` server in `~/.m2/settings.xml`. The pushed tag creates the GitHub release. A release made by hand has no proof of origin.
+This needs the signing key and a `central` server in `~/.m2/settings.xml`. The pushed tag creates the GitHub release. A release made by hand has no proof of origin and no files on GitHub.
 
 ## Check a release
 
@@ -40,6 +40,8 @@ Anybody can check where a jar comes from:
   ```bash
   gh attestation verify hygiene-maven-plugin-X.Y.Z.jar --repo abhinandanjoshii/hygieneMojo
   ```
+
+  The proof is also a file of the GitHub release. With `--bundle hygiene-maven-plugin-X.Y.Z.intoto.jsonl`, the command uses this file instead of asking GitHub for it.
 
 - **Reproducible build.** Versions after 0.7.2 can be built again from their tag, and the jars are the same byte for byte. Use the Java version of the [workflow](.github/workflows/release.yml). The javadoc jar is only the same with exactly the same update of Java, for example 21.0.13:
 
