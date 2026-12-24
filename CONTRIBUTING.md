@@ -67,6 +67,7 @@ mvn io.github.abhinandanjoshii:hygiene-maven-plugin:0.7.3:check
 - Branch from `main` and open a PR. Direct pushes to `main` are blocked.
 - AI tools are welcome, see [AI_POLICY.md](AI_POLICY.md).
 - Keep PRs focused on one change, and include tests for any behaviour change.
+- You can have three open pull requests at a time, drafts included. GitHub accepts the next one when one of them is merged or closed.
 - `./mvnw verify` must pass. It also fails when line coverage drops below 90%.
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org) (`feat:`, `fix:`, `docs:`, `test:`...).
 - Add a line to the `Unreleased` section of [CHANGELOG.md](CHANGELOG.md) for user-facing changes.
