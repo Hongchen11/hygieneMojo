@@ -56,9 +56,13 @@ final class SecretPatterns {
 
     private static final Set<String> CODE_EXTENSIONS = Set.of(
             ".java", ".gradle", ".groovy", ".kt", ".kts", ".scala", ".py", ".js", ".ts", ".go",
+            ".tsx", ".jsx", ".mjs", ".cjs", ".vue",
+            // in powershell a word without quotes is a command, $p = Read-Host is not a password
+            ".ps1",
             // not code, but a value without quotes is a reference there and not a secret
             ".tf", ".tfvars", ".toml"
     );
+
 
     private static final Pattern CONSTANT_NAME = Pattern.compile("[A-Z]+(_[A-Z]+)+");
     // "Password is required", or a text in a script that is not latin
@@ -118,7 +122,7 @@ final class SecretPatterns {
     private SecretPatterns() {}
 
     static boolean isCode(String fileName) {
-        return ValidatorFileUtils.hasExtension(fileName, CODE_EXTENSIONS);
+        return fileName.equals("Jenkinsfile") || ValidatorFileUtils.hasExtension(fileName, CODE_EXTENSIONS);
     }
 
     static boolean isComment(String fileName, String trimmed) {

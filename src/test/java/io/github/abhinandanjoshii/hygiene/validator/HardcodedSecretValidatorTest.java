@@ -453,7 +453,14 @@ class HardcodedSecretValidatorTest {
             "app.json | \"password\": \"letmeinplease\",",
             "app.json | \"password\": \"LETMEINPLEASE\",",
             "app.json | \"api_key\": \"QwErTyUiOp\",",
-            ".npmrc | //registry.npmjs.org/:_authToken=hunter2hunter2"
+            ".npmrc | //registry.npmjs.org/:_authToken=hunter2hunter2",
+            "App.tsx | const cfg = { password: 'hunter2hunter2' }",
+            "App.jsx | login({ token: \"hunter2hunter2\" })",
+            "app.mjs | export const apiKey = 'hunter2hunter2'",
+            "App.vue | data() { return { password: 'hunter2hunter2' } }",
+            "build.groovy | def password = 'hunter2hunter2'",
+            "Jenkinsfile | def password = \"hunter2hunter2\"",
+            "deploy.ps1 | $password = \"hunter2hunter2\""
     })
     void otherLanguagesAndSettingsAreScanned(String file, String line) throws Exception {
         write(root, file, line + "\n");
@@ -491,10 +498,44 @@ class HardcodedSecretValidatorTest {
             "ci.yml | PASSWORD=\"Test-$(openssl rand -hex 16)\"",
             "ci.sh | PASSWORD=Test-${SUFFIX}",
             ".env.example | DB_PASSWORD=hunter2hunter2",
-            ".npmrc | //registry.npmjs.org/:_authToken=${NPM_TOKEN}"
+            ".npmrc | //registry.npmjs.org/:_authToken=${NPM_TOKEN}",
+            "deploy.ps1 | $password = Read-Host -AsSecureString",
+            "deploy.ps1 | $password = $env:DB_PASSWORD",
+            "Jenkinsfile | environment { PASSWORD = credentials('db-password') }",
+            "App.vue | <input type=\"password\" v-model=\"password\">",
+            "App.test.tsx | apiKey: 'hunter2hunter2',"
     })
     void referencesAndMessagesInOtherLanguagesPass(String file, String line) throws Exception {
         write(root, file, line + "\n");
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @Test
+    void tokensInJenkinsfilesAreFound() throws Exception {
+        String token = "ghp_" + "aB3dE6gH9jK2mN5pQ8sT1vW4yZ7bC0eF3hJ6";
+        write(root, "Jenkinsfile", "environment { TOKEN = '" + token + "' }\n");
+
+        assertThat(validator.validate(context(root))).extracting(f -> f.ruleId()).containsExactly("HM-SEC-001");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "schema.sql | SELECT u.id FROM users u JOIN login l ON u.password = l.password_hash;",
+            "Makefile | reset-password: docker-compose-up",
+            "deploy.bat | set /p PASSWORD=Please enter the password:"
+    })
+    void sqlMakefilesAndBatchFilesAreNotScannedYet(String row) throws Exception {
+        String[] parts = row.split(" \\| ", 2);
+        write(root, parts[0], parts[1] + "\n");
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @Test
+    void scriptsForTheBrowserAreNotSearchedForRandomStrings() throws Exception {
+        write(root, "chunk.tsx", "const data = 'Zm9vYmFyYmF6cXV4cXV1eHh5enp6YWJjZGVmZ2hpams0NTY3ODk='\n");
+        write(root, "Chart.vue", "const data = 'Zm9vYmFyYmF6cXV4cXV1eHh5enp6YWJjZGVmZ2hpams0NTY3ODk='\n");
 
         assertThat(validator.validate(context(root))).isEmpty();
     }
