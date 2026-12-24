@@ -29,12 +29,8 @@ public final class HardcodedSecretValidator implements HygieneValidator {
             ".java", ".kt", ".kts", ".xml", ".yml", ".yaml", ".properties",
             ".json", ".env", ".config", ".conf", ".ini", ".gradle", ".sh",
             ".tf", ".tfvars", ".toml", ".py", ".js", ".ts", ".go",
-            ".tsx", ".jsx", ".mjs", ".cjs", ".vue", ".groovy",
-            ".sql", ".ps1", ".bat", ".cmd", ".mk"
+            ".tsx", ".jsx", ".mjs", ".cjs", ".vue", ".groovy", ".ps1"
     );
-
-    // build files that have no extension
-    private static final Set<String> SCANNED_NAMES = Set.of("Jenkinsfile", "Makefile", "makefile", "GNUmakefile");
 
     // .env.example and the like are committed on purpose
     private static final Set<String> ENV_TEMPLATES = Set.of(".example", ".sample", ".template", ".dist");
@@ -59,7 +55,7 @@ public final class HardcodedSecretValidator implements HygieneValidator {
 
         String name = ValidatorFileUtils.fileName(path);
         if (name.startsWith(".env.")) return !ValidatorFileUtils.hasExtension(name, ENV_TEMPLATES);
-        return name.equals(".npmrc") || isDockerfile(name) || SCANNED_NAMES.contains(name)
+        return name.equals(".npmrc") || isDockerfile(name) || name.equals("Jenkinsfile")
                 || ValidatorFileUtils.hasExtension(name,
                 HygieneConfiguration.merge(DEFAULT_SCANNED_EXTENSIONS, cfg.getAdditionalScannedExtensions()));
     }

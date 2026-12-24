@@ -60,9 +60,6 @@ final class SecretPatterns {
             ".tf", ".tfvars", ".toml"
     );
 
-    private static final Pattern BATCH_REMARK = Pattern.compile("(?i)@?rem(\\s|$)");
-    // set PASSWORD=%DB_PASSWORD% reads a variable of a windows script
-    private static final Pattern BATCH_VARIABLE = Pattern.compile("%[A-Za-z_][A-Za-z0-9_]*%");
 
     private static final Pattern CONSTANT_NAME = Pattern.compile("[A-Z]+(_[A-Z]+)+");
     // "Password is required", or a text in a script that is not latin
@@ -122,9 +119,6 @@ final class SecretPatterns {
     static boolean isComment(String fileName, String trimmed) {
         // //registry.npmjs.org/:_authToken=x is a setting
         if (trimmed.startsWith("//")) return !fileName.equals(".npmrc");
-        if (fileName.endsWith(".sql") && trimmed.startsWith("--")) return true;
-        if ((fileName.endsWith(".bat") || fileName.endsWith(".cmd"))
-                && (trimmed.startsWith("::") || BATCH_REMARK.matcher(trimmed).lookingAt())) return true;
         return trimmed.startsWith("#") || trimmed.startsWith("*") || trimmed.startsWith("<!--");
     }
 
@@ -240,7 +234,7 @@ final class SecretPatterns {
 
     static boolean isPlaceholder(String value) {
         String lower = value.toLowerCase(Locale.ROOT);
-        return PLACEHOLDERS.stream().anyMatch(lower::contains) || BATCH_VARIABLE.matcher(value).find();
+        return PLACEHOLDERS.stream().anyMatch(lower::contains);
     }
 
     // a literal without an end on this line is left out
