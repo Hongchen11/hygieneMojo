@@ -5,10 +5,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Changed
+
+- Passwords in JSON files can fail a build that passed with 0.7.0. Use [baseline mode](README.md#adopting-it-on-an-existing-project) or a waiver if you can't fix them right away.
+
 ### Fixed
 
 - Symbolic links are no longer followed. A link to a parent directory could keep the build running forever, a link to a device such as `/dev/zero` used up its memory, and files outside the project were scanned.
 - `HardcodedSecretValidator` (`HM-SEC-001`) finds passwords and other credentials in JSON files, such as `"password": "x"`, where the key's closing quote sits between the key and the colon.
+- `HardcodedSecretValidator` took labels in other languages for passwords, such as `password: 'Contraseña'` in a JavaScript file.
 
 ## [0.7.0] - 2026-12-23
 

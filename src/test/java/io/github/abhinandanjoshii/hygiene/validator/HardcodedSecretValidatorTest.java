@@ -414,6 +414,9 @@ class HardcodedSecretValidatorTest {
             "app.go | password := \"hunter2hunter2\"",
             "App.kt | val password = \"hunter2hunter2\"",
             ".env.qa | DB_PASSWORD=hunter2hunter2",
+            "app.json | \"password\": \"letmeinplease\",",
+            "app.json | \"password\": \"LETMEINPLEASE\",",
+            "app.json | \"api_key\": \"QwErTyUiOp\",",
             ".npmrc | //registry.npmjs.org/:_authToken=hunter2hunter2"
     })
     void otherLanguagesAndSettingsAreScanned(String file, String line) throws Exception {
@@ -437,6 +440,13 @@ class HardcodedSecretValidatorTest {
             "theme.js | { token: 'stringLiteral' },",
             "en.js | repeatPassword: 'Repeat',",
             "zh.js | invalidPassword: '\u539f\u59cb\u5bc6\u7801\u9519\u8bef',",
+            "es.js | password: 'Contrase\u00f1a',",
+            "es.json | \"password\": \"Contrase\u00f1a\",",
+            "de.json | \"api-key\": \"API-Schl\u00fcssel\",",
+            "da.json | \"password\": \"MQTT-adgangskode\",",
+            "en.json | \"password\": \"Password:\",",
+            "ru.json | \"password\": \"\u041f\u0430\u0440\u043e\u043b\u044c\",",
+            "zh.json | \"invalidPassword\": \"\u539f\u59cb\u5bc6\u7801\u9519\u8bef\",",
             "form.ts | apiKey: 'st******ey',",
             "form.test.ts | apiKey: 'hunter2hunter2',",
             "__tests__/form.js | apiKey: 'hunter2hunter2',",

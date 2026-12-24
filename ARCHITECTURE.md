@@ -325,6 +325,7 @@ line
   |-- PEM private key?                   --> ERROR HM-SEC-001, next line
   |-- credential assignment?             --> ERROR HM-SEC-001, next line
   |     config files: any value
+  |     quoted keys:  not a label such as "password": "Password", and not a version (JSON)
   |     code files:   string literals only, and not the name of a setting or a message
   |     not when the value is a placeholder (${, changeme, ...)
   |-- entropy enabled, not a script, lockfile, checksum, commit pin or image digest?
