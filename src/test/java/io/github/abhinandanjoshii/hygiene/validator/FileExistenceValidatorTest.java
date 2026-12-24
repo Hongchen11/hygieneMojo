@@ -71,6 +71,14 @@ class FileExistenceValidatorTest {
     }
 
     @Test
+    void readmeAdocIsAccepted() throws Exception {
+        write(root, "README.adoc", "= demo");
+        write(root, "LICENSE", "MIT");
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @Test
     void customCandidatesReplaceDefaults() throws Exception {
         write(root, "README.md", "# demo");
         write(root, "LICENSE", "MIT");
