@@ -1,0 +1,63 @@
+name: Real projects
+
+# shows which findings a change adds or removes in well-known projects. a better rule finds more,
+# so a difference doesn't fail anything, a person has to look at it
+on:
+  pull_request:
+    paths:
+      - src/main/**
+      - .github/real-projects.txt
+      - .github/scripts/*-findings.*
+      - .github/workflows/real-projects.yml
+  # compares main with the last release
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# unlike the default, this one also fails when a command in front of a | does
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: real-projects-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    name: Compare the findings
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: 21
+          distribution: temurin
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository
+          key: maven-real-projects-${{ hashFiles('**/pom.xml', '.github/real-projects.txt') }}
+
+      - name: Download the projects
+        run: .github/scripts/collect-findings.sh download "$RUNNER_TEMP/projects"
+
+      # a pull request is checked out as a merge, its first parent is the branch it goes into
+      - name: Collect the findings before the change
+        run: |
+          before=HEAD^1
+          [ "$GITHUB_EVENT_NAME" = pull_request ] || before=$(git describe --tags --abbrev=0)
+          git worktree add -q "$RUNNER_TEMP/before" "$before"
+          .github/scripts/collect-findings.sh run "$RUNNER_TEMP/projects" "$RUNNER_TEMP/before" "$RUNNER_TEMP/findings/before"
+
+      - name: Collect the findings after it
+        run: .github/scripts/collect-findings.sh run "$RUNNER_TEMP/projects" "$PWD" "$RUNNER_TEMP/findings/after"
+
+      - name: Compare
+        run: python3 .github/scripts/compare-findings.py "$RUNNER_TEMP/findings/before" "$RUNNER_TEMP/findings/after" | tee -a "$GITHUB_STEP_SUMMARY"

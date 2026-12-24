@@ -1,0 +1,9 @@
+# projects for the workflow "Real projects": repository and commit.
+# the commits are fixed, otherwise the findings change without a change here
+google/gson e44a74aa314719656369f5f6773fe0d358f8a8cd
+jhy/jsoup d90d57521d931db7bf7ee464a4c0a1a9293db088
+apache/commons-lang 9f8fbc028f3d2b85c851fd1f194331cbe2eb0bd2
+spring-projects/spring-petclinic 3be767b4d6ebde5e331302c546d31a3e6884737c
+google/guava 43fd13441dc6637fd669d27ebe12fe000eb956d6
+macrozheng/mall dcaa93b3150352e5044708d7211b5bed0af4509f
+alibaba/nacos 5795528d88939105359387893b8ebd97bccafca1
