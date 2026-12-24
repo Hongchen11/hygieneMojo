@@ -192,6 +192,8 @@ final class OsvClient {
     }
 
     private static final class StatusException extends IOException {
+        private static final long serialVersionUID = 1L;
+
         private final int status;
         private final Duration retryAfter;
 
