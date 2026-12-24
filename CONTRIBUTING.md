@@ -25,26 +25,30 @@ Issues with the label `good first issue` or `help wanted` are free to take. Writ
 
 If you ask for an issue in your own words, a bot answers with these steps. It assigns nobody until you write `take`.
 
+You can have three open issues at a time, so that others find something too. An issue counts until it is closed, which happens when your pull request is merged, or until you give it back.
+
+If there is no pull request and no news for two weeks, a bot asks whether you are still working on it. A short answer is enough. Without one, the issue becomes free again a week later.
+
 Issues with `needs decision` are not ready yet, but ideas are welcome there.
 
 ## Development setup
 
-You need JDK 17 or newer and Maven 3.9 or newer. (Projects that use the plugin only need Maven 3.6.3.)
+You only need JDK 17 or newer. `./mvnw` downloads the right Maven version at the first start. On Windows, use `mvnw.cmd` instead.
 
 ```bash
 git clone https://github.com/abhinandanjoshii/hygieneMojo.git
 cd hygieneMojo
-mvn verify
+./mvnw verify
 ```
 
-`mvn verify` runs the unit tests, the integration tests in `src/it` (real Maven builds of fixture projects), and writes a coverage report to `target/site/jacoco/index.html`.
+`./mvnw verify` runs the unit tests, the integration tests in `src/it` (real Maven builds of fixture projects), and writes a coverage report to `target/site/jacoco/index.html`.
 
 To try your local build on another project, use the version from `pom.xml`:
 
 ```bash
-mvn install -DskipTests
+./mvnw install -DskipTests
 cd ../some-other-project
-mvn io.github.abhinandanjoshii:hygiene-maven-plugin:0.7.2:check
+mvn io.github.abhinandanjoshii:hygiene-maven-plugin:0.7.3:check
 ```
 
 ## Adding a validator
@@ -63,9 +67,10 @@ mvn io.github.abhinandanjoshii:hygiene-maven-plugin:0.7.2:check
 - Branch from `main` and open a PR. Direct pushes to `main` are blocked.
 - AI tools are welcome, see [AI_POLICY.md](AI_POLICY.md).
 - Keep PRs focused on one change, and include tests for any behaviour change.
-- `mvn verify` must pass. It also fails when line coverage drops below 90%.
+- You can have three open pull requests at a time, drafts included. GitHub accepts the next one when one of them is merged or closed.
+- `./mvnw verify` must pass. It also fails when line coverage drops below 90%.
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org) (`feat:`, `fix:`, `docs:`, `test:`...).
-- Add a line to the `Unreleased` section of [CHANGELOG.md](CHANGELOG.md) for user-facing changes.
+- For user-facing changes, add a small file to [changelog.d](changelog.d/README.md), for example `123.fixed.md`. Don't edit CHANGELOG.md, otherwise pull requests conflict with each other.
 - Only comment where the reason isn't obvious from the code.
 
 ## Checks on a pull request
@@ -74,11 +79,12 @@ CI runs on every pull request, whatever branch it targets. All of these have to 
 
 | Check | What it does | Run it locally |
 |-------|--------------|----------------|
-| Build | unit tests, integration builds and the coverage minimum on JDK 17, 21 and 25, and on Windows | `mvn verify` |
-| Integration builds | the plugin works on Maven 3.6.3, the oldest supported version | `mvn verify -Dinvoker.mavenHome=<path to Maven 3.6.3>` |
-| Self-check | runs the plugin you changed against this repository | `mvn install`, then the `check` goal as above |
-| Release build | builds the source and javadoc jars, so broken javadoc fails here and not during a release | `mvn -P release package` |
+| Build | unit tests, integration builds and the coverage minimum on JDK 17, 21 and 25, and on Windows | `./mvnw verify` |
+| Integration builds | the plugin works on Maven 3.6.3, the oldest supported version | `./mvnw verify -Dinvoker.mavenHome=<path to Maven 3.6.3>` |
+| Self-check | runs the plugin you changed against this repository | `./mvnw install`, then the `check` goal as above |
+| Release build | builds the source and javadoc jars twice, so broken javadoc or a build that isn't reproducible fails here and not during a release | `./mvnw -P release package` |
 | Commit messages | every commit follows Conventional Commits | `git log --oneline` |
+| Changelog | the entry is in `changelog.d` and has the right name | `python3 .github/scripts/changelog.py check` |
 | Dependency review | the PR adds no dependency with a known high or critical vulnerability | |
 
 CodeQL also scans the code and the workflows for security problems.
