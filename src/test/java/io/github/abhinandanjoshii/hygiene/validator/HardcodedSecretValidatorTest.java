@@ -166,6 +166,43 @@ class HardcodedSecretValidatorTest {
                 .satisfies(f -> assertThat(f.severity()).isEqualTo(Severity.ERROR));
     }
 
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '~', value = {
+            "aws.ini | aws_secret_access_key = Zt8q/Lm3+Vb7NcX2kR9sWd4Fh6Jp1Ty5Ug0Ae8Qo",
+            "deploy.sh | export AWS_SECRET_ACCESS_KEY=Zt8q/Lm3+Vb7NcX2kR9sWd4Fh6Jp1Ty5Ug0Ae8Qo",
+            "aws.json | \"secretAccessKey\": \"Zt8q/Lm3+Vb7NcX2kR9sWd4Fh6Jp1Ty5Ug0Ae8Qo\",",
+            "client.js | const s3 = new S3({ secretAccessKey: 'Zt8q/Lm3+Vb7NcX2kR9sWd4Fh6Jp1Ty5Ug0Ae8Qo' })"
+    })
+    void awsSecretAccessKeyIsOneError(String file, String line) throws Exception {
+        write(root, file, line + "\n");
+
+        assertThat(validator.validate(context(root))).singleElement().satisfies(f -> {
+            assertThat(f.ruleId()).isEqualTo("HM-SEC-001");
+            assertThat(f.severity()).isEqualTo(Severity.ERROR);
+        });
+    }
+
+    @Test
+    void awsSecretAccessKeyStaysFoundWithoutEntropyDetection() throws Exception {
+        write(root, "deploy.sh", "export AWS_SECRET_ACCESS_KEY=Zt8q/Lm3+Vb7NcX2kR9sWd4Fh6Jp1Ty5Ug0Ae8Qo\n");
+        HygieneConfiguration cfg = new HygieneConfiguration();
+        cfg.setEntropyDetection(false);
+
+        assertThat(validator.validate(context(root, cfg))).extracting(f -> f.ruleId()).containsExactly("HM-SEC-001");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "export AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}",
+            "aws_secret_access_key =",
+            "aws_secret_access_key = <your secret access key>"
+    })
+    void awsSecretAccessKeyReferencesPass(String line) throws Exception {
+        write(root, "deploy.sh", line + "\n");
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
     @Test
     void entropyDetectionCanBeDisabled() throws Exception {
         write(root, "app.properties", "client.credential = " + EntropyUtilsTest.RANDOM_40 + "\n");
