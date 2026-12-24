@@ -52,10 +52,22 @@ final class OsvAnswers {
             if (existing == null) mine.put(pkg, created);
         }
 
+        // what this module asked for itself, used here even when it isn't kept for the others
+        Map<OsvClient.Package, List<OsvClient.Vuln>> own = new LinkedHashMap<>();
         if (!mine.isEmpty()) {
             try {
                 Map<OsvClient.Package, List<OsvClient.Vuln>> found = lookup.query(List.copyOf(mine.keySet()));
-                mine.forEach((pkg, answer) -> answer.complete(encode(found.getOrDefault(pkg, List.of()))));
+                mine.forEach((pkg, answer) -> {
+                    List<OsvClient.Vuln> vulns = found.getOrDefault(pkg, List.of());
+                    own.put(pkg, vulns);
+                    if (vulns.stream().anyMatch(v -> OsvClient.NOT_LOADED.equals(v.severity()))) {
+                        // the details of a vulnerability are missing, it may be critical, so the next module asks again
+                        answers.remove(key(baseUrl, pkg), answer);
+                        answer.completeExceptionally(new IOException("details of a vulnerability could not be loaded"));
+                    } else {
+                        answer.complete(encode(vulns));
+                    }
+                });
             } catch (IOException | InterruptedException | RuntimeException e) {
                 // a failed request is not kept, the next module asks again
                 mine.forEach((pkg, answer) -> {
@@ -69,6 +81,10 @@ final class OsvAnswers {
         Map<OsvClient.Package, List<OsvClient.Vuln>> result = new LinkedHashMap<>();
         List<OsvClient.Package> failedElsewhere = new ArrayList<>();
         for (Map.Entry<OsvClient.Package, CompletableFuture<List<String[]>>> entry : all.entrySet()) {
+            if (own.containsKey(entry.getKey())) {
+                if (!own.get(entry.getKey()).isEmpty()) result.put(entry.getKey(), own.get(entry.getKey()));
+                continue;
+            }
             try {
                 List<OsvClient.Vuln> vulns = decode(entry.getValue().get());
                 if (!vulns.isEmpty()) result.put(entry.getKey(), vulns);
