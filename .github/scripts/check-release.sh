@@ -24,6 +24,9 @@ print(e.parse('pom.xml').getroot().find('{http://maven.apache.org/POM/4.0.0}$1')
 grep -qE "^## \[${version//./\\.}\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$" CHANGELOG.md ||
   problem "CHANGELOG.md has no section \"## [$version] - <date>\""
 
+left=$(find changelog.d -type f ! -name README.md)
+[ -z "$left" ] || problem "These entries aren't in CHANGELOG.md yet: ${left//$'\n'/, }"
+
 passed=$(gh api -X GET "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs" -f check_name='CI passed' \
   --jq 'any(.check_runs[]; .conclusion == "success")')
 [ "$passed" = true ] || problem "CI hasn't passed for $GITHUB_SHA"
