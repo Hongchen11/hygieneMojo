@@ -1,10 +1,10 @@
 name: Welcome
 
 # greets people who open their first pull request here. a workflow that a fork starts may not write comments,
-# and github blocks pull_request_target, so this one looks for new pull requests every hour
+# and github blocks pull_request_target, so this one looks for new pull requests every 15 minutes
 on:
   schedule:
-    - cron: '17 * * * *'
+    - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
 
 permissions: {}
