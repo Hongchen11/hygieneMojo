@@ -7,9 +7,12 @@ import java.io.IOException;
 import java.nio.charset.MalformedInputException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 public final class ValidatorFileUtils {
     static final Set<String> DEFAULT_SKIP_DIRS = Set.of(
@@ -19,13 +22,29 @@ public final class ValidatorFileUtils {
             ".mvn",
             "node_modules"
     );
+    private static final String BUILD_DIRECTORY = "target";
+    private static final Pattern PACKAGE_NAMED_TARGET =
+            Pattern.compile("(.*/)?src/[^/]+/(java|kotlin|groovy|scala)/(.*/)?" + BUILD_DIRECTORY);
     static final Set<String> SCRIPT_EXTENSIONS = Set.of(".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx");
     private static final int MAX_SCRIPT_LINE = 500;
 
     private ValidatorFileUtils() {}
 
     static boolean shouldSkipDirectory(File dir, ValidationContext context) {
-        return shouldSkipDirectory(dir.getName(), context.getConfiguration().getAdditionalSkipDirectories());
+        List<String> additional = context.getConfiguration().getAdditionalSkipDirectories();
+        if (dir.getName().equals(BUILD_DIRECTORY)
+                && isPackageNamedTarget(context.getProjectRoot(), relativePath(context.getProjectRoot(), dir))) {
+            return additional != null && additional.contains(BUILD_DIRECTORY);
+        }
+        return shouldSkipDirectory(dir.getName(), additional);
+    }
+
+    // com/acme/target below src/main/java is a package. elsewhere in src it can be a build folder,
+    // for example next to the Cargo.toml of native code
+    static boolean isPackageNamedTarget(File root, String relativeDir) {
+        if (!PACKAGE_NAMED_TARGET.matcher(relativeDir).matches()) return false;
+        String parent = relativeDir.substring(0, relativeDir.length() - BUILD_DIRECTORY.length());
+        return !new File(root, parent + "pom.xml").isFile();
     }
 
     public static boolean shouldSkipDirectory(String dirName, List<String> additionalSkips) {
@@ -57,10 +76,11 @@ public final class ValidatorFileUtils {
 
     public static String relativePath(File root, File file) {
         if (root == null) return file.getPath().replace(File.separatorChar, '/');
-        return root.toPath().toAbsolutePath().normalize()
-                .relativize(file.toPath().toAbsolutePath().normalize())
-                .toString()
-                .replace(File.separatorChar, '/');
+        Path base = root.toPath().toAbsolutePath().normalize();
+        Path target = file.toPath().toAbsolutePath().normalize();
+        // on windows there is no relative path from one drive to another
+        if (!Objects.equals(base.getRoot(), target.getRoot())) return target.toString().replace(File.separatorChar, '/');
+        return base.relativize(target).toString().replace(File.separatorChar, '/');
     }
 
     // src/test at any depth so module test dirs are skipped when scanning from the reactor root

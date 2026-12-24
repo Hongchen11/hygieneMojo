@@ -29,6 +29,30 @@ class ValidatorFileUtilsTest {
     }
 
     @Test
+    void packageNamedTargetIsNotSkipped() throws Exception {
+        write(root, "module/pom.xml", "<project/>\n");
+        write(root, "src/it/sample/pom.xml", "<project/>\n");
+
+        for (String dir : List.of("src/main/java/com/acme/target", "src/main/java/target", "src/test/kotlin/com/acme/target",
+                "module/src/main/groovy/com/acme/target", "src/main/scala/com/acme/target")) {
+            assertThat(ValidatorFileUtils.shouldSkipDirectory(root.resolve(dir).toFile(), context(root))).as(dir).isFalse();
+        }
+        assertThat(ValidatorFileUtils.shouldSkipDirectory(root.resolve("module/target").toFile(), context(root))).isTrue();
+        assertThat(ValidatorFileUtils.shouldSkipDirectory(root.resolve("src/it/sample/target").toFile(), context(root))).isTrue();
+        assertThat(ValidatorFileUtils.shouldSkipDirectory(root.resolve("tools/target").toFile(), context(root))).isTrue();
+    }
+
+    @Test
+    void buildFolderInsideSrcIsSkipped() throws Exception {
+        write(root, "src/main/rust/native/Cargo.toml", "[package]\n");
+        write(root, "src/main/java/sample/pom.xml", "<project/>\n");
+
+        for (String dir : List.of("src/main/rust/native/target", "src/main/java/sample/target", "src/target", "src/java/target")) {
+            assertThat(ValidatorFileUtils.shouldSkipDirectory(root.resolve(dir).toFile(), context(root))).as(dir).isTrue();
+        }
+    }
+
+    @Test
     void configuredSkipDirectories() {
         HygieneConfiguration cfg = new HygieneConfiguration();
         cfg.setAdditionalSkipDirectories(List.of("vendor"));

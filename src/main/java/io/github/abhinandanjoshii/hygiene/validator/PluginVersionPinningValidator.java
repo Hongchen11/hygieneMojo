@@ -33,9 +33,9 @@ public final class PluginVersionPinningValidator implements HygieneValidator {
             return List.of();
         }
 
-        PluginManagement managed = context.getProject().getModel().getBuild() != null
-                ? context.getProject().getModel().getBuild().getPluginManagement()
-                : null;
+        Build effective = context.getProject().getModel().getBuild();
+        PluginManagement managed = effective != null ? effective.getPluginManagement() : null;
+        List<Plugin> inherited = effective != null ? effective.getPlugins() : null;
 
         List<Finding> findings = new ArrayList<>();
         for (Plugin plugin : rawBuild.getPlugins()) {
@@ -48,6 +48,9 @@ public final class PluginVersionPinningValidator implements HygieneValidator {
             boolean managedByUser = managedPlugin != null && !isBlank(managedPlugin.getVersion())
                     && !isFromSuperPom(managedPlugin);
             if (managedByUser) continue;
+
+            // a parent pom can set the version in its own <plugins>, maven then merges it into this one
+            if (isFromParentPom(find(inherited, ga))) continue;
 
             boolean fromMaven = managedPlugin != null
                     || (DEFAULT_GROUP.equals(groupId) && LIFECYCLE_PLUGINS.contains(plugin.getArtifactId()));
@@ -67,12 +70,26 @@ public final class PluginVersionPinningValidator implements HygieneValidator {
     }
 
     private static Plugin findManaged(PluginManagement pm, String ga) {
-        if (pm == null || pm.getPlugins() == null) return null;
-        for (Plugin p : pm.getPlugins()) {
+        return pm == null ? null : find(pm.getPlugins(), ga);
+    }
+
+    private static Plugin find(List<Plugin> plugins, String ga) {
+        if (plugins == null) return null;
+        for (Plugin p : plugins) {
             String groupId = isBlank(p.getGroupId()) ? DEFAULT_GROUP : p.getGroupId();
             if ((groupId + ":" + p.getArtifactId()).equals(ga)) return p;
         }
         return null;
+    }
+
+    // only a version written in a pom counts. one maven resolved itself has no location,
+    // and the versions of its lifecycle bindings have no line
+    private static boolean isFromParentPom(Plugin plugin) {
+        if (plugin == null || isBlank(plugin.getVersion())) return false;
+        InputLocation loc = plugin.getLocation("version");
+        if (loc == null || loc.getLineNumber() <= 0 || loc.getSource() == null) return false;
+        String modelId = loc.getSource().getModelId();
+        return modelId != null && !modelId.contains("default-lifecycle-bindings") && !isFromSuperPom(plugin);
     }
 
     private static boolean isFromSuperPom(Plugin plugin) {

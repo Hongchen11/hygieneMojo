@@ -63,4 +63,37 @@ class McpServerTest {
     void acceptsPinnedAndLocalServers(String line) {
         assertThat(unpinned(line)).isNull();
     }
+
+    @ParameterizedTest
+    @CsvSource({
+            "@acme/mcp@latest, @acme/mcp@latest",
+            "localhost:5000/acme/mcp:latest, localhost:5000/acme/mcp:latest",
+            "git+https://github.com/acme/mcp@main, git+https://github.com/...",
+            "git+https://oauth2:hunter2@git.acme.com/mcp.git, git+https://git.acme.com/...",
+            "git+https://hunter2@git.acme.com:8443/mcp.git, git+https://git.acme.com/...",
+            "https://me:hunter2@x@acme.com/mcp.tgz, https://acme.com/...",
+            "https://me:hun/ter2@acme.com/mcp.tgz, https://me/...",
+            "https://acme.com/hunter2/mcp.tgz, https://acme.com/...",
+            "https://acme.com?token=hunter2, https://acme.com/...",
+            "mcp @ git+https://me:hunter2@acme.com/mcp, mcp @ git+https://acme.com/...",
+            "https:me:hunter2@acme.com/mcp.tgz, https:acme.com/...",
+            "HTTPS:/me:hunter2@acme.com/mcp.tgz, HTTPS:/acme.com/...",
+            "https:\\\\me:hunter2@acme.com/mcp.tgz, https:\\\\acme.com/...",
+            "https:acme.com/mcp.tgz?token=hunter2, https:acme.com/...",
+            "mcp@https:me:hunter2@acme.com/mcp.tgz, mcp@https:acme.com/...",
+            "github:me:hunter2@acme/mcp, an address",
+            "github:hunter2@acme/mcp, an address",
+            "mcp@gitlab:me:hunter2@acme/mcp, an address",
+            "git:hunter2@github.com:acme/mcp.git, an address",
+            "me:hunter2@acme.com/mcp.tgz, an address",
+            "github:acme/mcp, github:acme/mcp",
+            "git@github.com:acme/mcp.git, git@github.com:acme/mcp.git",
+            "mcp@npm:@acme/mcp@latest, mcp@npm:@acme/mcp@latest",
+            "npm:acme-mcp@next, npm:acme-mcp@next",
+            "user:hunter2hunter2@https://acme.com/mcp.tgz, an address",
+            "tool@npm:mcp@https://acme.com/mcp.tgz, tool@npm:mcp@https://acme.com/..."
+    })
+    void printsNoMoreOfAnAddressThanTheHost(String spec, String expected) {
+        assertThat(McpServer.printable(spec)).isEqualTo(expected);
+    }
 }

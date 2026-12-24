@@ -30,6 +30,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up JDK ${{ matrix.java }}
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -39,8 +41,9 @@ jobs:
           cache: maven
 
       # unit tests, integration builds and the coverage minimum
+      # with the maven wrapper, as in CONTRIBUTING.md
       - name: Build and test
-        run: mvn -B -ntp clean verify
+        run: ${{ runner.os == 'Windows' && '.\mvnw.cmd' || './mvnw' }} -B -ntp clean verify
 
   # building this repo needs a newer maven, but the plugin has to work on the oldest one the readme promises
   oldest-maven:
@@ -51,6 +54,8 @@ jobs:
       OLDEST: 3.6.3
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -76,6 +81,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -123,6 +130,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -136,7 +145,38 @@ jobs:
           key: maven-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
 
       - name: Package with sources and javadoc
-        run: mvn -B -ntp -P release package -DskipTests
+        run: ./mvnw -B -ntp -P release package -DskipTests
+
+      # otherwise nobody could check that a release was built from this code
+      - name: Build again and compare the jars
+        run: |
+          sha256sum target/*.jar | tee "$RUNNER_TEMP/first-build"
+          ./mvnw -B -ntp -P release clean package -DskipTests
+          sha256sum --check "$RUNNER_TEMP/first-build"
+
+  # only shows that these tests still work, fuzz.yml searches for new inputs
+  fuzz-tests:
+    name: Fuzz tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: 21
+          distribution: temurin
+
+      # a cache of its own, setup-java would share it with the build jobs, which need other plugins
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
+
+      - name: Run each one once
+        run: ./mvnw -B -ntp -P fuzz test
 
   commits:
     name: Commit messages
@@ -146,6 +186,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Check for Conventional Commits
@@ -162,6 +203,21 @@ jobs:
             exit 1
           fi
 
+  changelog:
+    name: Changelog
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # the pull request merged into its target, and the target as the first parent
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      - name: Check the entry
+        run: python3 .github/scripts/changelog.py check HEAD^1
+
   dependency-review:
     name: Dependency review
     if: github.event_name == 'pull_request'
@@ -169,17 +225,35 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # fails when the pr adds a dependency with a known high or critical vulnerability
       - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
           fail-on-severity: high
 
+  workflows:
+    name: Workflows
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # without the online checks, a new warning about an action doesn't block pull requests that have nothing to do with it
+      - uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          advanced-security: false
+          annotations: true
+          online-audits: false
+
   # the only check the branch ruleset has to require, so jobs can change without touching the settings
   ci-passed:
     name: CI passed
     if: always()
-    needs: [ build, oldest-maven, self-check, release-build, commits, dependency-review ]
+    needs: [ build, oldest-maven, self-check, release-build, fuzz-tests, commits, changelog, dependency-review, workflows ]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

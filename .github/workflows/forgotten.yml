@@ -1,0 +1,90 @@
+name: Forgotten issues
+
+# asks people who took an issue and went quiet whether they are still working on it.
+# without an answer, somebody else can take the issue
+on:
+  schedule:
+    - cron: '53 5 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+# unlike the default, this one also fails when a command in front of a | does
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: forgotten
+
+jobs:
+  free:
+    name: Ask or free
+    # forks have the schedule too
+    if: ${{ !github.event.repository.fork }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      issues: write
+      # to see whether there is a pull request for the issue
+      pull-requests: read
+    env:
+      APP: ${{ vars.MOJO_CLIENT_ID }}
+    steps:
+      - name: Sign in as console-mojoAdmin
+        id: app
+        if: env.APP != ''
+        # better with the name github-actions than not at all
+        continue-on-error: true
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.MOJO_CLIENT_ID }}
+          private-key: ${{ secrets.MOJO_PRIVATE_KEY }}
+          permission-issues: write
+      - name: Look at every assigned issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BOT_TOKEN: ${{ steps.app.outputs.token || github.token }}
+          REPO: ${{ github.repository }}
+          ASK_AFTER: 14
+          FREE_AFTER: 7
+        run: |
+          bot() { GH_TOKEN=$BOT_TOKEN gh api "$@" --silent < /dev/null; }
+
+          # pull requests are in this list too
+          gh api --paginate "repos/$REPO/issues?state=open&assignee=*&per_page=100" | jq -r '
+            .[] | select(.pull_request == null) | .number as $number | .assignees[] | "\($number) \(.login)"' |
+          while read -r number login; do
+            role=$(gh api "repos/$REPO/collaborators/$login/permission" --jq .permission < /dev/null)
+            [[ $role = admin || $role = write ]] && continue
+
+            question="Hi @$login, are you still working on this?"
+            todo=$(gh api --paginate "repos/$REPO/issues/$number/timeline?per_page=100" < /dev/null |
+              jq -rs --arg me "$login" --arg question "$question" '
+                def days: (now - fromdateiso8601) / 86400;
+                add
+                | [ .[] | select(.event == "cross-referenced") | .source.issue
+                    | select(.pull_request and .user.login == $me and .repository.full_name == env.REPO) ] as $prs
+                | ([ (.[] | select(.event == "assigned" and .assignee.login == $me) | .created_at),
+                     # a maintainer who answers knows that the issue is taken
+                     (.[] | select(.event == "commented")
+                          | select(.user.login == $me or (.author_association | IN("OWNER", "MEMBER", "COLLABORATOR")))
+                          | .created_at),
+                     ($prs[] | .closed_at // empty) ] | max) as $news
+                | ([ .[] | select(.event == "commented" and .user.type == "Bot")
+                     | select((.body // "") | startswith($question)) | .created_at | select(. > $news) ] | max) as $asked
+                # an open pull request is news enough, the workflow "Waiting for the author" looks after it
+                | if $news == null or any($prs[]; .state == "open") then "nothing"
+                  elif $asked == null then (if ($news | days) >= (env.ASK_AFTER | tonumber) then "ask" else "nothing" end)
+                  elif ($asked | days) >= (env.FREE_AFTER | tonumber) then "free"
+                  else "nothing" end')
+
+            case $todo in
+              ask)
+                bot "repos/$REPO/issues/$number/comments" -f body="$question A short comment is enough, also if you are waiting for an answer from us. If you already have a pull request, please mention this issue in it. Without news, the issue becomes free for others in $FREE_AFTER days." ;;
+              free)
+                bot -X DELETE "repos/$REPO/issues/$number/assignees" -f "assignees[]=$login"
+                bot "repos/$REPO/issues/$number/comments" -f body="This issue is free again, because there was no news for a while. That's no problem at all, @$login. If you want to continue, comment \`take\`." ;;
+            esac
+            [ "$todo" = nothing ] || echo "#$number $login: $todo" | tee -a "$GITHUB_STEP_SUMMARY"
+          done

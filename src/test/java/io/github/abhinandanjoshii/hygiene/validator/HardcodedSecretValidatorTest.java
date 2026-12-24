@@ -166,6 +166,52 @@ class HardcodedSecretValidatorTest {
                 .satisfies(f -> assertThat(f.severity()).isEqualTo(Severity.ERROR));
     }
 
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '~', value = {
+            "aws.ini | aws_secret_access_key = Zt8q/Lm3+Vb7NcX2kR9sWd4Fh6Jp1Ty5Ug0Ae8Qo",
+            "deploy.sh | export AWS_SECRET_ACCESS_KEY=Zt8q/Lm3+Vb7NcX2kR9sWd4Fh6Jp1Ty5Ug0Ae8Qo",
+            "aws.json | \"secretAccessKey\": \"Zt8q/Lm3+Vb7NcX2kR9sWd4Fh6Jp1Ty5Ug0Ae8Qo\",",
+            "client.js | const s3 = new S3({ secretAccessKey: 'Zt8q/Lm3+Vb7NcX2kR9sWd4Fh6Jp1Ty5Ug0Ae8Qo' })",
+            ".github/workflows/deploy.yml | aws-secret-access-key: Zt8q/Lm3+Vb7NcX2kR9sWd4Fh6Jp1Ty5Ug0Ae8Qo"
+    })
+    void awsSecretAccessKeyIsOneError(String file, String line) throws Exception {
+        write(root, file, line + "\n");
+
+        assertThat(validator.validate(context(root))).singleElement().satisfies(f -> {
+            assertThat(f.ruleId()).isEqualTo("HM-SEC-001");
+            assertThat(f.severity()).isEqualTo(Severity.ERROR);
+        });
+    }
+
+    @Test
+    void awsSecretAccessKeyStaysFoundWithoutEntropyDetection() throws Exception {
+        write(root, "deploy.sh", "export AWS_SECRET_ACCESS_KEY=Zt8q/Lm3+Vb7NcX2kR9sWd4Fh6Jp1Ty5Ug0Ae8Qo\n");
+        HygieneConfiguration cfg = new HygieneConfiguration();
+        cfg.setEntropyDetection(false);
+
+        assertThat(validator.validate(context(root, cfg))).extracting(f -> f.ruleId()).containsExactly("HM-SEC-001");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "export AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}",
+            "aws_secret_access_key =",
+            "aws_secret_access_key = <your secret access key>"
+    })
+    void awsSecretAccessKeyReferencesPass(String line) throws Exception {
+        write(root, "deploy.sh", line + "\n");
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @Test
+    void awsSecretAccessKeyFromTheSecretsOfAWorkflowPasses() throws Exception {
+        write(root, ".github/workflows/deploy.yml",
+                "aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}\n");
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
     @Test
     void entropyDetectionCanBeDisabled() throws Exception {
         write(root, "app.properties", "client.credential = " + EntropyUtilsTest.RANDOM_40 + "\n");
@@ -264,6 +310,42 @@ class HardcodedSecretValidatorTest {
                 .satisfies(f -> assertThat(f.ruleId()).isEqualTo("HM-SEC-001"));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "dataSource.setPassword(\"hunter2hunter2\");",
+            "Config config = Config.builder().password(\"hunter2hunter2\").build();",
+            "postgres.withPassword(\"hunter2hunter2\");",
+            "user.set_password('hunter2hunter2')"
+    })
+    void literalCredentialPassedToASetterOrBuilderIsError(String line) throws Exception {
+        write(root, "src/main/java/A.java", line + "\n");
+
+        assertThat(validator.validate(context(root))).singleElement().satisfies(f -> {
+            assertThat(f.ruleId()).isEqualTo("HM-SEC-001");
+            assertThat(f.message()).doesNotContain("hunter2hunter2");
+        });
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "String fallback = System.getProperty(\"password\", \"\");",
+            "dataSource.setPassword(password);",
+            "log.info(\"password\", \"is missing\");",
+            "dataSource.setPassword(\"db.password\");",
+            "String stored = vault.getPassword(\"hunter2hunter2\");",
+            "Secret secret = new Secret(\"database-credentials\");",
+            "volume.secret(\"database-credentials\");",
+            "page.password(\"password-field\");",
+            "labels.setPassword(\"Kennwort\");",
+            "client.token(\"hunter2hunter2\");",
+            "Password password = new Password(\"hunter2hunter2\");"
+    })
+    void callsThatOnlyMentionACredentialAreSkipped(String line) throws Exception {
+        write(root, "src/main/java/A.java", line + "\n");
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
     @Test
     void literalCredentialInTextBlockIsError() throws Exception {
         write(root, "src/main/java/A.java",
@@ -298,6 +380,16 @@ class HardcodedSecretValidatorTest {
 
         assertThat(validator.validate(context(root))).singleElement()
                 .satisfies(f -> assertThat(f.location().filePath()).isEqualTo(path));
+    }
+
+    @Test
+    void javaPackageNamedTargetIsScanned() throws Exception {
+        write(root, "src/main/java/com/acme/target/Config.java",
+                "class Config {\n    String password = \"hunter2hunter2\";\n}\n");
+        write(root, "target/classes/app.properties", "password=hunter2hunter2\n");
+
+        assertThat(validator.validate(context(root))).singleElement()
+                .satisfies(f -> assertThat(f.location().filePath()).isEqualTo("src/main/java/com/acme/target/Config.java"));
     }
 
     @Test
@@ -417,7 +509,14 @@ class HardcodedSecretValidatorTest {
             "app.json | \"password\": \"letmeinplease\",",
             "app.json | \"password\": \"LETMEINPLEASE\",",
             "app.json | \"api_key\": \"QwErTyUiOp\",",
-            ".npmrc | //registry.npmjs.org/:_authToken=hunter2hunter2"
+            ".npmrc | //registry.npmjs.org/:_authToken=hunter2hunter2",
+            "App.tsx | const cfg = { password: 'hunter2hunter2' }",
+            "App.jsx | login({ token: \"hunter2hunter2\" })",
+            "app.mjs | export const apiKey = 'hunter2hunter2'",
+            "App.vue | data() { return { password: 'hunter2hunter2' } }",
+            "build.groovy | def password = 'hunter2hunter2'",
+            "Jenkinsfile | def password = \"hunter2hunter2\"",
+            "deploy.ps1 | $password = \"hunter2hunter2\""
     })
     void otherLanguagesAndSettingsAreScanned(String file, String line) throws Exception {
         write(root, file, line + "\n");
@@ -455,10 +554,44 @@ class HardcodedSecretValidatorTest {
             "ci.yml | PASSWORD=\"Test-$(openssl rand -hex 16)\"",
             "ci.sh | PASSWORD=Test-${SUFFIX}",
             ".env.example | DB_PASSWORD=hunter2hunter2",
-            ".npmrc | //registry.npmjs.org/:_authToken=${NPM_TOKEN}"
+            ".npmrc | //registry.npmjs.org/:_authToken=${NPM_TOKEN}",
+            "deploy.ps1 | $password = Read-Host -AsSecureString",
+            "deploy.ps1 | $password = $env:DB_PASSWORD",
+            "Jenkinsfile | environment { PASSWORD = credentials('db-password') }",
+            "App.vue | <input type=\"password\" v-model=\"password\">",
+            "App.test.tsx | apiKey: 'hunter2hunter2',"
     })
     void referencesAndMessagesInOtherLanguagesPass(String file, String line) throws Exception {
         write(root, file, line + "\n");
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @Test
+    void tokensInJenkinsfilesAreFound() throws Exception {
+        String token = "ghp_" + "aB3dE6gH9jK2mN5pQ8sT1vW4yZ7bC0eF3hJ6";
+        write(root, "Jenkinsfile", "environment { TOKEN = '" + token + "' }\n");
+
+        assertThat(validator.validate(context(root))).extracting(f -> f.ruleId()).containsExactly("HM-SEC-001");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "schema.sql | SELECT u.id FROM users u JOIN login l ON u.password = l.password_hash;",
+            "Makefile | reset-password: docker-compose-up",
+            "deploy.bat | set /p PASSWORD=Please enter the password:"
+    })
+    void sqlMakefilesAndBatchFilesAreNotScannedYet(String row) throws Exception {
+        String[] parts = row.split(" \\| ", 2);
+        write(root, parts[0], parts[1] + "\n");
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @Test
+    void scriptsForTheBrowserAreNotSearchedForRandomStrings() throws Exception {
+        write(root, "chunk.tsx", "const data = 'Zm9vYmFyYmF6cXV4cXV1eHh5enp6YWJjZGVmZ2hpams0NTY3ODk='\n");
+        write(root, "Chart.vue", "const data = 'Zm9vYmFyYmF6cXV4cXV1eHh5enp6YWJjZGVmZ2hpams0NTY3ODk='\n");
 
         assertThat(validator.validate(context(root))).isEmpty();
     }

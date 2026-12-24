@@ -22,6 +22,8 @@ assert root.findings.every { it.ruleId != 'HM-SEC-001' }
 assert root.findings.every { it.ruleId != 'HM-GOV-001' && it.ruleId != 'HM-GOV-002' }
 
 assert moduleA.findings.every { it.ruleId != 'HM-DEP-001' }
+// module-a names the plugin without a version, the parent pins it in its own plugins
+assert moduleA.findings.every { it.ruleId != 'HM-DEP-005' } : "version from the parent was not seen: ${moduleA.findings}"
 // fake-lib is reported, the sibling module-a is a snapshot too but part of this build
 assert moduleB.findings.count { it.ruleId == 'HM-DEP-001' } == 1
 assert moduleB.findings.find { it.ruleId == 'HM-DEP-001' }.message.contains('fake-lib')

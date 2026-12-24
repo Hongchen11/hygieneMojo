@@ -3,7 +3,17 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.7.3] - 2026-12-24
+
+### Added
+
+- The jars of a release can be [checked](RELEASING.md#check-a-release). The build is reproducible, and the release workflow signs which commit they come from.
+
+### Security
+
+- `AgentConfigValidator` (`HM-AI-001`) still printed the password of an address without `://`, such as `https:user:password@host/tool.tgz` or `github:user:password@owner/repo`. npm and uv accept some of these forms. If your MCP configuration has such an address, replace the password.
+
+## [0.7.2] - 2026-12-24
 
 ### Changed
 
@@ -14,6 +24,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - `DependencyVersionPinningValidator` (`HM-DEP-003`) also finds `spring-boot-starter-test`, Testcontainers, REST Assured and Awaitility outside the `test` scope. H2 with the scope `runtime` is no longer reported.
 - `FileExistenceValidator` (`HM-GOV-001`) accepts `README.adoc`.
 - `SarifReportWriter` links every rule to the README section [What it checks](README.md#what-it-checks). The old link led to a section that doesn't exist.
+
+### Security
+
+- `AgentConfigValidator` (`HM-AI-001`) printed the whole address of an MCP server's package into the log and the reports, with a password if the address had one. It only prints the host now. If your MCP configuration has such an address, replace the password, because old build logs and reports can still show it.
 
 ## [0.7.1] - 2026-12-24
 

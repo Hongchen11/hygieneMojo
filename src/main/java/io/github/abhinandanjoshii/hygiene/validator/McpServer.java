@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 // works out what the command of an mcp server downloads when it starts
@@ -13,6 +14,12 @@ final class McpServer {
     private static final Pattern PYTHON_VERSION = Pattern.compile(".+(?:==|@)\\d+(?:\\.\\d+)*.*");
     private static final Pattern GIT_COMMIT = Pattern.compile(".*[#@][0-9a-f]{40}");
     private static final Pattern IMAGE_VERSION = Pattern.compile(".*(?:@sha256:[0-9a-f]{64}|:(?!latest$)[^:/]+)");
+
+    // https:acme.com and https:/acme.com work in npm and uv as well
+    private static final Pattern ADDRESS = Pattern.compile(
+            "(.*?(?:://|\\bhttps?:[/\\\\]*))(?:[^/?#]*@)?([\\w.-]*).*", Pattern.DOTALL | Pattern.CASE_INSENSITIVE);
+    // github:user:password@acme/mcp for example. an alias such as x@npm:y@latest is harmless
+    private static final Pattern MAYBE_PASSWORD = Pattern.compile("(?<!npm):.*@", Pattern.DOTALL);
 
     private static final Set<String> NPM_OPTIONS = Set.of("-c", "--call", "--registry", "--cache", "-w", "--workspace");
     private static final Set<String> PYTHON_OPTIONS = Set.of(
@@ -63,6 +70,15 @@ final class McpServer {
         }
         if (spec == null || isLocal(spec) || spec.contains("${")) return null;
         return pinned.matcher(spec).matches() || GIT_COMMIT.matcher(spec).matches() ? null : spec;
+    }
+
+    // an address can hold a password, in front of the host, in the path or in the query
+    static String printable(String spec) {
+        Matcher address = ADDRESS.matcher(spec);
+        boolean found = address.matches();
+        // a mistyped address can have the password in front of the https://
+        if (MAYBE_PASSWORD.matcher(found ? address.group(1) : spec).find()) return "an address";
+        return found ? address.group(1) + address.group(2) + "/..." : spec;
     }
 
     private static String program(String command) {

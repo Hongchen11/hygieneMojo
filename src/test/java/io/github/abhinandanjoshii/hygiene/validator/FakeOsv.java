@@ -10,6 +10,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 final class FakeOsv implements AutoCloseable {
@@ -19,6 +21,9 @@ final class FakeOsv implements AutoCloseable {
     final List<String> batchResponses = new ArrayList<>();
     final Map<String, String> vulns = new LinkedHashMap<>();
     int batchStatus = 200;
+    // statuses for the next lookups, before the normal answer
+    final Queue<Integer> lookupStatuses = new ConcurrentLinkedQueue<>();
+    String retryAfter;
 
     private final HttpServer server;
 
@@ -38,6 +43,9 @@ final class FakeOsv implements AutoCloseable {
                 lookups.add(id);
                 response = vulns.getOrDefault(id, "{}");
                 if (!vulns.containsKey(id)) status = 404;
+                Integer next = lookupStatuses.poll();
+                if (next != null) status = next;
+                if (status != 200 && retryAfter != null) exchange.getResponseHeaders().set("Retry-After", retryAfter);
             }
             byte[] bytes = response.getBytes(StandardCharsets.UTF_8);
             exchange.sendResponseHeaders(status, bytes.length);

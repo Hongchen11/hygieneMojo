@@ -1,6 +1,8 @@
 name: Claim an issue
 
-# "take" assigns an issue to whoever wrote the comment, "untake" gives it back
+# "take" assigns an issue to whoever wrote the comment, "untake" gives it back.
+# everybody can have three open issues at a time, so that some are left for others.
+# somebody who asks for the issue in a sentence gets told how it works
 on:
   issue_comment:
     types: [ created ]
@@ -12,31 +14,76 @@ defaults:
   run:
     shell: bash
 
+# without the queue, a new comment would cancel a "take" that still waits
 concurrency:
   group: claim-${{ github.event.issue.number }}
+  queue: max
 
 jobs:
   claim:
     name: Claim
     if: >-
       !github.event.issue.pull_request && github.event.issue.state == 'open' &&
-      contains(fromJSON('["take", "/take", "untake", "/untake"]'), github.event.comment.body)
+      github.event.comment.user.type == 'User'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # one run per person at a time, "take" on five issues at once would pass the limit otherwise
+    concurrency:
+      group: claim-by-${{ github.event.comment.user.login }}
+      queue: max
     permissions:
       issues: write
+    env:
+      APP: ${{ vars.MOJO_CLIENT_ID }}
     steps:
-      - name: Assign or unassign
+      - name: Sign in as console-mojoAdmin
+        id: app
+        if: env.APP != ''
+        # somebody waits for an answer, so better with the name github-actions than none
+        continue-on-error: true
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.MOJO_CLIENT_ID }}
+          private-key: ${{ secrets.MOJO_PRIVATE_KEY }}
+          permission-issues: write
+      - name: Assign, unassign or explain
         env:
           GH_TOKEN: ${{ github.token }}
+          BOT_TOKEN: ${{ steps.app.outputs.token || github.token }}
           REPO: ${{ github.repository }}
           ISSUE: ${{ github.event.issue.number }}
           COMMENT: ${{ github.event.comment.id }}
           LOGIN: ${{ github.event.comment.user.login }}
+          ROLE: ${{ github.event.comment.author_association }}
+          LIMIT: 3
           BODY: ${{ github.event.comment.body }}
         run: |
-          reply() { gh api "repos/$REPO/issues/$ISSUE/comments" -f body="$1" --silent; }
-          done_with() { gh api "repos/$REPO/issues/comments/$COMMENT/reactions" -f content="$1" --silent; }
+          bot() { GH_TOKEN=$BOT_TOKEN gh api "$@" --silent; }
+          reply() { bot "repos/$REPO/issues/$ISSUE/comments" -f body="$1"; }
+          done_with() { bot "repos/$REPO/issues/comments/$COMMENT/reactions" -f content="$1"; }
+
+          # one line in small letters, without quotes of other comments. "take a look" is no request
+          text=$(sed -e '/^[[:space:]]*>/d' -e "s/’/'/g" <<< "$BODY" | tr '[:upper:]' '[:lower:]' | tr -s '[:space:]' ' ' |
+            sed -E -e 's/^ | $//g' -e 's/take (a|another) [a-z ]*(look|while|break)//g')
+
+          maintainer='^(OWNER|MEMBER|COLLABORATOR)$'
+          verb='(work|take|tak|pick|fix|solv|implement|handl|tackl|contribut|do )'
+          asks="(i|we)('d| would)? (really |also )?(like|love|want|wish) to (try to |help to )?$verb"
+          asks+="|(can|could|may) (i|we) (please )?($verb|have |get |be assigned)"
+          asks+="|(i|we)( can|'ll| will| could) (gladly |happily )?$verb"
+          asks+="|(i'm|i am|im) (very |really |also )?(interested|happy|willing|ready) (in|to) $verb"
+          asks+="|assign (me|this|it|the issue)( |$|[.,!?])|assigned to me|let me $verb"
+          asks+="|(this|it|issue) (still )?(available|free|open|taken)( |$|[?])|(anyone|anybody|someone|somebody) working on (this|it)"
+
+          if [[ $text =~ ^/?untake[.!]*$ ]]; then
+            wish=untake
+          elif [[ $text =~ ^/?take(\ (this|it))?(\ issue)?[.!]*$ ]]; then
+            wish=take
+          elif [[ ! $ROLE =~ $maintainer && $text =~ $asks ]]; then
+            wish=ask
+          else
+            exit 0
+          fi
 
           # read again, two people can comment at the same time
           issue=$(gh api "repos/$REPO/issues/$ISSUE")
@@ -45,23 +92,46 @@ jobs:
           free=$(jq 'any(.labels[]; .name == "good first issue" or .name == "help wanted")
                      and all(.labels[]; .name != "needs decision")' <<< "$issue")
 
-          shopt -s nocasematch
-          case "$BODY" in
-            *untake)
-              if [ "$mine" = true ]; then
-                gh api -X DELETE "repos/$REPO/issues/$ISSUE/assignees" -f "assignees[]=$LOGIN" --silent
-              fi
-              done_with +1 ;;
-            *)
-              if [ "$mine" = true ]; then
-                done_with +1
-              elif [ "$others" = true ]; then
-                reply "Somebody is already working on this issue. The [free ones](https://github.com/$REPO/issues?q=is%3Aissue+is%3Aopen+no%3Aassignee+label%3A%22good+first+issue%22%2C%22help+wanted%22) have nobody assigned."
-              elif [ "$free" != true ]; then
-                reply "This issue isn't free to take yet, a maintainer has to decide something first. Ideas and comments are welcome. The [free ones](https://github.com/$REPO/issues?q=is%3Aissue+is%3Aopen+no%3Aassignee+label%3A%22good+first+issue%22%2C%22help+wanted%22) are labelled \`good first issue\` or \`help wanted\`."
-              else
-                gh api "repos/$REPO/issues/$ISSUE/assignees" -f "assignees[]=$LOGIN" --silent
-                reply "It's yours, thank you! [CONTRIBUTING.md](https://github.com/$REPO/blob/HEAD/CONTRIBUTING.md) explains the setup. If you have a question, ask it here. If you can't continue, comment \`untake\` so that somebody else can."
-                done_with +1
-              fi ;;
-          esac
+          if [ "$wish" = untake ]; then
+            if [ "$mine" = true ]; then
+              bot -X DELETE "repos/$REPO/issues/$ISSUE/assignees" -f "assignees[]=$LOGIN"
+            fi
+            done_with +1
+            exit 0
+          fi
+
+          if [ "$mine" = true ]; then
+            [ "$wish" = ask ] || done_with +1
+            exit 0
+          fi
+
+          hello=""
+          if [ "$wish" = ask ]; then
+            # once is enough
+            export greeting="Hi @$LOGIN, "
+            told=$(gh api --paginate "repos/$REPO/issues/$ISSUE/comments?per_page=100" --jq '
+              .[] | select(.user.type == "Bot" and (.body | startswith(env.greeting))) | .id')
+            [ -z "$told" ] || exit 0
+            hello="${greeting}I'm console-mojoAdmin, the helper bot of this project. Thank you for your interest! "
+          fi
+
+          # pull requests are in this list too, they don't count
+          taken=$(gh api "repos/$REPO/issues?state=open&assignee=$LOGIN&per_page=100" --jq '
+            map(select(.pull_request == null)) | length')
+
+          theirs="https://github.com/$REPO/issues?q=is%3Aissue+is%3Aopen+assignee%3A$LOGIN"
+          list="https://github.com/$REPO/issues?q=is%3Aissue+is%3Aopen+no%3Aassignee+label%3A%22good+first+issue%22%2C%22help+wanted%22"
+          guide="[CONTRIBUTING.md](https://github.com/$REPO/blob/HEAD/CONTRIBUTING.md)"
+          if [ "$others" = true ]; then
+            reply "${hello}Somebody is already working on this issue. The [free ones]($list) have nobody assigned."
+          elif [ "$free" != true ]; then
+            reply "${hello}This issue isn't free to take yet, a maintainer has to decide something first. Ideas and comments are welcome. The [free ones]($list) are labelled \`good first issue\` or \`help wanted\`."
+          elif [ "$taken" -ge "$LIMIT" ] && [[ ! $ROLE =~ $maintainer ]]; then
+            reply "${hello}You already have [$taken open issues]($theirs), and $LIMIT at a time is the limit, so that others find something too. As soon as you have fewer than $LIMIT, write \`take\` here again. An issue counts until it is closed, or until you give it back with \`untake\`."
+          elif [ "$wish" = ask ]; then
+            reply "${hello}This issue is free. To get it, write a new comment with only this word: \`take\`. It is assigned to you right away, and you can start. $guide explains the setup."
+          else
+            bot "repos/$REPO/issues/$ISSUE/assignees" -f "assignees[]=$LOGIN"
+            reply "It's yours, thank you! $guide explains the setup. If you have a question, ask it here. If you can't continue, comment \`untake\` so that somebody else can."
+            done_with +1
+          fi
