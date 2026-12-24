@@ -78,7 +78,7 @@ When it finds something, it saves the input below `src/test/resources` and repea
 - AI tools are welcome, see [AI_POLICY.md](AI_POLICY.md).
 - Keep PRs focused on one change, and include tests for any behaviour change.
 - You can have three open pull requests at a time, drafts included. GitHub accepts the next one when one of them is merged or closed.
-- `./mvnw verify` must pass. It also fails when line coverage drops below 90%.
+- `./mvnw verify` must pass. It also fails on compiler warnings and when line coverage drops below 90%.
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org) (`feat:`, `fix:`, `docs:`, `test:`...).
 - For user-facing changes, add a small file to [changelog.d](changelog.d/README.md), for example `123.fixed.md`. Don't edit CHANGELOG.md, otherwise pull requests conflict with each other.
 - Only comment where the reason isn't obvious from the code.

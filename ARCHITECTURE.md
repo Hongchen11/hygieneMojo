@@ -595,6 +595,7 @@ Every parameter has a `hygiene.*` property, so it can be set in the pom or on th
 * Small bots: `claim.yml` assigns an issue to whoever comments `take`, up to three open ones per person, and explains that to people who ask in a sentence, `pull-requests.yml` labels pull requests by the type in their title and greets first-time contributors, `waiting.yml` reminds authors who have to answer, and `scorecard.yml` rates how well the repository is protected. None of them runs code from a pull request.
 * Actions are pinned to a commit, because a tag can be moved. Dependabot updates the commit and the version behind it.
 * `forgotten.yml` asks people who took an issue and went quiet after two weeks, and frees the issue when there is no answer for another week. An open pull request that mentions the issue counts as news.
+* `.bestpractices.json` has the answers for the [OpenSSF Best Practices badge](https://www.bestpractices.dev). The website reads them from there, so change them together with what they describe.
 * Source and javadoc jars, GPG signing and Central publishing are in the `release` profile, so normal builds need no signing key. `project.build.outputTimestamp` makes the jars reproducible, and the release workflow signs a proof of origin. [RELEASING.md](RELEASING.md) describes a release.
 
 ---
