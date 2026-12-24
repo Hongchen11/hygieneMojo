@@ -63,6 +63,7 @@ HygieneMojo aims to detect these issues early and provide clear, actionable feed
 
 # Design Principles
 
+* **Policy as code.** Repository standards are executable, not only documented, and problems are found on the developer's machine, before a review or a release.
 * **Validators are pure.** A validator reads the project and returns findings. It never logs, never mutates shared state, and never decides the build outcome.
 * **Run everything, then decide.** Every enabled validator runs before the build result is determined, so one execution shows every problem.
 * **No runtime dependencies.** The plugin ships with nothing beyond the Maven APIs (all `provided`). JSON and SARIF are written by hand.
@@ -538,7 +539,7 @@ Built for GitHub Code Scanning:
 
 # Configuration
 
-Every parameter has a `hygiene.*` property, so it can be set in the pom or on the command line. The full table is in the [README](README.md#configuration).
+Every parameter has a `hygiene.*` property, so it can be set in the pom or on the command line. The full table is in [docs/configuration.md](docs/configuration.md).
 
 ```xml
 <configuration>
@@ -560,7 +561,7 @@ Every parameter has a `hygiene.*` property, so it can be set in the pom or on th
 4. Read the raw model through `PomModels.raw` if the check is about what the user wrote rather than what Maven resolved.
 5. Register it in `HygieneMojo.buildValidators()` and add its rule to the catalog in `SarifReportWriter`.
 6. Add a `*ValidatorTest` and, if it changes build behaviour, assertions in an integration test under `src/it`.
-7. Add it to the validator tables in the README and this document.
+7. Add it to the tables in [docs/rules.md](docs/rules.md) and this document.
 
 ---
 
@@ -613,6 +614,8 @@ hygieneMojo
 │   ├── scripts
 │   └── workflows
 ├── changelog.d
+├── docs
+│   └── images
 ├── src
 │   ├── main/java/io/github/abhinandanjoshii/hygiene
 │   │   ├── model

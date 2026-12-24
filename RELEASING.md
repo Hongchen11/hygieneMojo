@@ -2,20 +2,11 @@
 
 This page is for maintainers. Users get new versions from Maven Central, so nothing reaches them before a release, also when it is already on `main`.
 
-```mermaid
-flowchart TD
-    A["Merge the pull request with the new version"] --> B["Start the workflow Release"]
-    B --> C{"Version, changelog and CI fine?"}
-    C -->|"no"| A
-    C -->|"yes"| D["A maintainer approves"]
-    D --> E["Test, sign and publish to Maven Central"]
-    E --> F["Tag and GitHub release"]
-    F --> G["The helper bot tells the contributors"]
-```
+![Merge the new version, start the release workflow, and approve it. Then it publishes to Maven Central, creates the tag and the GitHub release, and tells the contributors](docs/images/release.svg)
 
 ## Make a release
 
-1. Open a pull request that sets the new version in `pom.xml`, [README.md](README.md), [CONTRIBUTING.md](CONTRIBUTING.md) and the issue forms. Run `python3 .github/scripts/changelog.py release X.Y.Z`, which moves the entries from [changelog.d](changelog.d/README.md) to [CHANGELOG.md](CHANGELOG.md). Set `project.build.outputTimestamp` in `pom.xml` to the date it wrote there. Merge it.
+1. Open a pull request that sets the new version in `pom.xml`, [README.md](README.md), [docs/custom-rules.md](docs/custom-rules.md), [CONTRIBUTING.md](CONTRIBUTING.md) and the issue forms. Run `python3 .github/scripts/changelog.py release X.Y.Z`, which moves the entries from [changelog.d](changelog.d/README.md) to [CHANGELOG.md](CHANGELOG.md). Set `project.build.outputTimestamp` in `pom.xml` to the date it wrote there. Merge it.
 2. Optional: start the workflow **Real projects** on `main`. It compares the findings with the last release.
 3. When CI on `main` is green, open **Actions → Release → Run workflow** and enter the version.
 4. Approve the job **Publish to Maven Central**. This can't be undone, a published version can't be changed or deleted.
