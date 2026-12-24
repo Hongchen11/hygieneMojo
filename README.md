@@ -1,4 +1,9 @@
-# HygieneMojo
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg">
+    <img alt="HygieneMojo" src="docs/images/logo-light.svg" width="400">
+  </picture>
+</h1>
 
 [![CI](https://github.com/HygieneLabs/hygieneMojo/actions/workflows/ci.yml/badge.svg)](https://github.com/HygieneLabs/hygieneMojo/actions/workflows/ci.yml)
 [![Maven Central](https://img.shields.io/maven-central/v/io.github.hygienelabs/hygiene-maven-plugin)](https://central.sonatype.com/artifact/io.github.hygienelabs/hygiene-maven-plugin)
