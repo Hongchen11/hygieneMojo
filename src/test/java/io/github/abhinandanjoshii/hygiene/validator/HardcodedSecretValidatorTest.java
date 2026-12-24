@@ -60,6 +60,25 @@ class HardcodedSecretValidatorTest {
     }
 
     @Test
+    void passOnItsOwnIsError() throws Exception {
+        write(root, "src/main/resources/application.properties", "db.url=jdbc:postgresql://db/app\ndb.pass=hunter2hunter2\n");
+
+        assertThat(validator.validate(context(root))).singleElement().satisfies(f -> {
+            assertThat(f.ruleId()).isEqualTo("HM-SEC-001");
+            assertThat(f.message()).contains("password").doesNotContain("hunter2hunter2");
+            assertThat(f.location()).isEqualTo(FindingLocation.at("src/main/resources/application.properties", 2));
+        });
+    }
+
+    @Test
+    void wordsThatContainPassAreSkipped() throws Exception {
+        write(root, "src/main/resources/application.properties",
+                "proxy.bypass=internal-hosts-only\ncompass=north-north-east\npass-through=enabled-always\ntests.pass=true\n");
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @Test
     void jsonPlaceholderAndEmptyPasswordAreSkipped() throws Exception {
         write(root, "src/main/resources/config.json",
                 "{\n  \"password\": \"${DB_PASS}\",\n  \"passwd\": \"\"\n}\n");
