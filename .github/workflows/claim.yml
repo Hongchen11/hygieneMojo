@@ -35,6 +35,8 @@ jobs:
     permissions:
       contents: read # CODEOWNERS
       issues: write
+      # to see which issues have a merged pull request
+      pull-requests: read
     env:
       APP: ${{ vars.MOJO_CLIENT_ID }}
     steps:
@@ -167,8 +169,22 @@ jobs:
           fi
 
           # pull requests are in this list too, they don't count
-          taken=$(gh api "repos/$REPO/issues?state=open&assignee=$LOGIN&per_page=100" --jq '
-            map(select(.pull_request == null)) | length')
+          has=$(gh api "repos/$REPO/issues?state=open&assignee=$LOGIN&per_page=100" --jq '
+            .[] | select(.pull_request == null) | .number')
+          taken=$(wc -w <<< "$has" | tr -d ' ')
+          if [ "$taken" -ge "$LIMIT" ] && [[ ! $ROLE =~ $maintainer ]]; then
+            for number in $has; do
+              # with "Part of #1" the issue stays open after the merge. the person has done their part, so it doesn't
+              # count, unless they took the issue again after that
+              merged=$(gh api --paginate "repos/$REPO/issues/$number/timeline?per_page=100" | jq -s '
+                add
+                | ([.[] | select(.event == "assigned" and .assignee.login == env.LOGIN) | .created_at] | max // "") as $since
+                | any(.[]; .event == "cross-referenced" and (.source.issue
+                    | .user.login == env.LOGIN and .repository.full_name == env.REPO
+                      and (.pull_request.merged_at // "") > $since))')
+              [ "$merged" != true ] || taken=$((taken - 1))
+            done
+          fi
 
           theirs="https://github.com/$REPO/issues?q=is%3Aissue+is%3Aopen+assignee%3A$LOGIN"
           list="https://github.com/$REPO/issues?q=is%3Aissue+is%3Aopen+no%3Aassignee+label%3A%22good+first+issue%22%2C%22help+wanted%22"
@@ -194,7 +210,7 @@ jobs:
             fi
           elif [ "$taken" -ge "$LIMIT" ] && [[ ! $ROLE =~ $maintainer ]]; then
             [ "$wish" = ask ] || done_with confused
-            reply "${hello}You already have [$taken open issues]($theirs), and $LIMIT at a time is the limit, so that others find something too. As soon as you have fewer than $LIMIT, write \`take\` here again. An issue counts until it is closed, or until you give it back with \`untake\`."
+            reply "${hello}You already have [$taken open issues]($theirs), and $LIMIT at a time is the limit, so that others find something too. As soon as you have fewer than $LIMIT, write \`take\` here again. An issue counts until your pull request for it is merged, or until you give it back with \`untake\`."
           elif [ "$wish" = ask ]; then
             reply "${hello}This issue is free. To get it, write a new comment with only this word: \`take\`. It is assigned to you right away, and you can start. $guide explains the setup."
           else
