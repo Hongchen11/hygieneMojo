@@ -81,9 +81,12 @@ jobs:
         with:
           java-version: 21
           distribution: temurin
-          cache: maven
-          # no tests here, so what this job downloads is not enough for the build jobs
-          cache-read-only: true
+
+      # a cache of its own, setup-java would share it with the build jobs, which need other plugins
+      - uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
 
       # the tests run in the build job
       - name: Install the plugin
@@ -125,9 +128,12 @@ jobs:
         with:
           java-version: 21
           distribution: temurin
-          cache: maven
-          # no tests here, so what this job downloads is not enough for the build jobs
-          cache-read-only: true
+
+      # a cache of its own, setup-java would share it with the build jobs, which need other plugins
+      - uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
 
       - name: Package with sources and javadoc
         run: mvn -B -ntp -P release package -DskipTests
