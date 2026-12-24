@@ -186,3 +186,40 @@ jobs:
       - name: Fail if any job failed or was cancelled
         if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
         run: exit 1
+
+  # lets people try a fix before it is released. off until the variable PUBLISH_SNAPSHOTS is true, see RELEASING.md
+  snapshot:
+    name: Snapshot
+    if: github.event_name == 'push' && vars.PUBLISH_SNAPSHOTS == 'true'
+    needs: ci-passed
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: maven-snapshots
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: 21
+          distribution: temurin
+          server-id: central
+          server-username-env-var: MAVEN_CENTRAL_USERNAME
+          server-password-env-var: MAVEN_CENTRAL_PASSWORD
+
+      # main keeps the version of the last release, so 0.7.1 becomes 0.7.2-SNAPSHOT
+      - name: Set the version
+        run: |
+          version=$(mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout)
+          if [[ $version != *-SNAPSHOT ]]; then
+            version=${version%.*}.$((${version##*.} + 1))-SNAPSHOT
+            mvn -B -ntp -q org.codehaus.mojo:versions-maven-plugin:2.26.0:set "-DnewVersion=$version" -DgenerateBackupPoms=false
+          fi
+          echo "Publishing $version" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish
+        env:
+          MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+        run: mvn -B -ntp -P release clean deploy -DskipTests -Dinvoker.skip=true -Dgpg.skip=true
