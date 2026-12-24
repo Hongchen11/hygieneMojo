@@ -1,0 +1,8 @@
+# zizmor checks the workflows for security problems in CI. here is what we allow, and why
+rules:
+  dangerous-triggers:
+    ignore:
+      # these two have to answer people without write access. they always run the code of main and never
+      # check out a pull request, and titles, names and comments only reach the scripts as variables
+      - claim.yml
+      - pull-requests.yml

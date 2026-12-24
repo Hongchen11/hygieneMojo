@@ -96,6 +96,7 @@ CI runs on every pull request, whatever branch it targets. All of these have to 
 | Fuzz tests | the tests in `src/fuzz` still work, each one runs only once | `./mvnw -P fuzz test` |
 | Commit messages | every commit follows Conventional Commits | `git log --oneline` |
 | Changelog | the entry is in `changelog.d` and has the right name | `python3 .github/scripts/changelog.py check` |
+| Workflows | the files in `.github/workflows` have no known security mistakes | `uvx zizmor --offline .github` |
 | Dependency review | the PR adds no dependency with a known high or critical vulnerability | |
 
 CodeQL also scans the code and the workflows for security problems.
