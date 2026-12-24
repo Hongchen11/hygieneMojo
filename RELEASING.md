@@ -10,6 +10,7 @@ flowchart TD
     C -->|"yes"| D["A maintainer approves"]
     D --> E["Test, sign and publish to Maven Central"]
     E --> F["Tag and GitHub release"]
+    F --> G["The helper bot tells the contributors"]
 ```
 
 ## Make a release
@@ -20,6 +21,8 @@ flowchart TD
 4. Approve the job **Publish to Maven Central**. This can't be undone, a published version can't be changed or deleted.
 
 The tag and the GitHub release are created after Maven Central has the version. The text comes from the changelog, and GitHub adds the merged pull requests and new contributors. The jars, their signatures and the proof of origin are attached to it.
+
+At the end, the helper bot tells everybody whose work is in the release, with one comment per person. Who reported a bug that somebody else fixed gets a comment on the issue. To see the comments before, run `GH_REPO=<owner>/<repo> python3 .github/scripts/release-thanks.py X.Y.Z --dry-run` after the tag exists, or for an older version.
 
 ### By hand
 
