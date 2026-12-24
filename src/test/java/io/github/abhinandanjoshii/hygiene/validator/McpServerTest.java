@@ -89,7 +89,9 @@ class McpServerTest {
             "github:acme/mcp, github:acme/mcp",
             "git@github.com:acme/mcp.git, git@github.com:acme/mcp.git",
             "mcp@npm:@acme/mcp@latest, mcp@npm:@acme/mcp@latest",
-            "npm:acme-mcp@next, npm:acme-mcp@next"
+            "npm:acme-mcp@next, npm:acme-mcp@next",
+            "user:hunter2hunter2@https://acme.com/mcp.tgz, an address",
+            "tool@npm:mcp@https://acme.com/mcp.tgz, tool@npm:mcp@https://acme.com/..."
     })
     void printsNoMoreOfAnAddressThanTheHost(String spec, String expected) {
         assertThat(McpServer.printable(spec)).isEqualTo(expected);
