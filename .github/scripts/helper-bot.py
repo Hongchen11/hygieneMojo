@@ -1,101 +1,27 @@
 #!/usr/bin/env python3
 """Keeps one comment on each pull request of a contributor. It says what happens next, and whose turn it is.
+It also starts checks again that only failed because Maven Central refused a download.
 
   helper-bot.py              writes and updates the comments
   helper-bot.py --dry-run    only prints them
 
 Needs GH_REPO, and gh with a token. The comments are written with BOT_TOKEN when it is set.
 """
-import json
 import os
 import re
 import subprocess
 import sys
-import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from pulls import NEWCOMERS, failed, gh, pull_requests, state
+from restart import restart_refused
+
 MAINTAINERS = {"OWNER", "MEMBER", "COLLABORATOR"}
-NEWCOMERS = {"FIRST_TIMER", "FIRST_TIME_CONTRIBUTOR", "NONE"}
 MARKER = re.compile(r"<!-- helper-bot ([a-z]+) ([a-z]+) -->")
 # github tells nobody about these, so they get a new comment. all others only change the old one
 LOUD = {"conflict", "failed", "merged"}
-FINE = {"SUCCESS", "SKIPPED", "NEUTRAL"}
 MAX_ISSUES = 3
-
-FIELDS = """number title isDraft mergeable reviewDecision authorAssociation mergedAt body
-  author { login __typename }
-  files(first: 100) { nodes { path } }
-  comments(last: 100) { nodes { databaseId body createdAt author { login __typename } } }
-  reviews(last: 50) { nodes { state submittedAt } }
-  commits(last: 1) { nodes { commit { committedDate statusCheckRollup { contexts(first: 100) { nodes {
-    ... on CheckRun { name status conclusion detailsUrl checkSuite { workflowRun { workflow { name } } } } } } } } } }"""
-QUERY = """query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) {
-  open: pullRequests(states: OPEN, last: 50) { nodes { %s } }
-  merged: pullRequests(states: MERGED, first: 20, orderBy: {field: UPDATED_AT, direction: DESC}) { nodes { %s } }
-} }""" % (FIELDS, FIELDS)
-
-
-def gh(*args, token=None):
-    env = {**os.environ, "GH_TOKEN": token} if token else None
-    done = subprocess.run(["gh", "api", *args], check=True, stdout=subprocess.PIPE, encoding="utf-8", env=env)
-    return json.loads(done.stdout) if done.stdout else None
-
-
-def pull_requests(repo):
-    owner, name = repo.split("/")
-    # github finds out about conflicts only when somebody asks, and needs a moment for it
-    for wait in (5, 10, 20, 0):
-        found = gh("graphql", "-f", f"query={QUERY}", "-f", f"owner={owner}", "-f", f"name={name}")["data"]["repository"]
-        if not wait or all(pr["mergeable"] != "UNKNOWN" for pr in found["open"]["nodes"]):
-            break
-        time.sleep(wait)
-    return found["open"]["nodes"], found["merged"]["nodes"]
-
-
-def checks(pr):
-    rollup = pr["commits"]["nodes"][0]["commit"]["statusCheckRollup"]
-    return [c for c in rollup["contexts"]["nodes"] if c.get("name")] if rollup else []
-
-
-def of_ci(check):
-    return ((check["checkSuite"] or {}).get("workflowRun") or {}).get("workflow", {}).get("name") == "CI"
-
-
-def waits_for_author(pr):
-    reviews = pr["reviews"]["nodes"]
-    asked = max((r["submittedAt"] for r in reviews if r["state"] == "CHANGES_REQUESTED"), default="")
-    answers = [c["createdAt"] for c in pr["comments"]["nodes"] if c["author"] == pr["author"]]
-    answers.append(pr["commits"]["nodes"][0]["commit"]["committedDate"])
-    return pr["reviewDecision"] == "CHANGES_REQUESTED" and asked > max(answers)
-
-
-def state(pr):
-    ci = [c for c in checks(pr) if of_ci(c)]
-    if pr["mergedAt"]:
-        return "merged"
-    if pr["mergeable"] == "UNKNOWN":
-        return None
-    if pr["mergeable"] == "CONFLICTING":
-        return "conflict"
-    if not ci:
-        return "start" if pr["authorAssociation"] in NEWCOMERS else "running"
-    if any(c["status"] != "COMPLETED" for c in ci):
-        return "running"
-    if failed(pr):
-        return "failed"
-    if waits_for_author(pr):
-        return "review"
-    if pr["isDraft"]:
-        return "draft"
-    return "approved" if pr["reviewDecision"] == "APPROVED" else "green"
-
-
-def failed(pr):
-    broken = [c for c in checks(pr) if c["status"] == "COMPLETED" and c["conclusion"] not in FINE]
-    # this one only sums up the others
-    return [c for c in broken if c["name"] != "CI passed"] or broken
-
 
 def local_commands():
     rows = re.findall(r"^\| ([^|]+) \|[^|]+\| ([^|]*)\|$", Path("CONTRIBUTING.md").read_text(encoding="utf-8"), re.MULTILINE)
@@ -176,6 +102,10 @@ def message(pr, now, repo):
         "start": lambda: "**Our turn:** the checks haven't started yet. For new contributors a maintainer has to start them,"
                          " so this can take a while. There is nothing to do for you.",
         "running": lambda: "The checks are running, this takes a few minutes.",
+        "restarted": lambda: "**Our turn:** Maven Central refused a download, so some checks failed. That has nothing to do"
+                             " with your change. I have started them again, there is nothing to do for you.",
+        "refused": lambda: "**Our turn:** Maven Central refused downloads several times in a row, so some checks failed. That has"
+                           " nothing to do with your change. A maintainer starts them again later.",
         "failed": lambda: f"**Your turn:** not all checks passed.\n\n{failed_list(pr)}\n\n"
                           f"[CONTRIBUTING.md]({files}/CONTRIBUTING.md#checks-on-a-pull-request) explains each check."
                           " If a failure has nothing to do with your change, just say so here.",
@@ -188,8 +118,8 @@ def message(pr, now, repo):
     return text + "\n\n<sub>I update this comment when something changes. A person reviews the code.</sub>"
 
 
-def update(pr, repo, token, dry_run):
-    now = state(pr)
+def update(pr, repo, refused, token, dry_run):
+    now = state(pr, refused)
     if now is None:
         return
     # a stranger can copy the marker
@@ -224,14 +154,16 @@ def main():
         sys.exit(__doc__)
     repo = os.environ["GH_REPO"]
     yesterday = f"{datetime.now(timezone.utc) - timedelta(days=1):%Y-%m-%dT%H:%M:%SZ}"
+    dry_run = bool(sys.argv[1:])
     opened, done = pull_requests(repo)
+    refused = restart_refused(repo, {pr["headRefOid"] for pr in opened}, dry_run)
     problems = 0
     for pr in opened + [pr for pr in done if pr["mergedAt"] > yesterday]:
         author = pr["author"]
         if not author or author["__typename"] != "User" or pr["authorAssociation"] in MAINTAINERS:
             continue
         try:
-            update(pr, repo, os.environ.get("BOT_TOKEN"), bool(sys.argv[1:]))
+            update(pr, repo, refused, os.environ.get("BOT_TOKEN"), dry_run)
         except subprocess.CalledProcessError as error:
             # the others should get their comment anyway
             print(f"::error::#{pr['number']}: {error}")
