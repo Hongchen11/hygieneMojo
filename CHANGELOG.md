@@ -3,6 +3,12 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- `VulnerabilityCheckValidator` (`HM-VLN-001`) asks OSV once per build for the same dependencies. Before, every module of a multi-module build asked again for what the others had just asked for. With `mvn -T`, a module waits for an answer that another module is already getting, and a failed request is not kept, so the next module asks again (#137).
+
 ## [0.7.2] - 2026-12-24
 
 ### Fixed
