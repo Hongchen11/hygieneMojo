@@ -267,7 +267,9 @@ class HardcodedSecretValidatorTest {
     @ParameterizedTest
     @ValueSource(strings = {
             "dataSource.setPassword(\"hunter2hunter2\");",
-            "Config config = Config.builder().password(\"hunter2hunter2\").build();"
+            "Config config = Config.builder().password(\"hunter2hunter2\").build();",
+            "postgres.withPassword(\"hunter2hunter2\");",
+            "user.set_password('hunter2hunter2')"
     })
     void literalCredentialPassedToASetterOrBuilderIsError(String line) throws Exception {
         write(root, "src/main/java/A.java", line + "\n");
@@ -284,7 +286,13 @@ class HardcodedSecretValidatorTest {
             "dataSource.setPassword(password);",
             "log.info(\"password\", \"is missing\");",
             "dataSource.setPassword(\"db.password\");",
-            "String stored = vault.getPassword(\"hunter2hunter2\");"
+            "String stored = vault.getPassword(\"hunter2hunter2\");",
+            "Secret secret = new Secret(\"database-credentials\");",
+            "volume.secret(\"database-credentials\");",
+            "page.password(\"password-field\");",
+            "labels.setPassword(\"Kennwort\");",
+            "client.token(\"hunter2hunter2\");",
+            "Password password = new Password(\"hunter2hunter2\");"
     })
     void callsThatOnlyMentionACredentialAreSkipped(String line) throws Exception {
         write(root, "src/main/java/A.java", line + "\n");
