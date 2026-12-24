@@ -25,11 +25,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
+      actions: read
+      checks: read
+      contents: read
       issues: write
       pull-requests: write
+      statuses: read
     env:
       APP: ${{ vars.MOJO_CLIENT_ID }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Sign in as console-mojoAdmin
         id: app
         if: env.APP != ''
@@ -48,25 +55,7 @@ jobs:
         run: |
           export waiting='waiting for author'
 
-          # a push or a comment of the author after the last review means that it is our turn
-          gh pr list --limit 200 --json number --jq '.[].number' |
-          while read -r number; do
-            pr=$(gh pr view "$number" --json labels,author,reviews,commits,comments)
-            read -r wait labelled <<< "$(jq -r '
-              .author.login as $author
-              | ([.reviews[] | select(.state == "CHANGES_REQUESTED") | .submittedAt] | max) as $asked
-              | ([.reviews[] | select(.state == "APPROVED") | .submittedAt] | max) as $approved
-              | ([.commits[].committedDate, (.comments[] | select(.author.login == $author) | .createdAt)] | max) as $answered
-              | "\($asked != null and $asked > ($approved // "") and $asked > ($answered // "")) \(any(.labels[]; .name == env.waiting))"
-              ' <<< "$pr")"
-
-            [ "$wait" = "$labelled" ] && continue
-            if [ "$wait" = true ]; then
-              gh pr edit "$number" --add-label "$waiting"
-            else
-              gh pr edit "$number" --remove-label "$waiting" --remove-label inactive
-            fi
-          done
+          python3 .github/scripts/waiting.py
 
           gh issue list --label "$waiting" --limit 50 --json number,author,comments | jq -r '
             .[] | select(.comments != [] and .comments[-1].author.login == .author.login) | .number' |

@@ -109,8 +109,10 @@ def message(pr, now, repo):
         "failed": lambda: f"**Your turn:** not all checks passed.\n\n{failed_list(pr)}\n\n"
                           f"[CONTRIBUTING.md]({files}/CONTRIBUTING.md#checks-on-a-pull-request) explains each check."
                           " If a failure has nothing to do with your change, just say so here.",
-        "review": lambda: "**Your turn:** the review asks for changes. Push them to the same branch,"
-                          " and ask here if something is unclear.",
+        "review": lambda: "**Your turn:** the review asks for changes, and they are still open. Push them to the same branch,"
+                          " and ask here if something is unclear. Only merging `main` or moving the changelog entry isn't enough.",
+        "answered": lambda: "**Our turn:** all checks passed, and there is something new since the review asked for changes."
+                            " A maintainer looks at it again. If you haven't done everything from the review yet, just push the rest.",
         "draft": lambda: "All checks passed. This is still a draft, so press **Ready for review** when you want one.",
         "green": lambda: "**Our turn:** all checks passed. A maintainer reviews this next, there is nothing to do for you until then.",
         "approved": lambda: "**Our turn:** this is approved and all checks passed. A maintainer merges it next.",
@@ -131,7 +133,7 @@ def update(pr, repo, refused, token, dry_run):
 
     loud = now in LOUD and now != told
     # after good news, the next problem is a new one
-    told = now if now in LOUD else "none" if now in ("green", "approved") else told
+    told = now if now in LOUD else "none" if now in ("green", "answered", "approved") else told
     body = f"<!-- helper-bot {now} {told} -->\n" + message(pr, now, repo)
     if mine and mine[-1]["body"].strip() == body.strip():
         return

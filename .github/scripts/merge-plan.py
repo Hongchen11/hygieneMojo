@@ -20,7 +20,7 @@ MARKER = "<!-- merge-plan -->"
 SKIP = {"do not merge"}
 # entries belong into changelog.d, so this conflict goes away without a decision
 IGNORED = {"CHANGELOG.md"}
-READY = {"approved": "approved", "green": "needs a review"}
+READY = {"approved": "approved", "green": "needs a review", "answered": "needs another review, the last one asked for changes"}
 OURS = {"start": "the checks wait for a click on **Approve and run**",
         "refused": "Maven Central refused downloads, the checks have to be started again"}
 THEIRS = {"conflict": "has a conflict with `main` in {}", "failed": "a check fails", "review": "the review asks for changes"}
