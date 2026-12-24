@@ -3,11 +3,15 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.7.3] - 2026-12-24
 
-### Fixed
+### Added
 
-- `HardcodedSecretValidator` (`HM-SEC-001`) finds a password under the key `pass`, as in `db.pass=...`. Words that contain it, such as `bypass`, `compass` and `pass-through`, are still skipped (#135).
+- The jars of a release can be [checked](RELEASING.md#check-a-release). The build is reproducible, and the release workflow signs which commit they come from.
+
+### Security
+
+- `AgentConfigValidator` (`HM-AI-001`) still printed the password of an address without `://`, such as `https:user:password@host/tool.tgz` or `github:user:password@owner/repo`. npm and uv accept some of these forms. If your MCP configuration has such an address, replace the password.
 
 ## [0.7.2] - 2026-12-24
 
