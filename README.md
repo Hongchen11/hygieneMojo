@@ -6,24 +6,38 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](#contributing)
 
-**An open-source Maven plugin that checks the repository itself, not just the code.**
+**Policy-as-code for AI agent configuration, software supply chain and Git history, enforced at build time in Maven.**
+
+HygieneMojo is an open-source Maven plugin that statically analyzes the repository itself: the MCP servers, agent instructions, dependency metadata, commits and migrations that compilers, linters and SAST tools don't look at. It runs in the `validate` phase, fails the build on ERROR findings and exports the results as SARIF 2.1.0.
+
+**AI agent and MCP security**
+
+- **MCP supply chain:** [Model Context Protocol](https://modelcontextprotocol.io) servers started through `npx`, `uvx`, `pipx`, `bunx`, `pnpm dlx`, `yarn dlx` or `docker run` without a pinned version, so that each start can execute different third-party code
+- **Hidden prompt injection:** Unicode tag characters (ASCII smuggling), variation selector payloads and bidirectional overrides in `AGENTS.md`, `CLAUDE.md`, Cursor rules and Copilot instructions, which a model reads and a reviewer can't see
+- **Excessive agent permissions:** committed Claude Code settings that grant unrestricted shell execution
+- **Credential exposure:** API keys and bearer tokens in the `env`, `headers` and `args` of an MCP configuration
+
+**Software supply chain**
+
+- **Vulnerability and malware intelligence:** dependency coordinates matched against [OSV.dev](https://osv.dev), known malicious packages included (opt-in)
+- **License compliance:** allow and deny policies on SPDX identifiers, with support for dual licensing (opt-in)
+- **SBOM validation:** presence, readability and component list of CycloneDX and SPDX documents (opt-in)
+- **Build determinism:** mutable SNAPSHOT versions, version ranges, `LATEST` and `RELEASE`, unpinned build plugins, duplicate declarations
+
+**Source and history integrity**
+
+- **Trojan Source:** bidirectional control and zero-width characters that make code read differently than it compiles ([CVE-2021-42574](https://nvd.nist.gov/vuln/detail/CVE-2021-42574))
+- **Secret detection:** provider token signatures, context-aware assignment patterns and Shannon entropy analysis
+- **Secrets in the commit range:** credentials that one commit added and a later one removed, still readable in the Git history (opt-in)
+- **Migration immutability:** edited Flyway migrations that cause checksum mismatches, and version collisions between branches (opt-in)
+
+**Repository baseline**
+
+- committed key material and `.env` files, unresolved merge conflicts, `.gitignore` coverage, license and README, oversized files, Conventional Commits
+
+Differential baselines, expiring waivers, policy profiles and a rule SPI fit these policies to an existing codebase. The plugin has no runtime dependencies, needs no account, and makes no network calls unless you turn on the vulnerability check.
 
 HygieneMojo is free to use, change and share under the [MIT license](LICENSE). Bug reports, ideas and pull requests are welcome, see [Contributing](#contributing).
-
-HygieneMojo runs in your normal Maven build and catches the problems that slip through code review and static analysis:
-- committed credentials;
-- leftover merge-conflict markers;
-- SNAPSHOT dependencies and version ranges;
-- unpinned plugins;
-- duplicate dependencies;
-- missing licenses;
-- oversized files;
-- invisible characters that make code say something else than what a reviewer sees;
-- AI agent settings with unpinned MCP servers or credentials;
-- secrets that were removed again in a later commit, and edited database migrations (opt-in);
-- dependencies with denied licenses or known vulnerabilities (opt-in).
-
-It needs no accounts and has no runtime dependencies. It makes no network calls unless you turn on the vulnerability check. It runs locally on every `mvn verify`.
 
 > Shift repository-level failures left, before they become release failures.
 
@@ -33,11 +47,11 @@ It needs no accounts and has no runtime dependencies. It makes no network calls 
 
 - [Quick start](#quick-start)
 - [How it works](#how-it-works)
+- [AI agent and MCP security](#ai-agent-and-mcp-security)
 - [What it checks](#what-it-checks)
 - [Configuration](#configuration)
 - [Supply chain checks](#supply-chain-checks)
 - [Pull request checks](#pull-request-checks)
-- [AI agent files](#ai-agent-files)
 - [Adopting it on an existing project](#adopting-it-on-an-existing-project)
 - [Waivers](#waivers)
 - [Policy profiles](#policy-profiles)
@@ -89,16 +103,17 @@ Or try it on any project without touching the pom:
 mvn io.github.abhinandanjoshii:hygiene-maven-plugin:0.7.2:check
 ```
 
-Example output:
+Example output for a repository with an MCP configuration and an `AGENTS.md`:
 
 ```text
 [INFO]   HygieneMojo Report
 [INFO] ──────────────────────────────────────────
-[WARNING]   [HM-GOV-002 FileExistenceValidator] LICENSE not found. Expected one of: [LICENSE, LICENSE.txt, LICENSE.md, COPYING]
-[WARNING]   [HM-DEP-004 DuplicateDependencyValidator] Duplicate dependency in <dependencies>: org.slf4j:slf4j-api:jar declared 2 times with versions [2.0.1, 2.0.9] — Maven keeps only the last declaration.
-[WARNING]   [HM-DEP-005 PluginVersionPinningValidator] Plugin without explicit version: org.codehaus.mojo:exec-maven-plugin — Maven resolves whatever is newest, pin the version for reproducible builds.
+[ERROR]   [HM-SRC-004 HiddenCharacterValidator] Hidden characters at AGENTS.md:3 — U+202E RIGHT-TO-LEFT OVERRIDE. They don't show up in a review, so the line may not say what it seems to say.
+[WARNING]   [HM-AI-003 AgentConfigValidator] .claude/settings.json allows Bash — the agent may run any shell command without asking, for everyone who trusts this repository. Allow single commands instead, such as Bash(mvn test).
+[WARNING]   [HM-AI-001 AgentConfigValidator] MCP server 'postgres' in .mcp.json runs @example/postgres-mcp without a fixed version — every start can download different code. Name an exact version.
+[ERROR]   [HM-AI-002 AgentConfigValidator] Credential for MCP server 'search' in .mcp.json: SEARCH_CREDENTIAL — replace it, and read the new one from an environment variable such as ${SEARCH_CREDENTIAL}.
 [INFO] ──────────────────────────────────────────
-[INFO]   Summary: 0 error(s)  3 warning(s)  0 info(s)
+[INFO]   Summary: 2 error(s)  2 warning(s)  0 info(s)
 [INFO] ──────────────────────────────────────────
 ```
 
@@ -126,13 +141,38 @@ flowchart LR
 
 ---
 
+## AI agent and MCP security
+
+Files such as `AGENTS.md`, `CLAUDE.md`, `.cursor/rules` and `.mcp.json` are part of the attack surface: they tell AI coding agents what to do, and which programs to start on every developer's machine. They are checked by default:
+
+| Rule ID | Threat | What is reported |
+|---------|--------|------------------|
+| `HM-SRC-004` | hidden prompt injection | Characters that a model reads and a reviewer can't see. In agent files, characters that change the text direction are an ERROR, as in code |
+| `HM-AI-001` | remote code drift | MCP servers without a fixed version. `npx -y some-mcp` downloads the newest version at every start, `some-mcp@1.2.3` doesn't. `uvx`, `pipx`, `bunx`, `pnpm dlx`, `yarn dlx`, `docker run` and `podman run` are checked too |
+| `HM-AI-002` | credential exposure | Credentials in `env`, `headers` or `args` of a server. Use a variable such as `${API_KEY}` |
+| `HM-AI-003` | excessive permissions | `"allow": ["Bash"]` in the Claude Code settings of the repository. It lets the agent run any command without asking, for everyone who works on the project |
+| `HM-AI-004` | machine-specific configuration | Paths into the home directory of one developer |
+
+---
+
 ## What it checks
 
 | Rule ID | Validator | Default severity | What it checks |
 |---------|-----------|------------------|----------------|
-| `HM-GOV-001` | FileExistenceValidator | WARNING | a README exists in the project root |
-| `HM-GOV-002` | FileExistenceValidator | WARNING | a LICENSE exists in the project root |
-| `HM-GOV-003` | GitignoreValidator | WARNING / INFO | `.gitignore` exists and covers build output, IDE files, `.env`, keys |
+| `HM-AI-001` | AgentConfigValidator | WARNING | MCP servers have a fixed version |
+| `HM-AI-002` | AgentConfigValidator | ERROR | no credentials in the MCP configuration |
+| `HM-AI-003` | AgentConfigValidator | WARNING | an AI agent may not run every shell command without asking |
+| `HM-AI-004` | AgentConfigValidator | INFO | AI agent files don't point to one developer's home directory |
+| `HM-SRC-004` | HiddenCharacterValidator | ERROR / WARNING | no invisible characters: changed text direction ([Trojan Source](https://trojansource.codes)), text disguised as emoji parts, zero-width spaces |
+| `HM-SEC-001` | HardcodedSecretValidator | ERROR | passwords, API keys, private keys, and tokens of AWS, GitHub, GitLab, Slack, Stripe, npm and AI providers |
+| `HM-SEC-002` | HardcodedSecretValidator | WARNING | high-entropy assigned values that look like secrets |
+| `HM-SEC-003` | SensitiveFileValidator | ERROR | `.env`, SSH keys, keystores, `*.pem` and similar files are not committed and are excluded by `.gitignore` |
+| `HM-SEC-004` | CommitHistoryValidator | ERROR | no commit of this branch added a secret that was removed later (opt-in) |
+| `HM-VLN-001` | VulnerabilityCheckValidator | ERROR / WARNING | no known vulnerabilities, ERROR for critical, high and malicious packages (opt-in) |
+| `HM-VLN-002` | VulnerabilityCheckValidator | INFO | the vulnerability database could not be queried (opt-in) |
+| `HM-LIC-001` | LicenseComplianceValidator | WARNING | dependencies declare a license (opt-in) |
+| `HM-LIC-002` | LicenseComplianceValidator | ERROR | no dependency is available only under a denied license (opt-in) |
+| `HM-LIC-003` | LicenseComplianceValidator | WARNING | licenses are recognized and in the allowed list (opt-in) |
 | `HM-GOV-004` | SbomExistenceValidator | WARNING | the build output contains an SBOM (opt-in) |
 | `HM-GOV-005` | SbomExistenceValidator | WARNING | the SBOM is readable and lists components (opt-in) |
 | `HM-DEP-001` | SnapshotDependencyValidator | ERROR / WARNING | no `-SNAPSHOT` dependencies, plugins or parents, except modules of the same build. WARNING when a managed dependency is not used |
@@ -140,29 +180,18 @@ flowchart LR
 | `HM-DEP-003` | DependencyVersionPinningValidator | WARNING | test libraries (JUnit, Mockito, AssertJ...) are not in compile scope |
 | `HM-DEP-004` | DuplicateDependencyValidator | WARNING | no dependency is declared twice in `<dependencies>` or `<dependencyManagement>` |
 | `HM-DEP-005` | PluginVersionPinningValidator | WARNING / INFO | build plugins declare a version (INFO when Maven itself supplies it) |
-| `HM-SEC-001` | HardcodedSecretValidator | ERROR | passwords, API keys, private keys, and tokens of AWS, GitHub, GitLab, Slack, Stripe, npm and AI providers |
-| `HM-SEC-002` | HardcodedSecretValidator | WARNING | high-entropy assigned values that look like secrets |
-| `HM-SEC-003` | SensitiveFileValidator | ERROR | `.env`, SSH keys, keystores, `*.pem` and similar files are not committed and are excluded by `.gitignore` |
-| `HM-SEC-004` | CommitHistoryValidator | ERROR | no commit of this branch added a secret that was removed later (opt-in) |
-| `HM-SRC-001` | MergeConflictValidator | ERROR | no unresolved `<<<<<<<` / `>>>>>>>` conflict blocks |
-| `HM-SRC-002` | SystemOutValidator | WARNING | no `System.out` / `System.err` / `printStackTrace()` in main sources (opt-in) |
-| `HM-SRC-003` | TodoCommentValidator | INFO / WARNING | TODO/FIXME/HACK count, WARNING above `todoThreshold` (opt-in) |
-| `HM-SRC-004` | HiddenCharacterValidator | ERROR / WARNING | no invisible characters: changed text direction ([Trojan Source](https://trojansource.codes)), text disguised as emoji parts, zero-width spaces |
-| `HM-BLD-001` | JavaVersionConsistencyValidator | WARNING | `maven.compiler.source/target/release` and `java.version` agree |
-| `HM-BLD-002` | LargeFileValidator | WARNING | no files above `maxFileSizeMb` |
-| `HM-SCM-001` | ConventionalCommitValidator | WARNING | recent commits follow [Conventional Commits](https://www.conventionalcommits.org) (opt-in) |
-| `HM-AI-001` | AgentConfigValidator | WARNING | MCP servers have a fixed version |
-| `HM-AI-002` | AgentConfigValidator | ERROR | no credentials in the MCP configuration |
-| `HM-AI-003` | AgentConfigValidator | WARNING | an AI agent may not run every shell command without asking |
-| `HM-AI-004` | AgentConfigValidator | INFO | AI agent files don't point to one developer's home directory |
 | `HM-DB-001` | MigrationValidator | ERROR | Flyway migrations are not edited or deleted after they were merged (opt-in) |
 | `HM-DB-002` | MigrationValidator | ERROR | no two migrations have the same version (opt-in) |
 | `HM-DB-003` | MigrationValidator | WARNING | a new migration has a higher version than the merged ones (opt-in) |
-| `HM-LIC-001` | LicenseComplianceValidator | WARNING | dependencies declare a license (opt-in) |
-| `HM-LIC-002` | LicenseComplianceValidator | ERROR | no dependency is available only under a denied license (opt-in) |
-| `HM-LIC-003` | LicenseComplianceValidator | WARNING | licenses are recognized and in the allowed list (opt-in) |
-| `HM-VLN-001` | VulnerabilityCheckValidator | ERROR / WARNING | no known vulnerabilities, ERROR for critical, high and malicious packages (opt-in) |
-| `HM-VLN-002` | VulnerabilityCheckValidator | INFO | the vulnerability database could not be queried (opt-in) |
+| `HM-SRC-001` | MergeConflictValidator | ERROR | no unresolved `<<<<<<<` / `>>>>>>>` conflict blocks |
+| `HM-SRC-002` | SystemOutValidator | WARNING | no `System.out` / `System.err` / `printStackTrace()` in main sources (opt-in) |
+| `HM-SRC-003` | TodoCommentValidator | INFO / WARNING | TODO/FIXME/HACK count, WARNING above `todoThreshold` (opt-in) |
+| `HM-BLD-001` | JavaVersionConsistencyValidator | WARNING | `maven.compiler.source/target/release` and `java.version` agree |
+| `HM-BLD-002` | LargeFileValidator | WARNING | no files above `maxFileSizeMb` |
+| `HM-SCM-001` | ConventionalCommitValidator | WARNING | recent commits follow [Conventional Commits](https://www.conventionalcommits.org) (opt-in) |
+| `HM-GOV-001` | FileExistenceValidator | WARNING | a README exists in the project root |
+| `HM-GOV-002` | FileExistenceValidator | WARNING | a LICENSE exists in the project root |
+| `HM-GOV-003` | GitignoreValidator | WARNING / INFO | `.gitignore` exists and covers build output, IDE files, `.env`, keys |
 
 A few things worth knowing:
 
@@ -337,17 +366,6 @@ Both need the history. GitHub's checkout action fetches one commit by default, s
 
 ---
 
-## AI agent files
-
-Files such as `AGENTS.md`, `CLAUDE.md`, `.cursor/rules` and `.mcp.json` tell AI coding agents what to do and which programs to start on every developer's machine. They are checked by default:
-
-- **Hidden characters.** An agent reads text that a reviewer can't see. In these files, characters that change the text direction are an ERROR, as in code.
-- **MCP servers without a fixed version.** `npx -y some-mcp` downloads the newest version at every start. Write `some-mcp@1.2.3`. `uvx`, `pipx`, `bunx`, `pnpm dlx`, `yarn dlx` and `docker run` are checked too.
-- **Credentials** in `env`, `headers` or `args`. Use a variable such as `${API_KEY}`.
-- **`"allow": ["Bash"]`** in the Claude Code settings of the repository. It lets the agent run any command without asking, for everyone who works on the project.
-
----
-
 ## Adopting it on an existing project
 
 Baseline mode reports only findings in code you changed, so an old project doesn't have to be cleaned up first:
@@ -509,12 +527,12 @@ Declare the plugin once in the parent POM. Repository-wide checks run once at th
 
 Most engineering incidents are not caused by algorithmic defects. They come from operational drift:
 
-* unresolved merge artifacts
-* credential leakage
+* agent tooling that executes unpinned third-party code
 * non-deterministic dependency graphs
-* repository misconfiguration
+* credential leakage
 * undocumented release assets
-* governance violations escaping review
+* repository misconfiguration
+* governance violations and merge artifacts that escape review
 
 Traditional static analysis validates code. HygieneMojo validates the repository itself.
 
