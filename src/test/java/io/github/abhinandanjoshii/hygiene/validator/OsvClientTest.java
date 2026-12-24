@@ -5,6 +5,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -16,6 +19,7 @@ class OsvClientTest {
     private static final OsvClient.Package LOG4J = new OsvClient.Package("log4j:log4j", "1.2.17");
 
     private FakeOsv osv;
+    private final List<Duration> waits = new ArrayList<>();
 
     @BeforeEach
     void start() throws IOException {
@@ -28,7 +32,7 @@ class OsvClientTest {
     }
 
     private OsvClient client() {
-        return new OsvClient(osv.url() + "/", 5);
+        return new OsvClient(osv.url() + "/", 5, waits::add);
     }
 
     @Test
@@ -74,7 +78,67 @@ class OsvClientTest {
         osv.batchResponses.add("{\"results\":[{\"vulns\":[{\"id\":\"GHSA-gone\"}]}]}");
 
         assertThat(client().query(List.of(TEXT)).get(TEXT))
-                .containsExactly(new OsvClient.Vuln("GHSA-gone", null, "", "UNKNOWN"));
+                .containsExactly(new OsvClient.Vuln("GHSA-gone", null, "", OsvClient.NOT_LOADED));
+        assertThat(osv.lookups).containsExactly("GHSA-gone");
+        assertThat(waits).isEmpty();
+    }
+
+    @Test
+    void triesTheDetailsAgainWhenOsvIsBusy() throws Exception {
+        osv.batchResponses.add("{\"results\":[{\"vulns\":[{\"id\":\"GHSA-1\"}]}]}");
+        osv.vulns.put("GHSA-1", "{\"id\":\"GHSA-1\",\"database_specific\":{\"severity\":\"CRITICAL\"}}");
+        osv.lookupStatuses.addAll(List.of(429, 503));
+        osv.retryAfter = "2";
+
+        assertThat(client().query(List.of(TEXT)).get(TEXT))
+                .containsExactly(new OsvClient.Vuln("GHSA-1", null, "", "CRITICAL"));
+        assertThat(osv.lookups).hasSize(3);
+        assertThat(waits).containsExactly(Duration.ofSeconds(2), Duration.ofSeconds(2));
+    }
+
+    @Test
+    void waitsLongerEachTimeWithoutRetryAfter() throws Exception {
+        osv.batchResponses.add("{\"results\":[{\"vulns\":[{\"id\":\"GHSA-1\"}]}]}");
+        osv.vulns.put("GHSA-1", "{\"id\":\"GHSA-1\",\"database_specific\":{\"severity\":\"HIGH\"}}");
+        osv.lookupStatuses.addAll(List.of(500, 502));
+
+        assertThat(client().query(List.of(TEXT)).get(TEXT)).extracting(OsvClient.Vuln::severity).containsExactly("HIGH");
+        assertThat(waits).containsExactly(Duration.ofSeconds(1), Duration.ofSeconds(2));
+    }
+
+    @Test
+    void saysTheSeverityCouldNotBeLoadedWhenOsvStaysBusy() throws Exception {
+        osv.batchResponses.add("{\"results\":[{\"vulns\":[{\"id\":\"GHSA-1\"},{\"id\":\"MAL-1\"}]}]}");
+        osv.vulns.put("GHSA-1", "{\"id\":\"GHSA-1\",\"database_specific\":{\"severity\":\"CRITICAL\"}}");
+        osv.vulns.put("MAL-1", "{\"id\":\"MAL-1\"}");
+        osv.lookupStatuses.addAll(List.of(429, 429, 429, 429, 429, 429));
+
+        assertThat(client().query(List.of(TEXT)).get(TEXT)).extracting(OsvClient.Vuln::severity)
+                .containsExactly(OsvClient.NOT_LOADED, OsvClient.MALICIOUS);
+        assertThat(osv.lookups).containsExactly("GHSA-1", "GHSA-1", "GHSA-1", "MAL-1", "MAL-1", "MAL-1");
+    }
+
+    @Test
+    void doesNotWaitLongerThanTheLimit() throws Exception {
+        osv.batchResponses.add("{\"results\":[{\"vulns\":[{\"id\":\"GHSA-1\"}]}]}");
+        osv.vulns.put("GHSA-1", "{\"id\":\"GHSA-1\",\"database_specific\":{\"severity\":\"CRITICAL\"}}");
+        osv.lookupStatuses.add(429);
+        osv.retryAfter = "3600";
+
+        assertThat(client().query(List.of(TEXT)).get(TEXT)).extracting(OsvClient.Vuln::severity)
+                .containsExactly(OsvClient.NOT_LOADED);
+        assertThat(osv.lookups).hasSize(1);
+        assertThat(waits).isEmpty();
+    }
+
+    @Test
+    void readsRetryAfterAsSecondsOrADate() {
+        Instant now = Instant.parse("2026-01-01T00:00:00Z");
+        assertThat(OsvClient.retryAfter("7", now)).isEqualTo(Duration.ofSeconds(7));
+        assertThat(OsvClient.retryAfter("Thu, 01 Jan 2026 00:00:05 GMT", now)).isEqualTo(Duration.ofSeconds(5));
+        assertThat(OsvClient.retryAfter("Wed, 31 Dec 2025 23:00:00 GMT", now)).isEqualTo(Duration.ZERO);
+        assertThat(OsvClient.retryAfter("soon", now)).isNull();
+        assertThat(OsvClient.retryAfter(null, now)).isNull();
     }
 
     @Test
