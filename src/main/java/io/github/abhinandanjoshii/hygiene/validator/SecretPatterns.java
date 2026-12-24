@@ -83,7 +83,7 @@ final class SecretPatterns {
     private static final Pattern WORD_BOUNDARY = Pattern.compile("[._-]+|(?<=[a-z0-9])(?=[A-Z])");
     private static final Pattern WORD = Pattern.compile("[A-Za-z]+[0-9]?");
     private static final Set<String> CREDENTIAL_WORDS = Set.of(
-            "password", "passwd", "pwd", "secret", "token", "key",
+            "password", "passwd", "pwd", "pass", "secret", "token", "key",
             "apikey", "secretkey", "privatekey", "accesstoken", "authtoken"
     );
 

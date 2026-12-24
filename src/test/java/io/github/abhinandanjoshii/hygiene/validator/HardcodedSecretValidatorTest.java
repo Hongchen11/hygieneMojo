@@ -92,6 +92,15 @@ class HardcodedSecretValidatorTest {
     }
 
     @Test
+    void nameOfAPassSettingIsSkipped() throws Exception {
+        write(root, "src/main/java/Keys.java",
+                "class Keys {\n    static final String DB_PASS = \"db.pass\";\n    String smtpPass = \"smtp-pass\";\n}\n");
+        write(root, "src/main/resources/mapping.json", "{\"dbPass\": \"DB_PASS\"}\n");
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @Test
     void passMeaningPassedIsSkipped() throws Exception {
         write(root, "src/status.ts", "const COLORS = { pass: 'success', fail: 'danger' }\n");
         write(root, "src/main/resources/quality.json", "{\"pass\": \"success\", \"fail\": \"error\"}\n");
