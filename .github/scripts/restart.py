@@ -4,8 +4,9 @@ import subprocess
 
 from pulls import gh
 
-# maven and curl, for too many requests and for a server that is down
-REFUSED = re.compile(r"\[ERROR\].* from/to .*status code: (429|50[0234])|curl: .* returned error: (429|50[0234])")
+# maven and curl, for too many requests and for a server that is down. mvnw doesn't say why it can't download maven
+REFUSED = re.compile(r"\[ERROR\].* from/to .*status code: (429|50[0234])|curl: .* returned error: (429|50[0234])"
+                     r"|(wget|curl): Failed to fetch https://repo\.maven\.apache\.org/")
 MAX_ATTEMPTS = 3
 
 

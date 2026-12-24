@@ -79,7 +79,9 @@ def state(pr, refused):
         return "running"
     if failed(pr):
         only_ci = all(of_ci(c) for c in failed(pr))
-        return refused.get(pr["headRefOid"], "failed") if only_ci else "failed"
+        # with a wrong address in there, the download of maven fails too
+        wrapper = any(f["path"].startswith((".mvn/", "mvnw")) for f in pr["files"]["nodes"])
+        return refused.get(pr["headRefOid"], "failed") if only_ci and not wrapper else "failed"
     if waits_for_author(pr):
         return "review"
     if pr["isDraft"]:
