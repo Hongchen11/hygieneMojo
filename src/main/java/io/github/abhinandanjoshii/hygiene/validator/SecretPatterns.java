@@ -64,6 +64,8 @@ final class SecretPatterns {
     );
 
     private static final Pattern DOLLAR_REFERENCE = Pattern.compile("\\$[A-Za-z_{($]");
+    // $CI_JOB_ID, a command can stand in any file: package.json, circleci, kubernetes
+    private static final Pattern ENVIRONMENT_VARIABLE = Pattern.compile("\\$[A-Z][A-Z_]{2,}+(?![a-z])");
     private static final Set<String> DOLLAR_TEMPLATE_EXTENSIONS = Set.of(
             ".sh", ".bash", ".zsh", ".ps1", ".kt", ".kts", ".groovy", ".gradle");
     private static final Pattern COMPOSE_FILE = Pattern.compile("(docker-)?compose([.-][^/]*)?\\.ya?ml");
@@ -240,9 +242,8 @@ final class SecretPatterns {
                 || (LABEL.matcher(value).matches() && ValidatorFileUtils.hasExtension(fileName, ValidatorFileUtils.SCRIPT_EXTENSIONS));
     }
 
-    // a $ inside a value is part of it, Pa$$w0rd. in shell scripts, compose files and string templates
-    // $NAME reads a variable, so the value is not written down
-    // files where $NAME reads a variable: scripts, dockerfiles, compose files, .env, ci pipelines and string templates
+    // a $ inside a value is part of it, Pa$$w0rd. in these files $name reads a variable, so the value is not
+    // written down: scripts, dockerfiles, compose files, .env, ci pipelines and string templates
     private static boolean readsVariables(String path, String fileName) {
         return ValidatorFileUtils.hasExtension(fileName, DOLLAR_TEMPLATE_EXTENSIONS)
                 || fileName.equals("Dockerfile") || fileName.startsWith("Dockerfile.") || fileName.endsWith(".Dockerfile")
@@ -251,11 +252,9 @@ final class SecretPatterns {
                 || ("/" + path).contains("/.github/workflows/");
     }
 
-    // in those files ci$GITHUB_RUN_ID is made at run time. hunter2hunter2$X is not, the part before the $ is
-    // long enough on its own
+    // ci$GITHUB_RUN_ID is made at run time. hunter2hunter2$X is not, the part before the $ is long enough on its own
     private static boolean madeAtRunTime(boolean templates, Credential credential, String value) {
-        if (!templates) return false;
-        Matcher reference = DOLLAR_REFERENCE.matcher(value);
+        Matcher reference = (templates ? DOLLAR_REFERENCE : ENVIRONMENT_VARIABLE).matcher(value);
         return reference.find() && !credential.value().matcher(value.substring(0, reference.start())).find();
     }
 
