@@ -83,9 +83,9 @@ public final class CommitHistoryValidator implements HygieneValidator {
     }
 
     private static boolean isSkipped(String path, ValidationContext context) {
-        String[] parts = path.split("/");
-        for (int i = 0; i < parts.length - 1; i++) {
-            if (RepositoryFiles.isSkippedDirectory(parts[i], context)) return true;
+        // every directory on the way, a/b/target is a package when a/b is src/...
+        for (int end = path.indexOf('/'); end > 0; end = path.indexOf('/', end + 1)) {
+            if (RepositoryFiles.isSkippedDirectory(path.substring(0, end), context)) return true;
         }
         return false;
     }

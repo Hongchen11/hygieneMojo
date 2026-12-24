@@ -39,7 +39,7 @@ final class RepositoryFiles {
             // for git a link is one entry, also when it points to a directory
             if (!entry.isDirectory() || ValidatorFileUtils.isLink(entry)) {
                 if (!ignored.test(path)) files.add(path);
-            } else if (!isSkippedDirectory(entry.getName(), context) && !ignored.test(path + "/")) {
+            } else if (!isSkippedDirectory(path, context) && !ignored.test(path + "/")) {
                 walk(context, entry, path + "/", ignored, files);
             }
         }
@@ -51,11 +51,16 @@ final class RepositoryFiles {
         return ValidatorFileUtils.isLink(file) ? List.of() : ValidatorFileUtils.readLinesSilently(file);
     }
 
-    // .mvn is noise for the other checks, but jvm.config and maven.config can hold credentials
-    static boolean isSkippedDirectory(String name, ValidationContext context) {
+    // .mvn is noise for the other checks, but jvm.config and maven.config can hold credentials.
+    // path is the directory relative to the project root
+    static boolean isSkippedDirectory(String path, ValidationContext context) {
         List<String> additional = context.getConfiguration().getAdditionalSkipDirectories();
-        return name.equals(MAVEN_DIRECTORY)
-                ? additional.contains(name) : ValidatorFileUtils.shouldSkipDirectory(name, additional);
+        String name = ValidatorFileUtils.fileName(path);
+        if (name.equals(MAVEN_DIRECTORY)
+                || ValidatorFileUtils.isPackageNamedTarget(context.getProjectRoot(), path)) {
+            return additional.contains(name);
+        }
+        return ValidatorFileUtils.shouldSkipDirectory(name, additional);
     }
 
     private static Predicate<String> ignored(File root) {

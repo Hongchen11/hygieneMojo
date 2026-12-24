@@ -12,6 +12,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 public final class ValidatorFileUtils {
     static final Set<String> DEFAULT_SKIP_DIRS = Set.of(
@@ -21,13 +22,29 @@ public final class ValidatorFileUtils {
             ".mvn",
             "node_modules"
     );
+    private static final String BUILD_DIRECTORY = "target";
+    private static final Pattern PACKAGE_NAMED_TARGET =
+            Pattern.compile("(.*/)?src/[^/]+/(java|kotlin|groovy|scala)/(.*/)?" + BUILD_DIRECTORY);
     static final Set<String> SCRIPT_EXTENSIONS = Set.of(".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx");
     private static final int MAX_SCRIPT_LINE = 500;
 
     private ValidatorFileUtils() {}
 
     static boolean shouldSkipDirectory(File dir, ValidationContext context) {
-        return shouldSkipDirectory(dir.getName(), context.getConfiguration().getAdditionalSkipDirectories());
+        List<String> additional = context.getConfiguration().getAdditionalSkipDirectories();
+        if (dir.getName().equals(BUILD_DIRECTORY)
+                && isPackageNamedTarget(context.getProjectRoot(), relativePath(context.getProjectRoot(), dir))) {
+            return additional != null && additional.contains(BUILD_DIRECTORY);
+        }
+        return shouldSkipDirectory(dir.getName(), additional);
+    }
+
+    // com/acme/target below src/main/java is a package. elsewhere in src it can be a build folder,
+    // for example next to the Cargo.toml of native code
+    static boolean isPackageNamedTarget(File root, String relativeDir) {
+        if (!PACKAGE_NAMED_TARGET.matcher(relativeDir).matches()) return false;
+        String parent = relativeDir.substring(0, relativeDir.length() - BUILD_DIRECTORY.length());
+        return !new File(root, parent + "pom.xml").isFile();
     }
 
     public static boolean shouldSkipDirectory(String dirName, List<String> additionalSkips) {
