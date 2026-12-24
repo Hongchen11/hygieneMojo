@@ -93,6 +93,33 @@ class PomLocationsTest {
     }
 
     @Test
+    void moduleUnderAParentInTheRepositoryPointsAtTheTopPom() throws Exception {
+        // external parent <- pom.xml of the repository <- module/pom.xml
+        MavenProject external = new MavenProject();
+        Path externalPom = localRepository.resolve("com/example/par/1.0/par-1.0.pom");
+        Dependency dep = declaredIn(externalPom, 30);
+        external.setFile(externalPom.toFile());
+        project.setParent(external);
+
+        MavenProject module = project(root.resolve("module"));
+        module.setExecutionRoot(false);
+        Model moduleRaw = new Model();
+        Parent ownParent = new Parent();
+        ownParent.setLocation("", locationIn(root.resolve("module/pom.xml"), 4));
+        moduleRaw.setParent(ownParent);
+        module.setOriginalModel(moduleRaw);
+        module.setParent(project);
+
+        ValidationContext context = ValidationContext.builder()
+                .project(module)
+                .configuration(new HygieneConfiguration())
+                .localRepositoryDir(localRepository.toFile())
+                .build();
+
+        assertThat(PomLocations.of(context, dep, "version")).isEqualTo(FindingLocation.at("../pom.xml", 6));
+    }
+
+    @Test
     @EnabledOnOs(OS.WINDOWS)
     void pathToAnotherDriveIsNotRelative() {
         assertThat(ValidatorFileUtils.relativePath(new File("D:\\work\\shop"), new File("C:\\Users\\me\\.m2\\par-1.0.pom")))
