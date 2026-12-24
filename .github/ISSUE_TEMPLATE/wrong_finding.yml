@@ -34,6 +34,6 @@ body:
     id: version
     attributes:
       label: Plugin version
-      placeholder: 0.7.0
+      placeholder: 0.7.1
     validations:
       required: true
