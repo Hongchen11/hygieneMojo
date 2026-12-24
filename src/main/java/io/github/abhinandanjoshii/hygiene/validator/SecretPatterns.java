@@ -36,11 +36,13 @@ final class SecretPatterns {
     // keys that hold a credential, and how long a value must be to count as one
     // only a password is looked for as the argument of a call, secret("name") is mostly a name
     private static final String PASSWORD_KEYS = "password|passwd|pwd";
-    // pass only on its own: bypass, compass and pass-through are other words
-    private static final String PASS_ALONE = "(?<![a-z])pass(?![a-z-])";
+    // pass alone often means "passed" (result.pass=passed), so it counts only after a word that names
+    // what the password is for: db.pass, DB_PASS, dbPass, smtp-pass. bypass and pass-through stay quiet
+    private static final String PREFIXED_PASS = "(?:db|database|datasource|jdbc|mysql|postgres|pg|mongo|redis"
+            + "|rabbit|amqp|ldap|smtp|mail|ftp|sftp|ssh|user|admin|root|keystore|truststore)[._-]?pass(?![a-z-])";
 
     private static final List<Credential> CREDENTIALS = List.of(
-            new Credential("password/passwd assignment", PASSWORD_KEYS + "|" + PASS_ALONE, 6),
+            new Credential("password/passwd assignment", PASSWORD_KEYS + "|" + PREFIXED_PASS, 6),
             new Credential("api_key assignment", "api_key|apikey|api-key", 8),
             new Credential("secret/client_secret assignment", "secret_key|client_secret|secret", 8),
             new Credential(TOKEN_ASSIGNMENT, "token|auth_token|access_token", 8),
