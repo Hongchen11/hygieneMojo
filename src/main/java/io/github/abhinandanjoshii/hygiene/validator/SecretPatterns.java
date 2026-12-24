@@ -57,6 +57,11 @@ final class SecretPatterns {
             ".tf", ".tfvars", ".toml"
     );
 
+    private static final Pattern DOLLAR_REFERENCE = Pattern.compile("\\$[A-Za-z_{($]");
+    private static final Set<String> DOLLAR_TEMPLATE_EXTENSIONS = Set.of(
+            ".sh", ".bash", ".zsh", ".ps1", ".kt", ".kts", ".groovy", ".gradle");
+    private static final Pattern COMPOSE_FILE = Pattern.compile("(docker-)?compose([.-][^/]*)?\\.ya?ml");
+
     private static final Pattern CONSTANT_NAME = Pattern.compile("[A-Z]+(_[A-Z]+)+");
     // "Password is required", or a text in a script that is not latin
     private static final Pattern PROSE = Pattern.compile("\\p{L}+[,.:;!?]?\\s.*|.*[\\p{L}&&[^\\x{0}-\\x{24F}]].*");
@@ -92,13 +97,13 @@ final class SecretPatterns {
         Credential(String label, String keys, int minLength) {
             this(label,
                     // password=x, password: "x"
-                    Pattern.compile("(?i)(" + keys + ")\\s*[:=]\\s*['\"]?((?![<`])[^\\s'\"${}]{" + minLength + ",})"),
+                    Pattern.compile("(?i)(" + keys + ")\\s*[:=]\\s*['\"]?((?![<`$])[^\\s'\"{}]{" + minLength + ",})"),
                     // in json "password": "x", the whole value. only before a colon, [ "$TOKEN" = "x" ] is a comparison
                     Pattern.compile("(?i)(" + keys + ")['\"]\\s*:\\s*(['\"])([^'\"]*)\\2"),
-                    Pattern.compile("(?![<`])[^\\s'\"${}]{" + minLength + ",}"),
+                    Pattern.compile("(?![<`$])[^\\s'\"{}]{" + minLength + ",}"),
                     // the code in front of the literal in: String password = "x", or in go: password := "x"
                     Pattern.compile("(?i)(" + keys + ")\\s*(:=|[:=])$"),
-                    Pattern.compile("^[^\\s'\"${}]{" + minLength + ",}"),
+                    Pattern.compile("^(?!\\$)[^\\s'\"{}]{" + minLength + ",}"),
                     // "jdbc:h2:mem?user=sa&password=x"
                     Pattern.compile("(?i)(" + keys + ")=([a-z0-9][^\\s'\"${}&;]{" + (minLength - 1) + ",})"));
         }
@@ -131,7 +136,7 @@ final class SecretPatterns {
                 && (!code || PEM_BODY.matcher(line).find() || PEM_BODY.matcher(nextLine).find())) {
             return "private key block (PEM header)";
         }
-        return code ? matchCode(fileName, line, inTextBlock) : matchAssignment(line);
+        return code ? matchCode(fileName, line, inTextBlock) : matchAssignment(fileName, line);
     }
 
     static String matchToken(String line) {
@@ -145,24 +150,26 @@ final class SecretPatterns {
         return null;
     }
 
-    private static String matchAssignment(String line) {
+    private static String matchAssignment(String fileName, String line) {
         for (Credential c : CREDENTIALS) {
             Matcher matcher = c.assignment().matcher(line);
             while (matcher.find()) {
-                if (!isPlaceholder(matcher.group(2)) && !isContinued(line, matcher.end(2))) return c.label();
+                if (!isPlaceholder(matcher.group(2)) && !isContinued(line, matcher.end(2))
+                        && !hasDollarReference(fileName, matcher.group(2))) return c.label();
             }
             Matcher quoted = c.quotedKey().matcher(line);
             while (quoted.find()) {
-                if (isQuotedSecret(c, quoted.group(3))) return c.label();
+                if (isQuotedSecret(fileName, c, quoted.group(3))) return c.label();
             }
         }
         return null;
     }
 
     // "password": "Password" and "changePassword": "Change Password" are labels, "^1.0.0" is a version
-    private static boolean isQuotedSecret(Credential credential, String value) {
+    private static boolean isQuotedSecret(String fileName, Credential credential, String value) {
         return credential.quotedValue().matcher(value).matches()
                 && !isPlaceholder(value)
+                && !hasDollarReference(fileName, value)
                 && !looksLikeName(value)
                 && !PROSE.matcher(value).matches()
                 && !LABEL.matcher(value).matches()
@@ -179,6 +186,7 @@ final class SecretPatterns {
                 if (assigned && c.beforeLiteral().matcher(literal.before()).find()
                         && c.value().matcher(literal.content()).find()
                         && !isPlaceholder(literal.content())
+                        && !hasDollarReference(fileName, literal.content())
                         && !looksLikeName(literal.content())
                         && !isText(fileName, c, literal.content())) {
                     return c.label();
@@ -208,6 +216,15 @@ final class SecretPatterns {
         return PROSE.matcher(value).matches()
                 || (credential.label().equals(TOKEN_ASSIGNMENT) && WORDS.matcher(value).matches())
                 || (LABEL.matcher(value).matches() && ValidatorFileUtils.hasExtension(fileName, ValidatorFileUtils.SCRIPT_EXTENSIONS));
+    }
+
+    // a $ inside a value is part of it, Pa$$w0rd. in shell scripts, compose files and string templates
+    // $NAME reads a variable, so the value is not written down
+    private static boolean hasDollarReference(String fileName, String value) {
+        return DOLLAR_REFERENCE.matcher(value).find()
+                && (ValidatorFileUtils.hasExtension(fileName, DOLLAR_TEMPLATE_EXTENSIONS)
+                    || fileName.equals("Dockerfile") || fileName.startsWith("Dockerfile.") || fileName.endsWith(".Dockerfile")
+                    || fileName.equals("Jenkinsfile") || COMPOSE_FILE.matcher(fileName).matches());
     }
 
     // PASSWORD="test-$(openssl rand -hex 16)" is made up at run time
