@@ -148,6 +148,20 @@ class PluginVersionPinningValidatorTest {
     }
 
     @Test
+    void versionFromTheLifecycleBindingsIsStillInfo() {
+        // how maven 3.9 marks the versions it adds for the default lifecycle
+        InputSource bindings = new InputSource();
+        bindings.setModelId("org.apache.maven:maven-core:3.9.11:default-lifecycle-bindings");
+        Plugin fromMaven = plugin("org.apache.maven.plugins", "maven-jar-plugin", "3.4.1");
+        fromMaven.setLocation("version", new InputLocation(-1, -1, bindings));
+        project.getBuild().addPlugin(fromMaven);
+
+        assertThat(run(plugin(null, "maven-jar-plugin", null)))
+                .extracting(Finding::severity)
+                .containsExactly(Severity.INFO);
+    }
+
+    @Test
     void versionManagedBySuperPomIsInfo() {
         Plugin managed = plugin("org.apache.maven.plugins", "maven-dependency-plugin", "3.7.0");
         InputSource superPom = new InputSource();
