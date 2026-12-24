@@ -1,8 +1,8 @@
 # HygieneMojo
 
-[![CI](https://github.com/abhinandanjoshii/hygieneMojo/actions/workflows/ci.yml/badge.svg)](https://github.com/abhinandanjoshii/hygieneMojo/actions/workflows/ci.yml)
+[![CI](https://github.com/HygieneLabs/hygieneMojo/actions/workflows/ci.yml/badge.svg)](https://github.com/HygieneLabs/hygieneMojo/actions/workflows/ci.yml)
 [![Maven Central](https://img.shields.io/maven-central/v/io.github.abhinandanjoshii/hygiene-maven-plugin)](https://central.sonatype.com/artifact/io.github.abhinandanjoshii/hygiene-maven-plugin)
-[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/abhinandanjoshii/hygieneMojo/badge)](https://scorecard.dev/viewer/?uri=github.com/abhinandanjoshii/hygieneMojo)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/HygieneLabs/hygieneMojo/badge)](https://scorecard.dev/viewer/?uri=github.com/HygieneLabs/hygieneMojo)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](#contributing)
 
@@ -136,7 +136,7 @@ A [waiver](docs/existing-projects.md#waivers) accepts a single finding until a d
 
 Contributions of all sizes are welcome: bug reports, false-positive reports, new rules and documentation. [CONTRIBUTING.md](CONTRIBUTING.md) covers the setup and the checks a pull request has to pass.
 
-- To start right away, pick a [free issue](https://github.com/abhinandanjoshii/hygieneMojo/issues?q=is%3Aissue+is%3Aopen+no%3Aassignee+label%3A%22good+first+issue%22%2C%22help+wanted%22) and comment `take`. It is assigned to you automatically.
+- To start right away, pick a [free issue](https://github.com/HygieneLabs/hygieneMojo/issues?q=is%3Aissue+is%3Aopen+no%3Aassignee+label%3A%22good+first+issue%22%2C%22help+wanted%22) and comment `take`. It is assigned to you automatically.
 - For any other issue, propose your approach in a comment first. Once a maintainer has approved it, the issue is assigned to you.
 
 Everyone who takes part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
@@ -147,7 +147,7 @@ Contributions made with AI tools are welcome, and you don't have to disclose tha
 
 ## Security
 
-Please **don't open a public issue** for a security problem in HygieneMojo. Report it privately through [GitHub's vulnerability reporting](https://github.com/abhinandanjoshii/hygieneMojo/security/advisories/new), as described in [SECURITY.md](SECURITY.md).
+Please **don't open a public issue** for a security problem in HygieneMojo. Report it privately through [GitHub's vulnerability reporting](https://github.com/HygieneLabs/hygieneMojo/security/advisories/new), as described in [SECURITY.md](SECURITY.md).
 
 Releases after 0.7.2 can be [verified](RELEASING.md#check-a-release): the build is reproducible, and the release workflow signs which commit the jars come from.
 

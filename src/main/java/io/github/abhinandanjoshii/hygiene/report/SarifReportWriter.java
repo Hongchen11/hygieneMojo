@@ -23,7 +23,7 @@ public final class SarifReportWriter {
 
     static final String SCHEMA =
             "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/main/sarif-2.1/schema/sarif-schema-2.1.0.json";
-    static final String INFORMATION_URI = "https://github.com/abhinandanjoshii/hygieneMojo";
+    static final String INFORMATION_URI = "https://github.com/HygieneLabs/hygieneMojo";
 
     private record Rule(String name, String description, Severity defaultSeverity) {}
 

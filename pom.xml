@@ -11,7 +11,7 @@
     <description>
         Policy-driven repository governance and build-time compliance validation for Maven ecosystems.
     </description>
-    <url>https://github.com/abhinandanjoshii/hygieneMojo</url>
+    <url>https://github.com/HygieneLabs/hygieneMojo</url>
     <licenses>
         <license>
             <name>MIT License</name>
@@ -20,13 +20,13 @@
     </licenses>
     <scm>
         <connection>
-            scm:git:git://github.com/abhinandanjoshii/hygieneMojo.git
+            scm:git:git://github.com/HygieneLabs/hygieneMojo.git
         </connection>
         <developerConnection>
-            scm:git:ssh://github.com/abhinandanjoshii/hygieneMojo.git
+            scm:git:ssh://github.com/HygieneLabs/hygieneMojo.git
         </developerConnection>
         <url>
-            https://github.com/abhinandanjoshii/hygieneMojo
+            https://github.com/HygieneLabs/hygieneMojo
         </url>
         <tag>HEAD</tag>
     </scm>

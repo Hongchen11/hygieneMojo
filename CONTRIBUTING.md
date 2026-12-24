@@ -4,13 +4,13 @@ Contributions of all sizes are welcome: bug reports, false-positive reports, new
 
 ## Reporting bugs and false positives
 
-[Open an issue](https://github.com/abhinandanjoshii/hygieneMojo/issues/new/choose) and pick the matching form. Include:
+[Open an issue](https://github.com/HygieneLabs/hygieneMojo/issues/new/choose) and pick the matching form. Include:
 
 - the rule ID (for example `HM-SEC-002`) and the message you got;
 - a minimal snippet or pom that reproduces it, **with any real secrets removed**;
 - your Maven version (`mvn -v`) and Java version.
 
-[Issue #17](https://github.com/abhinandanjoshii/hygieneMojo/issues/17) is an example of a good report, and open for a first contribution.
+[Issue #17](https://github.com/HygieneLabs/hygieneMojo/issues/17) is an example of a good report, and open for a first contribution.
 
 Ideas for new checks are welcome as issues too. Describe the failure pattern you want to catch and why it should break (or warn in) a build.
 
@@ -36,7 +36,7 @@ All other issues, for example those with `needs decision`, need an approach firs
 You only need JDK 17 or newer. `./mvnw` downloads the right Maven version at the first start. On Windows, use `mvnw.cmd` instead.
 
 ```bash
-git clone https://github.com/abhinandanjoshii/hygieneMojo.git
+git clone https://github.com/HygieneLabs/hygieneMojo.git
 cd hygieneMojo
 ./mvnw verify
 ```
@@ -72,7 +72,7 @@ When it finds something, it saves the input below `src/test/resources` and repea
 
 ## Pull requests
 
-[Pull request #18](https://github.com/abhinandanjoshii/hygieneMojo/pull/18) shows the format. It is only an example and stays unmerged.
+[Pull request #18](https://github.com/HygieneLabs/hygieneMojo/pull/18) shows the format. It is only an example and stays unmerged.
 
 - Branch from `main` and open a PR. Direct pushes to `main` are blocked.
 - AI tools are welcome, see [AI_POLICY.md](AI_POLICY.md).

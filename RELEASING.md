@@ -32,10 +32,17 @@ Anybody can check where a jar comes from:
 - **Proof of origin.** The workflow signs which commit and which workflow run built the jars. This works for versions after 0.7.2 that were released by the workflow:
 
   ```bash
-  gh attestation verify hygiene-maven-plugin-X.Y.Z.jar --repo abhinandanjoshii/hygieneMojo
+  gh attestation verify hygiene-maven-plugin-X.Y.Z.jar --repo HygieneLabs/hygieneMojo
   ```
 
   The proof is also a file of the GitHub release. With `--bundle hygiene-maven-plugin-X.Y.Z.intoto.jsonl`, the command uses this file instead of asking GitHub for it.
+
+  Version 0.7.3 was released before the repository moved to HygieneLabs. Its proof names the old address, and only the file has it:
+
+  ```bash
+  gh attestation verify hygiene-maven-plugin-0.7.3.jar --repo abhinandanjoshii/hygieneMojo \
+    --bundle hygiene-maven-plugin-0.7.3.intoto.jsonl
+  ```
 
 - **Reproducible build.** Versions after 0.7.2 can be built again from their tag, and the jars are the same byte for byte. Use the Java version of the [workflow](.github/workflows/release.yml). The javadoc jar is only the same with exactly the same update of Java, for example 21.0.13:
 
