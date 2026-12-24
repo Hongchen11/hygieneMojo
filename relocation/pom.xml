@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- published once, with 0.8.0: forwards from the old groupId to the new one. see RELEASING.md -->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
+         https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <groupId>io.github.abhinandanjoshii</groupId>
+    <artifactId>hygiene-maven-plugin</artifactId>
+    <version>0.8.0</version>
+    <packaging>pom</packaging>
+    <name>HygieneMojo (moved)</name>
+    <description>HygieneMojo has moved to io.github.hygienelabs:hygiene-maven-plugin.</description>
+    <url>https://github.com/HygieneLabs/hygieneMojo</url>
+    <licenses>
+        <license>
+            <name>MIT License</name>
+            <url>https://opensource.org/licenses/MIT</url>
+        </license>
+    </licenses>
+    <developers>
+        <developer>
+            <id>abhinandanjoshii</id>
+            <name>Abhinandan Joshi</name>
+            <url>https://github.com/abhinandanjoshii</url>
+        </developer>
+    </developers>
+    <scm>
+        <connection>scm:git:git://github.com/HygieneLabs/hygieneMojo.git</connection>
+        <developerConnection>scm:git:ssh://github.com/HygieneLabs/hygieneMojo.git</developerConnection>
+        <url>https://github.com/HygieneLabs/hygieneMojo</url>
+    </scm>
+    <distributionManagement>
+        <relocation>
+            <groupId>io.github.hygienelabs</groupId>
+            <message>Change the groupId of hygiene-maven-plugin to io.github.hygienelabs</message>
+        </relocation>
+    </distributionManagement>
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-gpg-plugin</artifactId>
+                <version>3.2.8</version>
+                <executions>
+                    <execution>
+                        <id>sign-artifacts</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>sign</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.sonatype.central</groupId>
+                <artifactId>central-publishing-maven-plugin</artifactId>
+                <version>0.12.0</version>
+                <extensions>true</extensions>
+                <configuration>
+                    <publishingServerId>central</publishingServerId>
+                    <autoPublish>true</autoPublish>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

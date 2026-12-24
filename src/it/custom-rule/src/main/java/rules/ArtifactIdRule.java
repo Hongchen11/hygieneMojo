@@ -1,10 +1,10 @@
 package rules;
 
-import io.github.abhinandanjoshii.hygiene.model.Finding;
-import io.github.abhinandanjoshii.hygiene.model.FindingLocation;
-import io.github.abhinandanjoshii.hygiene.model.Severity;
-import io.github.abhinandanjoshii.hygiene.model.ValidationContext;
-import io.github.abhinandanjoshii.hygiene.spi.AbstractHygieneRule;
+import io.github.hygienelabs.hygiene.model.Finding;
+import io.github.hygienelabs.hygiene.model.FindingLocation;
+import io.github.hygienelabs.hygiene.model.Severity;
+import io.github.hygienelabs.hygiene.model.ValidationContext;
+import io.github.hygienelabs.hygiene.spi.AbstractHygieneRule;
 
 import java.util.List;
 

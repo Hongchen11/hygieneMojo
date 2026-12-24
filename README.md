@@ -1,7 +1,7 @@
 # HygieneMojo
 
 [![CI](https://github.com/HygieneLabs/hygieneMojo/actions/workflows/ci.yml/badge.svg)](https://github.com/HygieneLabs/hygieneMojo/actions/workflows/ci.yml)
-[![Maven Central](https://img.shields.io/maven-central/v/io.github.abhinandanjoshii/hygiene-maven-plugin)](https://central.sonatype.com/artifact/io.github.abhinandanjoshii/hygiene-maven-plugin)
+[![Maven Central](https://img.shields.io/maven-central/v/io.github.hygienelabs/hygiene-maven-plugin)](https://central.sonatype.com/artifact/io.github.hygienelabs/hygiene-maven-plugin)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/HygieneLabs/hygieneMojo/badge)](https://scorecard.dev/viewer/?uri=github.com/HygieneLabs/hygieneMojo)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](#contributing)
@@ -33,7 +33,7 @@ Requires **Java 17+** and **Maven 3.6.3+**. Add the plugin to your `pom.xml`:
 <build>
     <plugins>
         <plugin>
-            <groupId>io.github.abhinandanjoshii</groupId>
+            <groupId>io.github.hygienelabs</groupId>
             <artifactId>hygiene-maven-plugin</artifactId>
             <version>0.7.3</version>
             <executions>
@@ -48,12 +48,14 @@ Requires **Java 17+** and **Maven 3.6.3+**. Add the plugin to your `pom.xml`:
 </build>
 ```
 
+Up to 0.7.3 the groupId was `io.github.abhinandanjoshii`. The settings, the rule IDs and `mvn hygiene:check` are still the same, only [custom rules](docs/custom-rules.md#rules-built-before-080) have to be built again.
+
 `check` binds to the `validate` phase, so it runs first in every `mvn verify`, `mvn package` or `mvn install`. To run it alone, use `mvn hygiene:check`.
 
 You can also try it on any project without touching the pom:
 
 ```bash
-mvn io.github.abhinandanjoshii:hygiene-maven-plugin:0.7.3:check
+mvn io.github.hygienelabs:hygiene-maven-plugin:0.7.3:check
 ```
 
 Example output:
