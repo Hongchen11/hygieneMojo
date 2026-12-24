@@ -15,10 +15,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [0.7.2] - 2026-12-24
 
-### Changed
-
-- A module without findings prints one line, `HygieneMojo: all checks passed`, instead of the report banner. The report-file paths are logged at debug level in that case.
-
 ### Fixed
 
 - `DependencyVersionPinningValidator` (`HM-DEP-003`) also finds `spring-boot-starter-test`, Testcontainers, REST Assured and Awaitility outside the `test` scope. H2 with the scope `runtime` is no longer reported.
