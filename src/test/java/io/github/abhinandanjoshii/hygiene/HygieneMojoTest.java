@@ -7,8 +7,10 @@ import io.github.abhinandanjoshii.hygiene.model.Severity;
 import io.github.abhinandanjoshii.hygiene.model.ValidationContext;
 import io.github.abhinandanjoshii.hygiene.spi.MarkerRule;
 import io.github.abhinandanjoshii.hygiene.validator.ValidationScope;
+import org.apache.maven.model.Plugin;
 import org.apache.maven.plugin.MojoExecutionException;
 import org.apache.maven.plugin.MojoFailureException;
+import org.apache.maven.plugin.logging.SystemStreamLog;
 import org.apache.maven.project.MavenProject;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -165,6 +167,85 @@ class HygieneMojoTest {
 
         assertThat(findings).extracting(Finding::validatorName)
                 .containsExactly("SnapshotDependencyValidator");
+    }
+
+    private List<String> captureWarnings() {
+        List<String> warnings = new ArrayList<>();
+        mojo.setLog(new SystemStreamLog() {
+            @Override
+            public void warn(CharSequence content) {
+                warnings.add(content.toString());
+            }
+        });
+        return warnings;
+    }
+
+    private static MavenProject withPlugin(MavenProject p) {
+        Plugin plugin = new Plugin();
+        plugin.setGroupId("io.github.abhinandanjoshii");
+        plugin.setArtifactId("hygiene-maven-plugin");
+        p.getBuild().addPlugin(plugin);
+        return p;
+    }
+
+    private MavenProject module(String name) throws Exception {
+        MavenProject module = withPlugin(project(root.resolve(name)));
+        module.setExecutionRoot(false);
+        return module;
+    }
+
+    @Test
+    void warnsOnceWhenTheProjectMavenStartedFromIsNotBuilt() throws Exception {
+        // mvn -pl app,lib
+        MavenProject app = module("app");
+        MavenProject lib = module("lib");
+        List<String> warnings = captureWarnings();
+
+        set("project", app);
+        mojo.warnWhenRepositoryChecksAreSkipped(List.of(app, lib), false);
+        set("project", lib);
+        mojo.warnWhenRepositoryChecksAreSkipped(List.of(app, lib), false);
+
+        assertThat(warnings).singleElement().asString()
+                .contains("repository-wide checks did not run", "not part of it", "-pl");
+    }
+
+    @Test
+    void namesTheRootWhenItDoesNotUseThePlugin() throws Exception {
+        // the root only lists the modules, the plugin is in a parent module
+        MavenProject app = module("app");
+        List<String> warnings = captureWarnings();
+
+        set("project", app);
+        mojo.warnWhenRepositoryChecksAreSkipped(List.of(project, app), false);
+
+        assertThat(warnings).singleElement().asString().contains("demo, the project Maven was started from");
+    }
+
+    @Test
+    void noWarningWhenTheRootRunsTheChecks() throws Exception {
+        MavenProject app = module("app");
+        List<String> warnings = captureWarnings();
+        withPlugin(project);
+
+        set("project", app);
+        mojo.warnWhenRepositoryChecksAreSkipped(List.of(project, app), false);
+        set("project", project);
+        mojo.warnWhenRepositoryChecksAreSkipped(List.of(project, app), false);
+
+        assertThat(warnings).isEmpty();
+    }
+
+    @Test
+    void noWarningForAGoalOnTheCommandLine() throws Exception {
+        // mvn hygiene:check runs in every project of the build, the root included
+        MavenProject app = module("app");
+        List<String> warnings = captureWarnings();
+
+        set("project", app);
+        mojo.warnWhenRepositoryChecksAreSkipped(List.of(project, app), true);
+
+        assertThat(warnings).isEmpty();
     }
 
     @Test
