@@ -23,6 +23,8 @@ Issues with the label `good first issue` or `help wanted` are free to take. Writ
 | `take` | the issue is assigned to you |
 | `untake` | you give it back, so that somebody else can take it |
 
+If you ask for an issue in your own words, a bot answers with these steps. It assigns nobody until you write `take`.
+
 Issues with `needs decision` are not ready yet, but ideas are welcome there.
 
 ## Development setup

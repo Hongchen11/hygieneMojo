@@ -591,7 +591,7 @@ mvn verify    # unit tests + integration tests + coverage
 * `mvn verify` fails when line coverage drops below 90%.
 * CodeQL (`.github/workflows/codeql.yml`) scans the Java code and the workflows. Dependabot opens weekly update PRs for Maven dependencies and GitHub Actions. The labeler sets `bug`, `enhancement` or `documentation` from the branch name and the changed files, for branches of this repository. Forks get a read-only token.
 * **Real projects** (`.github/workflows/real-projects.yml`) runs the plugin before and after a change on the projects in `.github/real-projects.txt` and shows the difference in the job summary. Started by hand, it compares `main` with the last release.
-* Small bots: `claim.yml` assigns an issue to whoever comments `take`, `welcome.yml` greets first-time contributors, `waiting.yml` reminds authors who have to answer, and `scorecard.yml` rates how well the repository is protected. None of them runs code from a pull request.
+* Small bots: `claim.yml` assigns an issue to whoever comments `take` and explains that to people who ask in a sentence, `welcome.yml` greets first-time contributors, `waiting.yml` reminds authors who have to answer, and `scorecard.yml` rates how well the repository is protected. None of them runs code from a pull request.
 * Actions are pinned to a commit, because a tag can be moved. Dependabot updates the commit and the version behind it.
 * Source and javadoc jars, GPG signing and Central publishing are in the `release` profile, so normal builds need no signing key. [RELEASING.md](RELEASING.md) describes a release.
 
