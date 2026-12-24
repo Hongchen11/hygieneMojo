@@ -3,6 +3,12 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- `HardcodedSecretValidator` (`HM-SEC-001`) finds an AWS secret access key assigned to `aws_secret_access_key`, `AWS_SECRET_ACCESS_KEY` or `secretAccessKey`. Before, it was only a high-entropy warning (`HM-SEC-002`), and nothing with `entropyDetection` off.
+
 ## [0.7.2] - 2026-12-24
 
 ### Fixed
