@@ -111,6 +111,56 @@ class PluginVersionPinningValidatorTest {
         assertThat(run(plugin("org.springframework.boot", "spring-boot-maven-plugin", null))).isEmpty();
     }
 
+    private static InputLocation versionIn(String modelId) {
+        InputSource source = new InputSource();
+        source.setModelId(modelId);
+        return new InputLocation(20, 22, source);
+    }
+
+    @Test
+    void versionInThePluginsOfTheParentPasses() {
+        Plugin fromParent = plugin("org.codehaus.mojo", "exec-maven-plugin", "3.5.0");
+        fromParent.setLocation("version", versionIn("com.example:parent:1.0"));
+        project.getBuild().addPlugin(fromParent);
+
+        assertThat(run(plugin("org.codehaus.mojo", "exec-maven-plugin", null))).isEmpty();
+    }
+
+    @Test
+    void versionMavenResolvedItselfIsStillWarning() {
+        // what maven leaves in the model after it picked the newest version, nobody wrote it down
+        project.getBuild().addPlugin(plugin("org.codehaus.mojo", "exec-maven-plugin", "3.6.0"));
+
+        assertThat(run(plugin("org.codehaus.mojo", "exec-maven-plugin", null)))
+                .extracting(Finding::severity)
+                .containsExactly(Severity.WARNING);
+    }
+
+    @Test
+    void versionInThePluginsOfTheSuperPomIsStillInfo() {
+        Plugin fromSuperPom = plugin("org.apache.maven.plugins", "maven-jar-plugin", "3.4.1");
+        fromSuperPom.setLocation("version", versionIn("org.apache.maven:maven-model-builder:3.9.11:super-pom"));
+        project.getBuild().addPlugin(fromSuperPom);
+
+        assertThat(run(plugin(null, "maven-jar-plugin", null)))
+                .extracting(Finding::severity)
+                .containsExactly(Severity.INFO);
+    }
+
+    @Test
+    void versionFromTheLifecycleBindingsIsStillInfo() {
+        // how maven 3.9 marks the versions it adds for the default lifecycle
+        InputSource bindings = new InputSource();
+        bindings.setModelId("org.apache.maven:maven-core:3.9.11:default-lifecycle-bindings");
+        Plugin fromMaven = plugin("org.apache.maven.plugins", "maven-jar-plugin", "3.4.1");
+        fromMaven.setLocation("version", new InputLocation(-1, -1, bindings));
+        project.getBuild().addPlugin(fromMaven);
+
+        assertThat(run(plugin(null, "maven-jar-plugin", null)))
+                .extracting(Finding::severity)
+                .containsExactly(Severity.INFO);
+    }
+
     @Test
     void versionManagedBySuperPomIsInfo() {
         Plugin managed = plugin("org.apache.maven.plugins", "maven-dependency-plugin", "3.7.0");

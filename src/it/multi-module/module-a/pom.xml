@@ -9,4 +9,17 @@
     <version>1.0.0-SNAPSHOT</version>
   </parent>
   <artifactId>module-a</artifactId>
+
+  <build>
+    <plugins>
+      <!-- no version here: the parent sets it in its own plugins -->
+      <plugin>
+        <groupId>@project.groupId@</groupId>
+        <artifactId>@project.artifactId@</artifactId>
+        <configuration>
+          <failOnError>false</failOnError>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
 </project>
