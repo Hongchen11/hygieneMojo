@@ -94,8 +94,9 @@ class Plan:
 
 
 def names(files):
-    """Only the file names, and nothing in them that could become a link, call somebody or break the drawing."""
-    clean = sorted({re.sub(r"[^\w.-]", "", f.rsplit("/", 1)[-1])[:60] for f in files} - {""}) or ["some files"]
+    """Only the file names, the code first, and nothing in them that could become a link, call somebody or break the drawing."""
+    ordered = sorted(files, key=lambda f: (f in IGNORED, not f.startswith("src/main/"), not f.startswith("src/"), f))
+    clean = [name for name in dict.fromkeys(re.sub(r"[^\w.-]", "", f.rsplit("/", 1)[-1])[:60] for f in ordered) if name] or ["some files"]
     return clean[0] + (f" and {len(clean) - 1} more" if len(clean) > 1 else "")
 
 
