@@ -1,7 +1,7 @@
 name: Release
 
 # by button: checks the version, publishes it to maven central after an approval, then creates the tag
-# and the github release. RELEASING.md has the steps
+# and the github release, and tells the contributors. RELEASING.md has the steps
 on:
   workflow_dispatch:
     inputs:
@@ -51,6 +51,9 @@ jobs:
     environment: maven-central
     permissions:
       contents: read
+      # both only for the proof of origin
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -65,8 +68,9 @@ jobs:
           server-username-env-var: MAVEN_CENTRAL_USERNAME
           server-password-env-var: MAVEN_CENTRAL_PASSWORD
 
+      # the maven of the wrapper has a fixed version and a checksum, so that others can build the same jars
       - name: Test
-        run: mvn -B -ntp clean verify
+        run: ./mvnw -B -ntp clean verify
 
       # only this step sees the secrets
       - name: Sign and publish
@@ -76,8 +80,35 @@ jobs:
           MAVEN_GPG_KEY: ${{ secrets.MAVEN_GPG_KEY }}
           MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
         run: >
-          mvn -B -ntp -P release clean deploy -DskipTests -Dinvoker.skip=true
+          ./mvnw -B -ntp -P release clean deploy -DskipTests -Dinvoker.skip=true
           -Dgpg.signer=bc -DwaitUntil=published -DwaitMaxTime=3600
+
+      # says which commit and workflow built the jars. the version is already published here,
+      # so a problem must not stop the github release
+      - name: Sign the proof of origin
+        id: proof
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        continue-on-error: true
+        with:
+          subject-path: target/*.jar
+
+      - name: Collect the files for the github release
+        continue-on-error: true
+        env:
+          PROOF: ${{ steps.proof.outputs.bundle-path }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          mkdir target/release
+          cp target/*.jar target/*.jar.asc target/release
+          if [ -n "$PROOF" ]; then
+            cp "$PROOF" "target/release/hygiene-maven-plugin-$VERSION.intoto.jsonl"
+          fi
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        continue-on-error: true
+        with:
+          name: release
+          path: target/release
 
   github-release:
     name: GitHub release
@@ -89,7 +120,18 @@ jobs:
     permissions:
       contents: write
     steps:
+      # the last step pushes the tag, so git has to stay signed in
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: true
+
+      # the release is also fine without them, everything is on maven central
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.publish.result == 'success'
+        continue-on-error: true
+        with:
+          name: release
+          path: ${{ runner.temp }}/files
 
       - name: Create the tag and the release
         env:
@@ -108,6 +150,47 @@ jobs:
           if gh release view "$TAG" > /dev/null 2>&1; then
             echo "$TAG already has a release"
           else
+            shopt -s nullglob
+            files=("$RUNNER_TEMP"/files/*)
             # github adds the merged pull requests and the new contributors below the changelog
-            gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md" --generate-notes
+            gh release create "$TAG" "${files[@]}" --verify-tag --title "$TAG" \
+              --notes-file "$RUNNER_TEMP/notes.md" --generate-notes
           fi
+
+  thanks:
+    name: Tell contributors
+    needs: github-release
+    if: ${{ !cancelled() && needs.github-release.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    env:
+      APP: ${{ vars.MOJO_CLIENT_ID }}
+    steps:
+      # with the tag from the job before
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Sign in as console-mojoAdmin
+        id: app
+        if: env.APP != ''
+        continue-on-error: true
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.MOJO_CLIENT_ID }}
+          private-key: ${{ secrets.MOJO_PRIVATE_KEY }}
+          permission-issues: write
+          permission-pull-requests: write
+
+      - name: Tell them that their work is released
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          BOT_TOKEN: ${{ steps.app.outputs.token }}
+          TAG: ${{ github.event_name == 'push' && github.ref_name || format('v{0}', inputs.version) }}
+        run: python3 .github/scripts/release-thanks.py "${TAG#v}"

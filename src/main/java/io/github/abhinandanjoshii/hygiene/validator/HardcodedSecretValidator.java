@@ -28,7 +28,8 @@ public final class HardcodedSecretValidator implements HygieneValidator {
     private static final Set<String> DEFAULT_SCANNED_EXTENSIONS = Set.of(
             ".java", ".kt", ".kts", ".xml", ".yml", ".yaml", ".properties",
             ".json", ".env", ".config", ".conf", ".ini", ".gradle", ".sh",
-            ".tf", ".tfvars", ".toml", ".py", ".js", ".ts", ".go"
+            ".tf", ".tfvars", ".toml", ".py", ".js", ".ts", ".go",
+            ".tsx", ".jsx", ".mjs", ".cjs", ".vue", ".groovy", ".ps1"
     );
 
     // .env.example and the like are committed on purpose
@@ -54,7 +55,8 @@ public final class HardcodedSecretValidator implements HygieneValidator {
 
         String name = ValidatorFileUtils.fileName(path);
         if (name.startsWith(".env.")) return !ValidatorFileUtils.hasExtension(name, ENV_TEMPLATES);
-        return name.equals(".npmrc") || isDockerfile(name) || ValidatorFileUtils.hasExtension(name,
+        return name.equals(".npmrc") || isDockerfile(name) || name.equals("Jenkinsfile")
+                || ValidatorFileUtils.hasExtension(name,
                 HygieneConfiguration.merge(DEFAULT_SCANNED_EXTENSIONS, cfg.getAdditionalScannedExtensions()));
     }
 
@@ -101,7 +103,8 @@ public final class HardcodedSecretValidator implements HygieneValidator {
     // lockfiles are full of hashes, and scripts for the browser of embedded data
     private static boolean hasReadableValues(String name) {
         return !name.endsWith("-lock.json") && !name.equals("npm-shrinkwrap.json")
-                && !name.endsWith(".js") && !name.endsWith(".ts");
+                && !ValidatorFileUtils.hasExtension(name, ValidatorFileUtils.SCRIPT_EXTENSIONS)
+                && !name.endsWith(".vue");
     }
 
     private static boolean canHoldRandomSecret(String fileName, String line) {

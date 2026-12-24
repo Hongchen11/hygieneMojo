@@ -78,7 +78,7 @@ Add the plugin to your `pom.xml`:
         <plugin>
             <groupId>io.github.abhinandanjoshii</groupId>
             <artifactId>hygiene-maven-plugin</artifactId>
-            <version>0.7.2</version>
+            <version>0.7.3</version>
             <executions>
                 <execution>
                     <goals>
@@ -100,7 +100,7 @@ mvn hygiene:check
 Or try it on any project without touching the pom:
 
 ```bash
-mvn io.github.abhinandanjoshii:hygiene-maven-plugin:0.7.2:check
+mvn io.github.abhinandanjoshii:hygiene-maven-plugin:0.7.3:check
 ```
 
 Example output for a repository with an MCP configuration and an `AGENTS.md`:
@@ -200,7 +200,7 @@ A few things worth knowing:
 - **Symbolic links are not followed.** Git stores only the link. A file behind it is checked where it really is, if that is part of the project.
 - **Test code is treated differently.** `src/test` is skipped by the secret, sensitive-file, console-output and TODO checks, because fixtures legitimately contain fake credentials, test certificates and debug output. The secret check also skips the test files of JavaScript, Go and Python (`*.test.ts`, `__tests__`, `*_test.go`, `test_*.py`).
 - **Secret detection has two passes.** Regex patterns catch known credential shapes and fail the build. Values that slip past the regexes are checked for Shannon entropy and reported as WARNING, because entropy is probabilistic. Values that are placeholders (`${DB_PASS}`, `changeme`, `System.getenv(...)`), comments, character-set constants, npm lockfiles, checksums and pinned commits or image digests are ignored.
-- **In code, only string literals count as secrets.** `password = request.getParameter("p")` is fine, `password = "hunter2"` is not. A literal that only names a setting, such as `PASSWORD = "db.password"`, is ignored too. Config files, shell scripts, Dockerfiles and `.mvn` are checked for any value. In minified and bundled scripts only provider tokens are recognized. In JSON files and scripts, a word with a capital at the start is taken for a label, such as `"password": "Passwort"` in a translation file.
+- **In code, only string literals count as secrets.** `password = request.getParameter("p")` is fine, `password = "hunter2"` is not. A literal that only names a setting, such as `PASSWORD = "db.password"`, is ignored too. PowerShell scripts and Jenkinsfiles count as code. Config files, shell scripts, Dockerfiles and `.mvn` are checked for any value. In minified and bundled scripts only provider tokens are recognized. In JSON files and scripts, a word with a capital at the start is taken for a label, such as `"password": "Passwort"` in a translation file.
 - **Git decides what is ignored.** A `.env` that is already committed is reported even when `.gitignore` lists it, because `.gitignore` has no effect on tracked files. Without git, the root `.gitignore` is read directly.
 - **Duplicate and plugin-version checks read your actual `pom.xml`.** Maven's effective model already hides both problems, so these checks look at what you wrote.
 
@@ -314,6 +314,7 @@ mvn hygiene:check -Dhygiene.checkVulnerabilities=true
 
 - This sends the coordinates and versions of your dependencies to [OSV.dev](https://osv.dev). Modules of the current build are left out. If you have other internal artifacts whose names are confidential, leave the check off or point `osvApiUrl` at a mirror.
 - Critical and high vulnerabilities and malicious packages are ERROR, everything else is WARNING.
+- The rating is the database's own word when it gives one. Otherwise it comes from the score of the CVSS 3.x vector. A vulnerability with neither, or with only a CVSS 4 vector, is UNKNOWN and a WARNING.
 - If OSV can't be reached, or Maven runs with `-o`, you get one INFO finding and the build continues.
 
 ### SBOM
@@ -464,7 +465,7 @@ public class ArtifactIdRule extends AbstractHygieneRule {
 <plugin>
     <groupId>io.github.abhinandanjoshii</groupId>
     <artifactId>hygiene-maven-plugin</artifactId>
-    <version>0.7.2</version>
+    <version>0.7.3</version>
     <dependencies>
         <dependency>
             <groupId>com.acme</groupId>
@@ -556,6 +557,8 @@ To start, pick a [free issue](https://github.com/abhinandanjoshii/hygieneMojo/is
 ## Security
 
 If you find a security problem in HygieneMojo itself, please **do not open a public issue**. Report it privately, as described in [SECURITY.md](SECURITY.md), through [GitHub's vulnerability reporting](https://github.com/abhinandanjoshii/hygieneMojo/security/advisories/new) (**Security → Report a vulnerability**).
+
+Releases after 0.7.2 can be [checked](RELEASING.md#check-a-release): the build is reproducible, and the release workflow signs which commit the jars come from.
 
 If HygieneMojo flags a real credential in your repository, rotate that credential. Deleting the line is not enough, because the secret stays in git history.
 

@@ -23,29 +23,43 @@ Issues with the label `good first issue` or `help wanted` are free to take. Writ
 | `take` | the issue is assigned to you |
 | `untake` | you give it back, so that somebody else can take it |
 
-If you ask for an issue in your own words, a bot answers with these steps. It assigns nobody until you write `take`.
+If you ask for an issue in your own words, our helper bot answers with these steps. It assigns nobody until you write `take`.
+
+You can have three open issues at a time, so that others find something too. An issue counts until it is closed, which happens when your pull request is merged, or until you give it back.
+
+If there is no pull request and no news for two weeks, the helper bot asks whether you are still working on it. A short answer is enough. Without one, the issue becomes free again a week later.
 
 Issues with `needs decision` are not ready yet, but ideas are welcome there.
 
 ## Development setup
 
-You need JDK 17 or newer and Maven 3.9 or newer. (Projects that use the plugin only need Maven 3.6.3.)
+You only need JDK 17 or newer. `./mvnw` downloads the right Maven version at the first start. On Windows, use `mvnw.cmd` instead.
 
 ```bash
 git clone https://github.com/abhinandanjoshii/hygieneMojo.git
 cd hygieneMojo
-mvn verify
+./mvnw verify
 ```
 
-`mvn verify` runs the unit tests, the integration tests in `src/it` (real Maven builds of fixture projects), and writes a coverage report to `target/site/jacoco/index.html`.
+`./mvnw verify` runs the unit tests, the integration tests in `src/it` (real Maven builds of fixture projects), and writes a coverage report to `target/site/jacoco/index.html`.
 
 To try your local build on another project, use the version from `pom.xml`:
 
 ```bash
-mvn install -DskipTests
+./mvnw install -DskipTests
 cd ../some-other-project
-mvn io.github.abhinandanjoshii:hygiene-maven-plugin:0.7.2:check
+mvn io.github.abhinandanjoshii:hygiene-maven-plugin:0.7.3:check
 ```
+
+### Fuzzing
+
+The code that reads files of other people also gets random input, with [Jazzer](https://github.com/CodeIntelligenceTesting/jazzer). The workflow **Fuzzing** does this on `main`, so you only need it when you change a parser or one of the tests in `src/fuzz`. Jazzer searches with one test at a time:
+
+```bash
+JAZZER_FUZZ=1 ./mvnw -P fuzz test -Dtest='ScannerFuzzTest#readsAnyGitignore'
+```
+
+When it finds something, it saves the input below `src/test/resources` and repeats it in each run without `JAZZER_FUZZ`. Fix the problem, write a normal unit test for it, and delete the saved input.
 
 ## Adding a validator
 
@@ -63,22 +77,28 @@ mvn io.github.abhinandanjoshii:hygiene-maven-plugin:0.7.2:check
 - Branch from `main` and open a PR. Direct pushes to `main` are blocked.
 - AI tools are welcome, see [AI_POLICY.md](AI_POLICY.md).
 - Keep PRs focused on one change, and include tests for any behaviour change.
-- `mvn verify` must pass. It also fails when line coverage drops below 90%.
+- You can have three open pull requests at a time, drafts included. GitHub accepts the next one when one of them is merged or closed.
+- `./mvnw verify` must pass. It also fails on compiler warnings and when line coverage drops below 90%.
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org) (`feat:`, `fix:`, `docs:`, `test:`...).
-- Add a line to the `Unreleased` section of [CHANGELOG.md](CHANGELOG.md) for user-facing changes.
+- For user-facing changes, add a small file to [changelog.d](changelog.d/README.md), for example `123.fixed.md`. Don't edit CHANGELOG.md, otherwise pull requests conflict with each other.
 - Only comment where the reason isn't obvious from the code.
 
 ## Checks on a pull request
 
-CI runs on every pull request, whatever branch it targets. All of these have to pass:
+CI runs on every pull request, whatever branch it targets. The helper bot also keeps one comment on your pull request that says what happens next, for example how to solve a conflict or how to run a failed check on your machine. When it says "Our turn", there is nothing to do for you.
+
+All of these have to pass:
 
 | Check | What it does | Run it locally |
 |-------|--------------|----------------|
-| Build | unit tests, integration builds and the coverage minimum on JDK 17, 21 and 25, and on Windows | `mvn verify` |
-| Integration builds | the plugin works on Maven 3.6.3, the oldest supported version | `mvn verify -Dinvoker.mavenHome=<path to Maven 3.6.3>` |
-| Self-check | runs the plugin you changed against this repository | `mvn install`, then the `check` goal as above |
-| Release build | builds the source and javadoc jars, so broken javadoc fails here and not during a release | `mvn -P release package` |
+| Build | unit tests, integration builds and the coverage minimum on JDK 17, 21 and 25, and on Windows | `./mvnw verify` |
+| Integration builds | the plugin works on Maven 3.6.3, the oldest supported version | `./mvnw verify -Dinvoker.mavenHome=<path to Maven 3.6.3>` |
+| Self-check | runs the plugin you changed against this repository | `./mvnw install`, then the `check` goal as above |
+| Release build | builds the source and javadoc jars twice, so broken javadoc or a build that isn't reproducible fails here and not during a release | `./mvnw -P release package` |
+| Fuzz tests | the tests in `src/fuzz` still work, each one runs only once | `./mvnw -P fuzz test` |
 | Commit messages | every commit follows Conventional Commits | `git log --oneline` |
+| Changelog | the entry is in `changelog.d` and has the right name | `python3 .github/scripts/changelog.py check` |
+| Workflows | the files in `.github/workflows` have no known security mistakes | `uvx zizmor --offline .github` |
 | Dependency review | the PR adds no dependency with a known high or critical vulnerability | |
 
 CodeQL also scans the code and the workflows for security problems.
