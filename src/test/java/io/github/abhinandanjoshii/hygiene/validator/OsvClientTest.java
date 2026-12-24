@@ -132,6 +132,25 @@ class OsvClientTest {
     }
 
     @Test
+    void stopsWaitingWhenTheTimeForTheWholeCheckIsUsedUp() throws Exception {
+        StringBuilder found = new StringBuilder();
+        for (int i = 1; i <= 40; i++) {
+            found.append(i == 1 ? "" : ",").append("{\"id\":\"GHSA-").append(i).append("\"}");
+            osv.vulns.put("GHSA-" + i, "{\"id\":\"GHSA-" + i + "\",\"database_specific\":{\"severity\":\"HIGH\"}}");
+        }
+        osv.batchResponses.add("{\"results\":[{\"vulns\":[" + found + "]}]}");
+        for (int i = 0; i < 200; i++) {
+            osv.lookupStatuses.add(503);
+        }
+        osv.retryAfter = "30";
+
+        assertThat(client().query(List.of(TEXT)).get(TEXT)).hasSize(40)
+                .extracting(OsvClient.Vuln::severity).containsOnly(OsvClient.NOT_LOADED);
+        assertThat(waits.stream().reduce(Duration.ZERO, Duration::plus)).isEqualTo(OsvClient.TOTAL_WAIT);
+        assertThat(osv.lookups).hasSize(42);
+    }
+
+    @Test
     void readsRetryAfterAsSecondsOrADate() {
         Instant now = Instant.parse("2026-01-01T00:00:00Z");
         assertThat(OsvClient.retryAfter("7", now)).isEqualTo(Duration.ofSeconds(7));
