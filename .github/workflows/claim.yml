@@ -125,7 +125,7 @@ jobs:
           if [ "$others" = true ]; then
             reply "${hello}Somebody is already working on this issue. The [free ones]($list) have nobody assigned."
           elif [ "$free" != true ]; then
-            reply "${hello}This issue isn't free to take yet, a maintainer has to decide something first. Ideas and comments are welcome. The [free ones]($list) are labelled \`good first issue\` or \`help wanted\`."
+            reply "${hello}\`take\` doesn't work on this issue yet. If you would like to work on it, describe in a comment how you would solve it. Once a maintainer has approved the approach, the issue is assigned to you and you can start. The [free ones]($list) are labelled \`good first issue\` or \`help wanted\`, you can take those right away."
           elif [ "$taken" -ge "$LIMIT" ] && [[ ! $ROLE =~ $maintainer ]]; then
             reply "${hello}You already have [$taken open issues]($theirs), and $LIMIT at a time is the limit, so that others find something too. As soon as you have fewer than $LIMIT, write \`take\` here again. An issue counts until it is closed, or until you give it back with \`untake\`."
           elif [ "$wish" = ask ]; then
