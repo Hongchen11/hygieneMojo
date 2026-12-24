@@ -587,7 +587,7 @@ Every parameter has a `hygiene.*` property, so it can be set in the pom or on th
 # Build and Release
 
 * Java 17 baseline (`maven.compiler.release=17`), Maven 3.6.3+ to use the plugin. The Maven wrapper (`mvnw`) has the Maven version that builds it, with a checksum.
-* CI (`.github/workflows/ci.yml`) runs on every pull request and on `main`. It runs `mvn clean verify` on JDK 17, 21 and 25, and on Windows, the integration builds with Maven 3.6.3, the self-check with license validation, an informational vulnerability check, a release build without signing that has to give the same jars twice, a commit message check and a dependency review. The SARIF report goes to Code Scanning. `CI passed` sums up all jobs, so it is the only one the branch ruleset needs to require.
+* CI (`.github/workflows/ci.yml`) runs on every pull request and on `main`. It runs `mvn clean verify` on JDK 17, 21 and 25, and on Windows, the integration builds with Maven 3.6.3, the self-check with license validation, an informational vulnerability check, a release build without signing that has to give the same jars twice, a commit message check, a check of the changelog entry and a dependency review. The SARIF report goes to Code Scanning. `CI passed` sums up all jobs, so it is the only one the branch ruleset needs to require.
 * `mvn verify` fails when line coverage drops below 90%.
 * CodeQL (`.github/workflows/codeql.yml`) scans the Java code and the workflows. Dependabot opens weekly update PRs for Maven dependencies and GitHub Actions. The labeler sets `bug`, `enhancement` or `documentation` from the branch name and the changed files, for branches of this repository. Forks get a read-only token.
 * **Real projects** (`.github/workflows/real-projects.yml`) runs the plugin before and after a change on the projects in `.github/real-projects.txt` and shows the difference in the job summary. Started by hand, it compares `main` with the last release.
@@ -606,6 +606,7 @@ hygieneMojo
 │   ├── ISSUE_TEMPLATE
 │   ├── scripts
 │   └── workflows
+├── changelog.d
 ├── src
 │   ├── main/java/io/github/abhinandanjoshii/hygiene
 │   │   ├── model

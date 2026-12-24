@@ -14,7 +14,7 @@ flowchart TD
 
 ## Make a release
 
-1. Open a pull request that sets the new version in `pom.xml`, [README.md](README.md), [CONTRIBUTING.md](CONTRIBUTING.md) and the issue forms, and replaces `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md) with `## [X.Y.Z] - <date>`. Set `project.build.outputTimestamp` in `pom.xml` to the same date. Merge it.
+1. Open a pull request that sets the new version in `pom.xml`, [README.md](README.md), [CONTRIBUTING.md](CONTRIBUTING.md) and the issue forms. Run `python3 .github/scripts/changelog.py release X.Y.Z`, which moves the entries from [changelog.d](changelog.d/README.md) to [CHANGELOG.md](CHANGELOG.md). Set `project.build.outputTimestamp` in `pom.xml` to the date it wrote there. Merge it.
 2. Optional: start the workflow **Real projects** on `main`. It compares the findings with the last release.
 3. When CI on `main` is green, open **Actions → Release → Run workflow** and enter the version.
 4. Approve the job **Publish to Maven Central**. This can't be undone, a published version can't be changed or deleted.

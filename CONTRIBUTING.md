@@ -67,7 +67,7 @@ mvn io.github.abhinandanjoshii:hygiene-maven-plugin:0.7.3:check
 - Keep PRs focused on one change, and include tests for any behaviour change.
 - `./mvnw verify` must pass. It also fails when line coverage drops below 90%.
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org) (`feat:`, `fix:`, `docs:`, `test:`...).
-- Add a line to the `Unreleased` section of [CHANGELOG.md](CHANGELOG.md) for user-facing changes.
+- For user-facing changes, add a small file to [changelog.d](changelog.d/README.md), for example `123.fixed.md`. Don't edit CHANGELOG.md, otherwise pull requests conflict with each other.
 - Only comment where the reason isn't obvious from the code.
 
 ## Checks on a pull request
@@ -81,6 +81,7 @@ CI runs on every pull request, whatever branch it targets. All of these have to 
 | Self-check | runs the plugin you changed against this repository | `./mvnw install`, then the `check` goal as above |
 | Release build | builds the source and javadoc jars twice, so broken javadoc or a build that isn't reproducible fails here and not during a release | `./mvnw -P release package` |
 | Commit messages | every commit follows Conventional Commits | `git log --oneline` |
+| Changelog | the entry is in `changelog.d` and has the right name | `python3 .github/scripts/changelog.py check` |
 | Dependency review | the PR adds no dependency with a known high or critical vulnerability | |
 
 CodeQL also scans the code and the workflows for security problems.
