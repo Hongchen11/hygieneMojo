@@ -1,16 +1,22 @@
 name: Pull requests
 
-# labels pull requests and greets people who open their first one here. a workflow that a fork starts may not
+# labels pull requests, and Mojo tells contributors what happens next. a workflow that a fork starts may not
 # write anything, and github blocks pull_request_target. CI starts for each pull request, also when it still
 # waits for an approval, and that starts this workflow with the rights and the code of main.
+# it also starts on main after a merge, that is when other pull requests get conflicts.
 # the schedule is for what got lost, github often starts it hours late or not at all
 on:
   workflow_run:
     workflows: [ CI ]
-    types: [ requested ]
+    types: [ requested, completed ]
   schedule:
     - cron: '7,37 * * * *'
   workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Only print what Mojo would write
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -47,38 +53,37 @@ jobs:
             gh api "repos/$REPO/issues/$number/labels" -f "labels[]=$label" --silent < /dev/null
           done
 
-  welcome:
-    name: Welcome
+  mojo:
+    name: Mojo
     if: ${{ !github.event.repository.fork }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      actions: read
+      checks: read
+      contents: read
+      issues: read
       pull-requests: write
+      statuses: read
+    env:
+      APP: ${{ vars.MOJO_CLIENT_ID }}
     steps:
-      - name: Greet first-time contributors
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # without the app everything works too, only the name above the comments is github-actions then
+      - name: Sign in as Mojo
+        id: app
+        if: env.APP != ''
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.MOJO_CLIENT_ID }}
+          private-key: ${{ secrets.MOJO_PRIVATE_KEY }}
+          permission-pull-requests: write
+      - name: Tell contributors what happens next
         env:
+          GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-        run: |
-          files="https://github.com/$REPO/blob/HEAD"
-          export since
-          since=$(date -u -d '1 day ago' +%Y-%m-%dT%H:%M:%SZ)
-
-          gh api "repos/$REPO/pulls?state=open&sort=created&direction=desc&per_page=50" --jq '
-            .[] | select(.created_at > env.since and .user.type == "User")
-            | select(.author_association | IN("FIRST_TIMER", "FIRST_TIME_CONTRIBUTOR", "NONE"))
-            | [ .number, .user.login, ((.body // "") | contains("## What and why") and contains("## Testing")) ] | @tsv' |
-          while IFS=$'\t' read -r number login formatted; do
-            [ "$(gh pr list -R "$REPO" --author "$login" --state all --json number --jq length)" = 1 ] || continue
-
-            # nothing to add when we greeted already or a maintainer was faster
-            answered=$( { gh api "repos/$REPO/issues/$number/comments"; gh api "repos/$REPO/pulls/$number/reviews"; } |
-              jq -s 'add | any(.user.login == "github-actions[bot]" or (.author_association | IN("OWNER", "MEMBER", "COLLABORATOR")))')
-            [ "$answered" = true ] && continue
-
-            text="Thank you for your first pull request here! A maintainer has to start the checks for new contributors, so they can take a while to appear. If one of them fails, [CONTRIBUTING.md]($files/CONTRIBUTING.md#checks-on-a-pull-request) shows how to run it on your machine."
-            if [ "$formatted" != true ]; then
-              text+=$'\n\n'"One small thing: please use the headings of [our template]($files/.github/PULL_REQUEST_TEMPLATE.md) in the description. It makes the review faster."
-            fi
-            gh api "repos/$REPO/issues/$number/comments" -f body="$text" --silent
-          done
+          MOJO_TOKEN: ${{ steps.app.outputs.token }}
+          DRY_RUN: ${{ inputs.dry-run || '' }}
+        run: python3 .github/scripts/mojo.py ${DRY_RUN:+--dry-run}

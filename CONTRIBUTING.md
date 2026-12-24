@@ -85,7 +85,9 @@ When it finds something, it saves the input below `src/test/resources` and repea
 
 ## Checks on a pull request
 
-CI runs on every pull request, whatever branch it targets. All of these have to pass:
+CI runs on every pull request, whatever branch it targets. Mojo, our helper bot, keeps one comment on your pull request that says what happens next, for example how to solve a conflict or how to run a failed check on your machine. When it says "Our turn", there is nothing to do for you.
+
+All of these have to pass:
 
 | Check | What it does | Run it locally |
 |-------|--------------|----------------|
