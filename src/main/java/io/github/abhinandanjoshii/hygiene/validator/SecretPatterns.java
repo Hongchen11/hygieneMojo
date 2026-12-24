@@ -64,6 +64,8 @@ final class SecretPatterns {
     private static final Pattern LABEL = Pattern.compile("[A-Z][a-z]+");
     // the tokens of a parser have names such as "string.escape", one that gives access has digits
     private static final Pattern WORDS = Pattern.compile("[A-Za-z]+([._-][A-Za-z]+)*");
+    // a version in package.json or a lockfile: "parse-passwd": "^1.0.0"
+    private static final Pattern VERSION = Pattern.compile("[\\^~<>=v]*\\d+(\\.[\\dx*]+)+([-+][\\w.]*)?");
     private static final Pattern EXPRESSION_TAIL = Pattern.compile("[^\\w.-].*$");
     private static final Pattern WORD_BOUNDARY = Pattern.compile("[._-]+|(?<=[a-z0-9])(?=[A-Z])");
     private static final Pattern WORD = Pattern.compile("[A-Za-z]+[0-9]?");
@@ -82,13 +84,16 @@ final class SecretPatterns {
         }
     }
 
-    private record Credential(String label, Pattern assignment, Pattern beforeLiteral,
-                              Pattern value, Pattern insideLiteral) {
+    private record Credential(String label, Pattern assignment, Pattern quotedKey, Pattern quotedValue,
+                              Pattern beforeLiteral, Pattern value, Pattern insideLiteral) {
 
         Credential(String label, String keys, int minLength) {
             this(label,
-                    // password=x, password: "x", and in json "password": "x"
-                    Pattern.compile("(?i)(" + keys + ")['\"]?\\s*[:=]\\s*['\"]?((?![<`])[^\\s'\"${}]{" + minLength + ",})"),
+                    // password=x, password: "x"
+                    Pattern.compile("(?i)(" + keys + ")\\s*[:=]\\s*['\"]?((?![<`])[^\\s'\"${}]{" + minLength + ",})"),
+                    // in json "password": "x", the whole value. only before a colon, [ "$TOKEN" = "x" ] is a comparison
+                    Pattern.compile("(?i)(" + keys + ")['\"]\\s*:\\s*(['\"])([^'\"]*)\\2"),
+                    Pattern.compile("(?![<`])[^\\s'\"${}]{" + minLength + ",}"),
                     // the code in front of the literal in: String password = "x", or in go: password := "x"
                     Pattern.compile("(?i)(" + keys + ")\\s*(:=|[:=])$"),
                     Pattern.compile("^[^\\s'\"${}]{" + minLength + ",}"),
@@ -144,8 +149,21 @@ final class SecretPatterns {
             while (matcher.find()) {
                 if (!isPlaceholder(matcher.group(2)) && !isContinued(line, matcher.end(2))) return c.label();
             }
+            Matcher quoted = c.quotedKey().matcher(line);
+            while (quoted.find()) {
+                if (isQuotedSecret(c, quoted.group(3))) return c.label();
+            }
         }
         return null;
+    }
+
+    // "password": "Password" and "changePassword": "Change Password" are labels, "^1.0.0" is a version
+    private static boolean isQuotedSecret(Credential credential, String value) {
+        return credential.quotedValue().matcher(value).matches()
+                && !isPlaceholder(value)
+                && !looksLikeName(value)
+                && !LABEL.matcher(value).matches()
+                && !VERSION.matcher(value).matches();
     }
 
     // in code only a string literal can be a hardcoded secret, password = request.getParameter("x") is not one
