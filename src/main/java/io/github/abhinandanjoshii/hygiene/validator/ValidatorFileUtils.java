@@ -19,13 +19,32 @@ public final class ValidatorFileUtils {
             ".mvn",
             "node_modules"
     );
+    private static final String BUILD_DIRECTORY = "target";
     static final Set<String> SCRIPT_EXTENSIONS = Set.of(".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx");
     private static final int MAX_SCRIPT_LINE = 500;
 
     private ValidatorFileUtils() {}
 
     static boolean shouldSkipDirectory(File dir, ValidationContext context) {
-        return shouldSkipDirectory(dir.getName(), context.getConfiguration().getAdditionalSkipDirectories());
+        List<String> additional = context.getConfiguration().getAdditionalSkipDirectories();
+        if (dir.getName().equals(BUILD_DIRECTORY)
+                && isPackageNamedTarget(context.getProjectRoot(), relativePath(context.getProjectRoot(), dir))) {
+            return additional != null && additional.contains(BUILD_DIRECTORY);
+        }
+        return shouldSkipDirectory(dir.getName(), additional);
+    }
+
+    // com/acme/target is a package. the build folder of a module has the pom next to it and is never inside src
+    static boolean isPackageNamedTarget(File root, String relativeDir) {
+        String[] parts = relativeDir.split("/");
+        if (parts.length < 2 || !parts[parts.length - 1].equals(BUILD_DIRECTORY)) return false;
+
+        boolean inSources = false;
+        for (int i = 0; i < parts.length - 1; i++) {
+            if (parts[i].equals("src")) inSources = true;
+        }
+        String parent = relativeDir.substring(0, relativeDir.length() - BUILD_DIRECTORY.length() - 1);
+        return inSources && !new File(new File(root, parent), "pom.xml").isFile();
     }
 
     public static boolean shouldSkipDirectory(String dirName, List<String> additionalSkips) {
