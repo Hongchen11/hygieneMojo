@@ -6,7 +6,6 @@ import io.github.abhinandanjoshii.hygiene.model.HygieneConfiguration;
 import io.github.abhinandanjoshii.hygiene.model.Severity;
 import io.github.abhinandanjoshii.hygiene.model.ValidationContext;
 
-import java.io.File;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -55,7 +54,7 @@ public final class HiddenCharacterValidator implements HygieneValidator {
     }
 
     private void scanFile(ValidationContext context, String path, boolean strict, List<Finding> findings) {
-        List<String> lines = ValidatorFileUtils.readLinesSilently(new File(context.getProjectRoot(), path));
+        List<String> lines = RepositoryFiles.readLines(context, path);
         for (int i = 0; i < lines.size(); i++) {
             String line = lines.get(i);
             // a byte order mark is normal at the very start

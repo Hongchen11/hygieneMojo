@@ -63,7 +63,7 @@ Add the plugin to your `pom.xml`:
         <plugin>
             <groupId>io.github.abhinandanjoshii</groupId>
             <artifactId>hygiene-maven-plugin</artifactId>
-            <version>0.7.0</version>
+            <version>0.7.1</version>
             <executions>
                 <execution>
                     <goals>
@@ -85,7 +85,7 @@ mvn hygiene:check
 Or try it on any project without touching the pom:
 
 ```bash
-mvn io.github.abhinandanjoshii:hygiene-maven-plugin:0.7.0:check
+mvn io.github.abhinandanjoshii:hygiene-maven-plugin:0.7.1:check
 ```
 
 Example output:
@@ -167,9 +167,10 @@ A few things worth knowing:
 
 - **Secrets are never printed.** Findings report the file and line only.
 - **Files that git ignores are not scanned for secrets.** They can't leak through the repository. A `.env` that is ignored correctly is fine.
+- **Symbolic links are not followed.** Git stores only the link. A file behind it is checked where it really is, if that is part of the project.
 - **Test code is treated differently.** `src/test` is skipped by the secret, sensitive-file, console-output and TODO checks, because fixtures legitimately contain fake credentials, test certificates and debug output. The secret check also skips the test files of JavaScript, Go and Python (`*.test.ts`, `__tests__`, `*_test.go`, `test_*.py`).
 - **Secret detection has two passes.** Regex patterns catch known credential shapes and fail the build. Values that slip past the regexes are checked for Shannon entropy and reported as WARNING, because entropy is probabilistic. Values that are placeholders (`${DB_PASS}`, `changeme`, `System.getenv(...)`), comments, character-set constants, npm lockfiles, checksums and pinned commits or image digests are ignored.
-- **In code, only string literals count as secrets.** `password = request.getParameter("p")` is fine, `password = "hunter2"` is not. A literal that only names a setting, such as `PASSWORD = "db.password"`, is ignored too. Config files, shell scripts, Dockerfiles and `.mvn` are checked for any value. In minified and bundled scripts only provider tokens are recognized.
+- **In code, only string literals count as secrets.** `password = request.getParameter("p")` is fine, `password = "hunter2"` is not. A literal that only names a setting, such as `PASSWORD = "db.password"`, is ignored too. Config files, shell scripts, Dockerfiles and `.mvn` are checked for any value. In minified and bundled scripts only provider tokens are recognized. In JSON files and scripts, a word with a capital at the start is taken for a label, such as `"password": "Passwort"` in a translation file.
 - **Git decides what is ignored.** A `.env` that is already committed is reported even when `.gitignore` lists it, because `.gitignore` has no effect on tracked files. Without git, the root `.gitignore` is read directly.
 - **Duplicate and plugin-version checks read your actual `pom.xml`.** Maven's effective model already hides both problems, so these checks look at what you wrote.
 
@@ -444,7 +445,7 @@ public class ArtifactIdRule extends AbstractHygieneRule {
 <plugin>
     <groupId>io.github.abhinandanjoshii</groupId>
     <artifactId>hygiene-maven-plugin</artifactId>
-    <version>0.7.0</version>
+    <version>0.7.1</version>
     <dependencies>
         <dependency>
             <groupId>com.acme</groupId>

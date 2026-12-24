@@ -4,12 +4,14 @@ import io.github.abhinandanjoshii.hygiene.model.HygieneConfiguration;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
 
 import static io.github.abhinandanjoshii.hygiene.TestProjects.context;
+import static io.github.abhinandanjoshii.hygiene.TestProjects.link;
 import static io.github.abhinandanjoshii.hygiene.TestProjects.write;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -32,6 +34,23 @@ class ValidatorFileUtilsTest {
         cfg.setAdditionalSkipDirectories(List.of("vendor"));
 
         assertThat(ValidatorFileUtils.shouldSkipDirectory(root.resolve("vendor").toFile(), context(root, cfg))).isTrue();
+    }
+
+    @Test
+    void linksAreLeftOutOfADirectory() throws Exception {
+        write(root, "src/a.txt", "x");
+        write(root, "b.txt", "x");
+        link(root.resolve("link.txt"), root.resolve("b.txt"));
+        link(root.resolve("link"), root.resolve("src"));
+
+        assertThat(ValidatorFileUtils.listWithoutLinks(root.toFile()))
+                .extracting(File::getName).containsExactlyInAnyOrder("src", "b.txt");
+        assertThat(ValidatorFileUtils.listWithoutLinks(root.resolve("nope").toFile())).isNull();
+    }
+
+    @Test
+    void nameThatJavaCantReadIsNotALink() {
+        assertThat(ValidatorFileUtils.isLink(new File("a\0b"))).isFalse();
     }
 
     @Test

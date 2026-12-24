@@ -36,7 +36,7 @@ public class SystemOutValidator implements HygieneValidator{
     }
 
     private void scanDirectory(File projectRoot, File directory, List<Finding> findings, ValidationContext context) {
-        File[] entries = directory.listFiles();
+        File[] entries = ValidatorFileUtils.listWithoutLinks(directory);
         if (entries == null) return;
 
         for(File entry : entries){

@@ -77,7 +77,7 @@ public final class SensitiveFileValidator implements HygieneValidator {
     private void scanDirectory(File projectRoot, File directory,
                                Set<String> filenames, Set<String> extensions,
                                List<String> candidates, ValidationContext context) {
-        File[] entries = directory.listFiles();
+        File[] entries = ValidatorFileUtils.listWithoutLinks(directory);
         if (entries == null) return;
 
         for (File entry : entries) {

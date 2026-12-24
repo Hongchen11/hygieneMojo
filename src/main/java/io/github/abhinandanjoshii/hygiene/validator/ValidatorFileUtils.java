@@ -6,6 +6,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.MalformedInputException;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
@@ -30,6 +31,21 @@ public final class ValidatorFileUtils {
     public static boolean shouldSkipDirectory(String dirName, List<String> additionalSkips) {
         return DEFAULT_SKIP_DIRS.contains(dirName)
                 || (additionalSkips != null && additionalSkips.contains(dirName));
+    }
+
+    // git stores a link, not what it points to. that can be a parent directory, a device or a file of another project
+    static boolean isLink(File file) {
+        try {
+            return Files.isSymbolicLink(file.toPath());
+        } catch (InvalidPathException e) {
+            // the machine's character set doesn't have the letters of this name
+            return false;
+        }
+    }
+
+    // null when the directory can't be read, like File.listFiles
+    static File[] listWithoutLinks(File directory) {
+        return directory.listFiles(entry -> !isLink(entry));
     }
 
     public static boolean hasExtension(String fileName, Set<String> extensions) {

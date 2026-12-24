@@ -310,6 +310,7 @@ Validators that walk the tree share `ValidatorFileUtils`:
 * The secret, hidden character, AI agent and migration checks use `RepositoryFiles`, which also leaves out what git ignores. It does include `.mvn`, because `jvm.config` and `maven.config` can hold credentials.
 * `src/test` at any depth is skipped by the secret, sensitive-file, console-output and TODO scans, because test fixtures legitimately contain fake credentials, certificates and debug output.
 * Files that can't be decoded as text (binaries) are skipped without an error.
+* Symbolic links are not followed, because git stores a link and not what it points to. `RepositoryFiles` lists a link as one entry, as git does, but never reads the text behind it.
 * Paths in findings are relative to the module root and always use `/`.
 
 ## Secret Detection Pipeline
@@ -324,6 +325,7 @@ line
   |-- PEM private key?                   --> ERROR HM-SEC-001, next line
   |-- credential assignment?             --> ERROR HM-SEC-001, next line
   |     config files: any value
+  |     quoted keys:  not a label such as "password": "Password", and not a version (JSON)
   |     code files:   string literals only, and not the name of a setting or a message
   |     not when the value is a placeholder (${, changeme, ...)
   |-- entropy enabled, not a script, lockfile, checksum, commit pin or image digest?
@@ -568,6 +570,7 @@ Every parameter has a `hygiene.*` property, so it can be set in the pom or on th
 * **Integration tests** (`src/it`, `maven-invoker-plugin`): real Maven builds of fixture projects, checked by `verify.groovy`.
   * `clean-project` passes with no findings.
   * `dirty-project` fails, with every expected rule ID, correct SARIF locations, a valid and an expired waiver.
+  * `duplicate-dependency` checks `HM-DEP-004`. It is skipped on Maven 3.10 and newer, which refuse such a pom themselves.
   * `custom-rule-project` runs a rule from the `custom-rule` jar, which is built first.
   * `multi-module` checks scoping, that SARIF paths are relative to the reactor root and that the SARIF file of the root has all findings.
 
@@ -615,6 +618,7 @@ hygieneMojo
 │       ├── custom-rule
 │       ├── custom-rule-project
 │       ├── dirty-project
+│       ├── duplicate-dependency
 │       ├── multi-module
 │       └── settings.xml
 │

@@ -60,8 +60,10 @@ final class SecretPatterns {
     private static final Pattern CONSTANT_NAME = Pattern.compile("[A-Z]+(_[A-Z]+)+");
     // "Password is required", or a text in a script that is not latin
     private static final Pattern PROSE = Pattern.compile("\\p{L}+[,.:;!?]?\\s.*|.*[\\p{L}&&[^\\x{0}-\\x{24F}]].*");
-    // the label of an input field: password: 'Repeat'
-    private static final Pattern LABEL = Pattern.compile("[A-Z][a-z]+");
+    // the label of an input field in any language: password: 'Repeat', "proxy-password": "Proxy-Passwort".
+    // a random value has capitals inside its words too. possessive, a long value must not use up the stack
+    private static final Pattern LABEL = Pattern.compile(
+            "(?=.*\\p{Ll})\\p{Lu}+\\p{Ll}*([/-]\\p{Lu}*\\p{Ll}*)*+[.:!?]*");
     // the tokens of a parser have names such as "string.escape", one that gives access has digits
     private static final Pattern WORDS = Pattern.compile("[A-Za-z]+([._-][A-Za-z]+)*");
     // a version in package.json or a lockfile: "parse-passwd": "^1.0.0"
@@ -162,6 +164,7 @@ final class SecretPatterns {
         return credential.quotedValue().matcher(value).matches()
                 && !isPlaceholder(value)
                 && !looksLikeName(value)
+                && !PROSE.matcher(value).matches()
                 && !LABEL.matcher(value).matches()
                 && !VERSION.matcher(value).matches();
     }

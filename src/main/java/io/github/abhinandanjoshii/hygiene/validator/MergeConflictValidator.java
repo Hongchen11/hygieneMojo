@@ -37,7 +37,7 @@ public final class MergeConflictValidator implements HygieneValidator {
 
     private void scanDirectory(File directory, Set<String> extensions,
                                List<Finding> findings, ValidationContext context) {
-        File[] entries = directory.listFiles();
+        File[] entries = ValidatorFileUtils.listWithoutLinks(directory);
         if (entries == null) return;
 
         for (File entry : entries) {

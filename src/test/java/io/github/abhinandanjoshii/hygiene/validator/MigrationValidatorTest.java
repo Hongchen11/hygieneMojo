@@ -13,6 +13,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 import static io.github.abhinandanjoshii.hygiene.TestProjects.context;
+import static io.github.abhinandanjoshii.hygiene.TestProjects.link;
 import static io.github.abhinandanjoshii.hygiene.TestProjects.write;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -81,6 +82,16 @@ class MigrationValidatorTest {
             assertThat(f.message()).contains("deleted or renamed", "V3__more.sql");
             assertThat(f.location()).isNull();
         });
+    }
+
+    @Test
+    void linkedMigrationIsNotReportedAsDeleted() throws Exception {
+        TestGit.git(root, "switch", "-q", "main");
+        write(root, "shared/users.sql", "x\n");
+        link(root.resolve(DIR + "V4__users.sql"), root.resolve("shared/users.sql"));
+        TestGit.commitAll(root);
+
+        assertThat(run()).isEmpty();
     }
 
     @Test

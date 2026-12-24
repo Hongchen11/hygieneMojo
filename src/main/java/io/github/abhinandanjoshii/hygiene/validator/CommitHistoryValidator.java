@@ -63,9 +63,8 @@ public final class CommitHistoryValidator implements HygieneValidator {
             if (match == null || !seen.add(path + "\0" + line.text().strip())) continue;
 
             // still there, so the scan of the files reports it. a file that git ignores by now is not scanned
-            File file = new File(context.getProjectRoot(), path);
             if (committed.contains(path)
-                    && current.computeIfAbsent(path, p -> lines(file)).contains(line.text().strip())) continue;
+                    && current.computeIfAbsent(path, p -> lines(context, p)).contains(line.text().strip())) continue;
 
             findings.add(Finding.of(Severity.ERROR, getClass().getSimpleName(),
                     "Commit " + line.commit() + " added a potential secret to " + path + ":" + line.line()
@@ -77,9 +76,9 @@ public final class CommitHistoryValidator implements HygieneValidator {
         return List.copyOf(findings);
     }
 
-    private static Set<String> lines(File file) {
+    private static Set<String> lines(ValidationContext context, String path) {
         Set<String> lines = new HashSet<>();
-        for (String line : ValidatorFileUtils.readLinesSilently(file)) lines.add(line.strip());
+        for (String line : RepositoryFiles.readLines(context, path)) lines.add(line.strip());
         return lines;
     }
 

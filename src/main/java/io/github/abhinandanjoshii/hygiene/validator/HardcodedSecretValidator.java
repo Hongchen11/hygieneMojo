@@ -64,7 +64,7 @@ public final class HardcodedSecretValidator implements HygieneValidator {
 
     private void scanFile(ValidationContext context, String path, List<Finding> findings) {
         File file = new File(context.getProjectRoot(), path);
-        List<String> lines = ValidatorFileUtils.readLinesSilently(file);
+        List<String> lines = RepositoryFiles.readLines(context, path);
         HygieneConfiguration cfg = context.getConfiguration();
         String name = file.getName();
         boolean entropy = cfg.isEntropyDetection() && hasReadableValues(name);
