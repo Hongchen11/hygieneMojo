@@ -8,8 +8,11 @@ import org.apache.maven.model.InputSource;
 import org.apache.maven.project.MavenProject;
 
 import java.io.IOException;
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+
+import static org.junit.jupiter.api.Assumptions.abort;
 
 public final class TestProjects {
 
@@ -49,6 +52,16 @@ public final class TestProjects {
         Files.createDirectories(file.getParent());
         Files.writeString(file, content);
         return file;
+    }
+
+    public static void link(Path link, Path target) throws IOException {
+        Files.createDirectories(link.getParent());
+        try {
+            Files.createSymbolicLink(link, target);
+        } catch (FileSystemException e) {
+            if (!System.getProperty("os.name").startsWith("Windows")) throw e;
+            abort("Windows allows links only for administrators and in developer mode");
+        }
     }
 
     public static Dependency dependency(String groupId, String artifactId, String version) {

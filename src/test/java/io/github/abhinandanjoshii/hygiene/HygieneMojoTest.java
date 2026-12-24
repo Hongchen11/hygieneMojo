@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static io.github.abhinandanjoshii.hygiene.TestProjects.dependency;
+import static io.github.abhinandanjoshii.hygiene.TestProjects.link;
 import static io.github.abhinandanjoshii.hygiene.TestProjects.project;
 import static io.github.abhinandanjoshii.hygiene.TestProjects.write;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -164,6 +165,33 @@ class HygieneMojoTest {
 
         assertThat(findings).extracting(Finding::validatorName)
                 .containsExactly("SnapshotDependencyValidator");
+    }
+
+    @Test
+    void linksDoNotChangeTheFindings() throws Exception {
+        write(root, "src/main/java/A.java", "// TODO later\nclass A { void f() { System.out.println(1); } }\n");
+        write(root, "app.properties", "db.password=hunter2hunter2\n");
+        write(root, "server.pem", "x\n");
+        write(root, "AGENTS.md", "Run /Users/dev/shop/build\u200B.sh\n");
+        write(root, "notes.md", "<".repeat(7) + " HEAD\na\n" + "=".repeat(7) + "\nb\n" + ">".repeat(7) + " topic\n");
+        Files.write(root.resolve("data.bin"), new byte[1024 * 1024 + 1]);
+        HygieneConfiguration cfg = new HygieneConfiguration();
+        cfg.setCheckSystemOut(true);
+        cfg.setCheckTodos(true);
+        ValidationContext context = ValidationContext.builder()
+                .project(project)
+                .configuration(cfg)
+                .maxFileSizeMb(1)
+                .build();
+        List<Finding> before = mojo.runValidators(context);
+        // every check that reads files has found something
+        assertThat(before).extracting(Finding::ruleId).contains("HM-SEC-001", "HM-SEC-003", "HM-SRC-001",
+                "HM-SRC-002", "HM-SRC-003", "HM-SRC-004", "HM-BLD-002", "HM-AI-004");
+
+        link(root.resolve("docs/project"), root);
+        link(root.resolve("docs/copy.properties"), root.resolve("app.properties"));
+
+        assertThat(mojo.runValidators(context)).containsExactlyInAnyOrderElementsOf(before);
     }
 
     @Test

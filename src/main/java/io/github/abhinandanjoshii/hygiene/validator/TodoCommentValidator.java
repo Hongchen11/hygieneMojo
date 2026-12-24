@@ -50,7 +50,7 @@ public class TodoCommentValidator implements HygieneValidator{
     }
 
     private void scanDirectory(File projectRoot, File directory, Map<String, Integer> packageCounts, int[] totalCount, ValidationContext context){
-        File[] entries = directory.listFiles();
+        File[] entries = ValidatorFileUtils.listWithoutLinks(directory);
         if(entries == null) return;
 
         for( File entry : entries){

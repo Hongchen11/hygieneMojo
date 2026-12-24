@@ -6,7 +6,6 @@ import io.github.abhinandanjoshii.hygiene.model.Severity;
 import io.github.abhinandanjoshii.hygiene.model.ValidationContext;
 import io.github.abhinandanjoshii.hygiene.report.JsonReader;
 
-import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -50,7 +49,7 @@ public final class AgentConfigValidator implements HygieneValidator {
             boolean claude = AgentFiles.isClaudeSettings(path);
             if (!mcp && !claude && !AgentFiles.isInstruction(path)) continue;
 
-            List<String> lines = ValidatorFileUtils.readLinesSilently(new File(context.getProjectRoot(), path));
+            List<String> lines = RepositoryFiles.readLines(context, path);
             if (mcp || claude) {
                 Map<?, ?> json = parse(lines);
                 if (mcp) checkServers(path, lines, json, findings);

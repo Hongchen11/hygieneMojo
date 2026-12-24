@@ -310,6 +310,7 @@ Validators that walk the tree share `ValidatorFileUtils`:
 * The secret, hidden character, AI agent and migration checks use `RepositoryFiles`, which also leaves out what git ignores. It does include `.mvn`, because `jvm.config` and `maven.config` can hold credentials.
 * `src/test` at any depth is skipped by the secret, sensitive-file, console-output and TODO scans, because test fixtures legitimately contain fake credentials, certificates and debug output.
 * Files that can't be decoded as text (binaries) are skipped without an error.
+* Symbolic links are not followed, because git stores a link and not what it points to. `RepositoryFiles` lists a link as one entry, as git does, but never reads the text behind it.
 * Paths in findings are relative to the module root and always use `/`.
 
 ## Secret Detection Pipeline

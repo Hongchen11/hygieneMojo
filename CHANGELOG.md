@@ -3,6 +3,12 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- Symbolic links are no longer followed. A link to a parent directory could keep the build running forever, a link to a device such as `/dev/zero` used up its memory, and files outside the project were scanned.
+
 ## [0.7.0] - 2026-12-23
 
 ### Added

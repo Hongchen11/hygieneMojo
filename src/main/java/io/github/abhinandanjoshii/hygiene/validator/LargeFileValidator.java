@@ -28,7 +28,7 @@ public final class LargeFileValidator implements HygieneValidator {
 
     private void scanDirectory(File directory, long thresholdBytes,
                                List<Finding> findings, ValidationContext context) {
-        File[] entries = directory.listFiles();
+        File[] entries = ValidatorFileUtils.listWithoutLinks(directory);
         if (entries == null) return;
 
         for (File entry : entries) {

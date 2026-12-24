@@ -14,6 +14,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 import static io.github.abhinandanjoshii.hygiene.TestProjects.context;
+import static io.github.abhinandanjoshii.hygiene.TestProjects.link;
 import static io.github.abhinandanjoshii.hygiene.TestProjects.write;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -64,6 +65,18 @@ class CommitHistoryValidatorTest {
             assertThat(f.message()).contains("app.properties:2", "password").doesNotContain("hunter2");
             assertThat(f.location()).isEqualTo(FindingLocation.file("app.properties"));
         });
+    }
+
+    @Test
+    void secretInAFileThatIsALinkNowIsError() throws Exception {
+        commit("app.properties", SECRET);
+        // the same text, but outside the repository
+        Path outside = write(root, ".git/app.properties", SECRET);
+        Files.delete(root.resolve("app.properties"));
+        link(root.resolve("app.properties"), outside);
+        TestGit.commitAll(root);
+
+        assertThat(run()).singleElement().satisfies(f -> assertThat(f.ruleId()).isEqualTo("HM-SEC-004"));
     }
 
     @Test

@@ -36,12 +36,19 @@ final class RepositoryFiles {
 
         for (File entry : entries) {
             String path = prefix + entry.getName();
-            if (!entry.isDirectory()) {
+            // for git a link is one entry, also when it points to a directory
+            if (!entry.isDirectory() || ValidatorFileUtils.isLink(entry)) {
                 if (!ignored.test(path)) files.add(path);
             } else if (!isSkippedDirectory(entry.getName(), context) && !ignored.test(path + "/")) {
                 walk(context, entry, path + "/", ignored, files);
             }
         }
+    }
+
+    // empty for a link, the text behind it is not in the repository
+    static List<String> readLines(ValidationContext context, String path) {
+        File file = new File(context.getProjectRoot(), path);
+        return ValidatorFileUtils.isLink(file) ? List.of() : ValidatorFileUtils.readLinesSilently(file);
     }
 
     // .mvn is noise for the other checks, but jvm.config and maven.config can hold credentials
