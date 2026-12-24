@@ -44,7 +44,7 @@ To try your local build on another project, use the version from `pom.xml`:
 ```bash
 ./mvnw install -DskipTests
 cd ../some-other-project
-mvn io.github.abhinandanjoshii:hygiene-maven-plugin:0.7.2:check
+mvn io.github.abhinandanjoshii:hygiene-maven-plugin:0.7.3:check
 ```
 
 ## Adding a validator

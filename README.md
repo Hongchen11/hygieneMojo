@@ -78,7 +78,7 @@ Add the plugin to your `pom.xml`:
         <plugin>
             <groupId>io.github.abhinandanjoshii</groupId>
             <artifactId>hygiene-maven-plugin</artifactId>
-            <version>0.7.2</version>
+            <version>0.7.3</version>
             <executions>
                 <execution>
                     <goals>
@@ -100,7 +100,7 @@ mvn hygiene:check
 Or try it on any project without touching the pom:
 
 ```bash
-mvn io.github.abhinandanjoshii:hygiene-maven-plugin:0.7.2:check
+mvn io.github.abhinandanjoshii:hygiene-maven-plugin:0.7.3:check
 ```
 
 Example output for a repository with an MCP configuration and an `AGENTS.md`:
@@ -464,7 +464,7 @@ public class ArtifactIdRule extends AbstractHygieneRule {
 <plugin>
     <groupId>io.github.abhinandanjoshii</groupId>
     <artifactId>hygiene-maven-plugin</artifactId>
-    <version>0.7.2</version>
+    <version>0.7.3</version>
     <dependencies>
         <dependency>
             <groupId>com.acme</groupId>
