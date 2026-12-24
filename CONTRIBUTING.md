@@ -31,6 +31,24 @@ If there is no pull request and no news for two weeks, the helper bot asks wheth
 
 All other issues, for example those with `needs decision`, need an approach first. Describe in a comment how you would solve it. Once a maintainer has approved the approach, the issue is assigned to you and you can start.
 
+### Keep it fair
+
+The issues are for everybody who wants to contribute, so please:
+
+- Take an issue only when you plan to start on it in the next few days.
+- Don't ask for more than three. A fourth `take` doesn't reserve the issue, and neither does an approach that you post there.
+- Don't post comments on many issues in a row, by hand or with a script.
+
+This is about reserving, not about contributing a lot. If you finish your issues quickly, take the next ones as soon as you like.
+
+When somebody doesn't follow this, we do the following:
+
+1. **A warning.** After four refused `take` in a week, the helper bot writes one and gives you no new issues for 7 days. The ones you have stay yours. We may hide the extra comments.
+2. **A block for a week**, if it goes on. A maintainer decides this, not the bot. GitHub then removes you from the issues you had.
+3. **A block without an end**, if it happens again after that.
+
+Harassment, harmful code and advertising lead to a block right away, see the [Code of Conduct](CODE_OF_CONDUCT.md).
+
 ## Development setup
 
 You only need JDK 17 or newer. `./mvnw` downloads the right Maven version at the first start. On Windows, use `mvnw.cmd` instead.

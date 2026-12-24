@@ -24,9 +24,10 @@ These points apply to every contribution, with or without AI:
 
 The review is the same for every pull request. [CONTRIBUTING.md](CONTRIBUTING.md) lists the checks and how to run them on your machine.
 
-## What we may close
+## What we may close or hide
 
 - Pull requests and issues from automated accounts that nobody looks after
+- Comments that a tool posts on many issues in a row, see [Keep it fair](CONTRIBUTING.md#keep-it-fair)
 - Reports of problems that can't be reproduced
 
 You are welcome to update a closed contribution and ask us to reopen it.

@@ -1,7 +1,8 @@
 name: Claim an issue
 
 # "take" assigns an issue to whoever wrote the comment, "untake" gives it back.
-# everybody can have three open issues at a time, so that some are left for others.
+# everybody can have three open issues at a time, so that some are left for others. who asks for many more
+# gets one warning, and no issues for a week
 # somebody who asks for the issue in a sentence gets told how it works
 on:
   issue_comment:
@@ -56,6 +57,8 @@ jobs:
           LOGIN: ${{ github.event.comment.user.login }}
           ROLE: ${{ github.event.comment.author_association }}
           LIMIT: 3
+          # so many refused "take" in a week are too many
+          REFUSED: 4
           BODY: ${{ github.event.comment.body }}
         run: |
           bot() { GH_TOKEN=$BOT_TOKEN gh api "$@" --silent; }
@@ -107,12 +110,22 @@ jobs:
 
           hello=""
           if [ "$wish" = ask ]; then
-            # once is enough
+            # once is enough. who wrote "take" here got an answer to that
             export greeting="Hi @$LOGIN, "
             told=$(gh api --paginate "repos/$REPO/issues/$ISSUE/comments?per_page=100" --jq '
-              .[] | select(.user.type == "Bot" and (.body | startswith(env.greeting))) | .id')
+              .[] | select((.user.type == "Bot" and (.body | startswith(env.greeting)))
+                or (.user.login == env.LOGIN and (.body | test("^\\s*/?take\\b.{0,12}$"; "i")))) | .id')
             [ -z "$told" ] || exit 0
             hello="${greeting}I'm console-mojoAdmin, the helper bot of this project. Thank you for your interest! "
+          fi
+
+          # a "take" above the limit gets a confused face from this job, which is how it counts them later
+          refused=0
+          if [ "$wish" = take ] && [[ ! $ROLE =~ $maintainer ]]; then
+            week=$(date -u -d '7 days ago' +%FT%TZ)
+            refused=$(gh api --paginate "repos/$REPO/issues/comments?since=$week&per_page=100" --jq '
+              .[] | select(.user.login == env.LOGIN and .reactions.confused > 0
+                and (.body | test("^\\s*/?take\\b.{0,12}$"; "i"))) | .id' | wc -l)
           fi
 
           # pull requests are in this list too, they don't count
@@ -126,7 +139,17 @@ jobs:
             reply "${hello}Somebody is already working on this issue. The [free ones]($list) have nobody assigned."
           elif [ "$free" != true ]; then
             reply "${hello}\`take\` doesn't work on this issue yet. If you would like to work on it, describe in a comment how you would solve it. Once a maintainer has approved the approach, the issue is assigned to you and you can start. The [free ones]($list) are labelled \`good first issue\` or \`help wanted\`, you can take those right away."
+          elif [ "$refused" -ge "$REFUSED" ]; then
+            # the warning is already written
+            done_with confused
+          elif [ "$taken" -ge "$LIMIT" ] && [[ ! $ROLE =~ $maintainer ]] && [ "$refused" -gt 0 ]; then
+            # the explanation is already written, on the first issue
+            done_with confused
+            if [ $((refused + 1)) -ge "$REFUSED" ]; then
+              reply "@$LOGIN, you asked for $((refused + 1)) more issues although you already have [$taken]($theirs), and $LIMIT at a time is the limit. Please stop, others want to contribute too. For the next 7 days, \`take\` doesn't give you any new issues. The ones you have stay yours. If it goes on, a maintainer can block the account, see [Keep it fair](https://github.com/$REPO/blob/HEAD/CONTRIBUTING.md#keep-it-fair)."
+            fi
           elif [ "$taken" -ge "$LIMIT" ] && [[ ! $ROLE =~ $maintainer ]]; then
+            [ "$wish" = ask ] || done_with confused
             reply "${hello}You already have [$taken open issues]($theirs), and $LIMIT at a time is the limit, so that others find something too. As soon as you have fewer than $LIMIT, write \`take\` here again. An issue counts until it is closed, or until you give it back with \`untake\`."
           elif [ "$wish" = ask ]; then
             reply "${hello}This issue is free. To get it, write a new comment with only this word: \`take\`. It is assigned to you right away, and you can start. $guide explains the setup."
