@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Mojo keeps one comment on each pull request of a contributor. It says what happens next, and whose turn it is.
+"""Keeps one comment on each pull request of a contributor. It says what happens next, and whose turn it is.
 
-  mojo.py              writes and updates the comments
-  mojo.py --dry-run    only prints them
+  helper-bot.py              writes and updates the comments
+  helper-bot.py --dry-run    only prints them
 
-Needs GH_REPO, and gh with a token. The comments are written with MOJO_TOKEN when it is set.
+Needs GH_REPO, and gh with a token. The comments are written with BOT_TOKEN when it is set.
 """
 import json
 import os
@@ -17,7 +17,7 @@ from pathlib import Path
 
 MAINTAINERS = {"OWNER", "MEMBER", "COLLABORATOR"}
 NEWCOMERS = {"FIRST_TIMER", "FIRST_TIME_CONTRIBUTOR", "NONE"}
-MARKER = re.compile(r"<!-- mojo ([a-z]+) ([a-z]+) -->")
+MARKER = re.compile(r"<!-- helper-bot ([a-z]+) ([a-z]+) -->")
 # github tells nobody about these, so they get a new comment. all others only change the old one
 LOUD = {"conflict", "failed", "merged"}
 FINE = {"SUCCESS", "SKIPPED", "NEUTRAL"}
@@ -164,7 +164,7 @@ def message(pr, now, repo):
     if now == "merged":
         return f"@{login} " + merged(pr, repo)
 
-    text = f"Hi @{login}, I'm Mojo, the helper bot of this project."
+    text = f"Hi @{login}, I'm console-mojoAdmin, the helper bot of this project."
     if pr["authorAssociation"] in NEWCOMERS:
         text += " Welcome, and thank you for the pull request!"
         body = pr["body"] or ""
@@ -202,7 +202,7 @@ def update(pr, repo, token, dry_run):
     loud = now in LOUD and now != told
     # after good news, the next problem is a new one
     told = now if now in LOUD else "none" if now in ("green", "approved") else told
-    body = f"<!-- mojo {now} {told} -->\n" + message(pr, now, repo)
+    body = f"<!-- helper-bot {now} {told} -->\n" + message(pr, now, repo)
     if mine and mine[-1]["body"].strip() == body.strip():
         return
 
@@ -231,7 +231,7 @@ def main():
         if not author or author["__typename"] != "User" or pr["authorAssociation"] in MAINTAINERS:
             continue
         try:
-            update(pr, repo, os.environ.get("MOJO_TOKEN"), bool(sys.argv[1:]))
+            update(pr, repo, os.environ.get("BOT_TOKEN"), bool(sys.argv[1:]))
         except subprocess.CalledProcessError as error:
             # the others should get their comment anyway
             print(f"::error::#{pr['number']}: {error}")

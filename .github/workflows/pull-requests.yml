@@ -1,6 +1,6 @@
 name: Pull requests
 
-# labels pull requests, and Mojo tells contributors what happens next. a workflow that a fork starts may not
+# labels pull requests, and the helper bot tells contributors what happens next. a workflow that a fork starts may not
 # write anything, and github blocks pull_request_target. CI starts for each pull request, also when it still
 # waits for an approval, and that starts this workflow with the rights and the code of main.
 # it also starts on main after a merge, that is when other pull requests get conflicts.
@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       dry-run:
-        description: Only print what Mojo would write
+        description: Only print what the helper bot would write
         type: boolean
         default: false
 
@@ -53,8 +53,8 @@ jobs:
             gh api "repos/$REPO/issues/$number/labels" -f "labels[]=$label" --silent < /dev/null
           done
 
-  mojo:
-    name: Mojo
+  helper-bot:
+    name: Helper bot
     if: ${{ !github.event.repository.fork }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -72,7 +72,7 @@ jobs:
         with:
           persist-credentials: false
       # without the app everything works too, only the name above the comments is github-actions then
-      - name: Sign in as Mojo
+      - name: Sign in as console-mojoAdmin
         id: app
         if: env.APP != ''
         continue-on-error: true
@@ -85,6 +85,6 @@ jobs:
         env:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
-          MOJO_TOKEN: ${{ steps.app.outputs.token }}
+          BOT_TOKEN: ${{ steps.app.outputs.token }}
           DRY_RUN: ${{ inputs.dry-run || '' }}
-        run: python3 .github/scripts/mojo.py ${DRY_RUN:+--dry-run}
+        run: python3 .github/scripts/helper-bot.py ${DRY_RUN:+--dry-run}

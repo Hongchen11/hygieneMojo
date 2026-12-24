@@ -23,11 +23,11 @@ Issues with the label `good first issue` or `help wanted` are free to take. Writ
 | `take` | the issue is assigned to you |
 | `untake` | you give it back, so that somebody else can take it |
 
-If you ask for an issue in your own words, Mojo, our helper bot, answers with these steps. It assigns nobody until you write `take`.
+If you ask for an issue in your own words, our helper bot answers with these steps. It assigns nobody until you write `take`.
 
 You can have three open issues at a time, so that others find something too. An issue counts until it is closed, which happens when your pull request is merged, or until you give it back.
 
-If there is no pull request and no news for two weeks, Mojo asks whether you are still working on it. A short answer is enough. Without one, the issue becomes free again a week later.
+If there is no pull request and no news for two weeks, the helper bot asks whether you are still working on it. A short answer is enough. Without one, the issue becomes free again a week later.
 
 Issues with `needs decision` are not ready yet, but ideas are welcome there.
 
@@ -85,7 +85,7 @@ When it finds something, it saves the input below `src/test/resources` and repea
 
 ## Checks on a pull request
 
-CI runs on every pull request, whatever branch it targets. Mojo also keeps one comment on your pull request that says what happens next, for example how to solve a conflict or how to run a failed check on your machine. When it says "Our turn", there is nothing to do for you.
+CI runs on every pull request, whatever branch it targets. The helper bot also keeps one comment on your pull request that says what happens next, for example how to solve a conflict or how to run a failed check on your machine. When it says "Our turn", there is nothing to do for you.
 
 All of these have to pass:
 

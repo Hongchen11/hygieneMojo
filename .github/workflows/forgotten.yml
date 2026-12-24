@@ -31,7 +31,7 @@ jobs:
     env:
       APP: ${{ vars.MOJO_CLIENT_ID }}
     steps:
-      - name: Sign in as Mojo
+      - name: Sign in as console-mojoAdmin
         id: app
         if: env.APP != ''
         # better with the name github-actions than not at all
@@ -44,12 +44,12 @@ jobs:
       - name: Look at every assigned issue
         env:
           GH_TOKEN: ${{ github.token }}
-          MOJO_TOKEN: ${{ steps.app.outputs.token || github.token }}
+          BOT_TOKEN: ${{ steps.app.outputs.token || github.token }}
           REPO: ${{ github.repository }}
           ASK_AFTER: 14
           FREE_AFTER: 7
         run: |
-          mojo() { GH_TOKEN=$MOJO_TOKEN gh api "$@" --silent < /dev/null; }
+          bot() { GH_TOKEN=$BOT_TOKEN gh api "$@" --silent < /dev/null; }
 
           # pull requests are in this list too
           gh api --paginate "repos/$REPO/issues?state=open&assignee=*&per_page=100" | jq -r '
@@ -81,10 +81,10 @@ jobs:
 
             case $todo in
               ask)
-                mojo "repos/$REPO/issues/$number/comments" -f body="$question A short comment is enough, also if you are waiting for an answer from us. If you already have a pull request, please mention this issue in it. Without news, the issue becomes free for others in $FREE_AFTER days." ;;
+                bot "repos/$REPO/issues/$number/comments" -f body="$question A short comment is enough, also if you are waiting for an answer from us. If you already have a pull request, please mention this issue in it. Without news, the issue becomes free for others in $FREE_AFTER days." ;;
               free)
-                mojo -X DELETE "repos/$REPO/issues/$number/assignees" -f "assignees[]=$login"
-                mojo "repos/$REPO/issues/$number/comments" -f body="This issue is free again, because there was no news for a while. That's no problem at all, @$login. If you want to continue, comment \`take\`." ;;
+                bot -X DELETE "repos/$REPO/issues/$number/assignees" -f "assignees[]=$login"
+                bot "repos/$REPO/issues/$number/comments" -f body="This issue is free again, because there was no news for a while. That's no problem at all, @$login. If you want to continue, comment \`take\`." ;;
             esac
             [ "$todo" = nothing ] || echo "#$number $login: $todo" | tee -a "$GITHUB_STEP_SUMMARY"
           done
