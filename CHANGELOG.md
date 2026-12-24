@@ -7,7 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
-- `HardcodedSecretValidator` (`HM-SEC-001`) finds a password passed straight to a setter or builder, such as `setPassword("...")` and `.password("...")` (#134). A variable, a setting name such as `setPassword("db.password")`, and calls with more than one argument are still skipped.
+- `HardcodedSecretValidator` (`HM-SEC-001`) finds a password passed straight to a setter or builder, such as `setPassword("...")`, `.password("...")`, `withPassword("...")` and `set_password("...")` (#134). Only the password keys count here. A variable, a setting name such as `setPassword("db.password")`, a field name or label such as `setPassword("Kennwort")`, a constructor and calls with more than one argument are still skipped.
 
 ## [0.7.2] - 2026-12-24
 
