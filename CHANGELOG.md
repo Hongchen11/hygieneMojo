@@ -3,6 +3,12 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- `VulnerabilityCheckValidator` (`HM-VLN-001`) asks OSV for the details of a vulnerability up to three times when it answers 429 or 5xx, and waits as long as `Retry-After` says (at most 30 seconds). Before, a busy OSV made a critical vulnerability a warning without any rating. If the details still can't be loaded, the message says so instead of `UNKNOWN`.
+
 ## [0.7.2] - 2026-12-24
 
 ### Fixed
