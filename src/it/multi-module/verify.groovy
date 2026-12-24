@@ -39,4 +39,12 @@ assert sarifRoot.runs[0].results.count { it.ruleId == 'HM-DEP-001' } == 1
 assert sarifRoot.runs[0].results.find { it.ruleId == 'HM-DEP-001' } == snapshot
 assert root.findings.every { it.ruleId != 'HM-DEP-001' }
 
+// module-c is clean and built after module-b, which has a finding: it prints one line only,
+// the root SARIF path must not be logged again for it
+def moduleC = json.parse(new File(basedir, 'module-c/target/hygiene-report.json'))
+assert moduleC.findings.isEmpty() : "module-c should be clean: ${moduleC.findings}"
+def afterModuleC = log.substring(log.indexOf('Building module-c'))
+assert afterModuleC.contains('HygieneMojo: all checks passed')
+assert !afterModuleC.contains('SARIF report written') : 'clean module after a dirty one printed a second line'
+
 return true

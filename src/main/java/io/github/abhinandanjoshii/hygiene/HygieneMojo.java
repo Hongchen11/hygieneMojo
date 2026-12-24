@@ -262,8 +262,9 @@ public class HygieneMojo extends AbstractMojo {
         synchronized (root) {
             List<Finding> all = ReactorFindings.add(root, session.getProjects().indexOf(project), findings,
                     project.getBasedir(), sourceRoot());
+            // quiet when this module is clean, even if an earlier module had findings
             SarifReportWriter.write(all, pluginVersion(), new File(root.getBuild().getDirectory()),
-                    sourceRoot(), sourceRoot(), getLog());
+                    sourceRoot(), sourceRoot(), getLog(), findings.isEmpty());
         }
     }
 
@@ -547,20 +548,20 @@ public class HygieneMojo extends AbstractMojo {
     }
 
     private void printReport(List<Finding> findings) {
+        if (findings.isEmpty()) {
+            getLog().info("HygieneMojo: all checks passed");
+            return;
+        }
         getLog().info("");
         getLog().info("──────────────────────────────────────────");
         getLog().info("  HygieneMojo Report");
         getLog().info("──────────────────────────────────────────");
 
-        if (findings.isEmpty()) {
-            getLog().info("  All hygiene checks passed.");
-        } else {
-            for (Finding f : findings) {
-                switch (f.severity()) {
-                    case INFO    -> getLog().info("  "  + f.toLogLine());
-                    case WARNING -> getLog().warn("  "  + f.toLogLine());
-                    case ERROR   -> getLog().error("  " + f.toLogLine());
-                }
+        for (Finding f : findings) {
+            switch (f.severity()) {
+                case INFO    -> getLog().info("  "  + f.toLogLine());
+                case WARNING -> getLog().warn("  "  + f.toLogLine());
+                case ERROR   -> getLog().error("  " + f.toLogLine());
             }
         }
 
