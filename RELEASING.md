@@ -15,8 +15,6 @@ The tag and the GitHub release are created after Maven Central has the version. 
 
 At the end, the helper bot tells everybody whose work is in the release, with one comment per person. Who reported a bug that somebody else fixed gets a comment on the issue. To see the comments before, run `GH_REPO=<owner>/<repo> python3 .github/scripts/release-thanks.py X.Y.Z --dry-run` after the tag exists, or for an older version.
 
-Version 0.8.0 is special: it is the first one with the groupId `io.github.hygienelabs`. The workflow also publishes [relocation/pom.xml](relocation/pom.xml) under the old groupId, so that Maven forwards everybody who still uses it. After 0.8.0, delete the folder and the step in the workflow.
-
 ### By hand
 
 ```bash
