@@ -36,9 +36,13 @@ final class SecretPatterns {
     // keys that hold a credential, and how long a value must be to count as one
     // only a password is looked for as the argument of a call, secret("name") is mostly a name
     private static final String PASSWORD_KEYS = "password|passwd|pwd";
+    // pass alone often means "passed" (result.pass=passed), so it counts only after a word that names
+    // what the password is for: db.pass, DB_PASS, dbPass, smtp-pass. bypass and pass-through stay quiet
+    private static final String PREFIXED_PASS = "(?:db|database|datasource|jdbc|mysql|postgres|pg|mongo|redis"
+            + "|rabbit|amqp|ldap|smtp|mail|ftp|sftp|ssh|user|admin|root|keystore|truststore)[._-]?pass(?![a-z-])";
 
     private static final List<Credential> CREDENTIALS = List.of(
-            new Credential("password/passwd assignment", PASSWORD_KEYS, 6),
+            new Credential("password/passwd assignment", PASSWORD_KEYS + "|" + PREFIXED_PASS, 6),
             new Credential("api_key assignment", "api_key|apikey|api-key", 8),
             new Credential("secret/client_secret assignment", "secret_key|client_secret|secret", 8),
             // aws_secret_access_key in the credentials file and the environment, secretAccessKey in json and scripts,
@@ -82,7 +86,7 @@ final class SecretPatterns {
     private static final Pattern WORD_BOUNDARY = Pattern.compile("[._-]+|(?<=[a-z0-9])(?=[A-Z])");
     private static final Pattern WORD = Pattern.compile("[A-Za-z]+[0-9]?");
     private static final Set<String> CREDENTIAL_WORDS = Set.of(
-            "password", "passwd", "pwd", "secret", "token", "key",
+            "password", "passwd", "pwd", "pass", "secret", "token", "key",
             "apikey", "secretkey", "privatekey", "accesstoken", "authtoken"
     );
 
@@ -110,8 +114,8 @@ final class SecretPatterns {
                     Pattern.compile("(?i)(" + keys + ")\\s*(:=|[:=])$"),
                     // a call that takes a password as its argument: setPassword("x"), builder.password("x"),
                     // withPassword("x"), set_password("x") in python. not a constructor, new Password("x")
-                    keys.equals(PASSWORD_KEYS)
-                            ? Pattern.compile("(?i)(^|[.\\s])(?<!new\\s)((set|with)_?)?(" + keys + ")\\s*\\($")
+                    keys.startsWith(PASSWORD_KEYS)
+                            ? Pattern.compile("(?i)(^|[.\\s])(?<!new\\s)((set|with)_?)?(" + PASSWORD_KEYS + ")\\s*\\($")
                             : null,
                     Pattern.compile("^[^\\s'\"${}]{" + minLength + ",}"),
                     // "jdbc:h2:mem?user=sa&password=x"

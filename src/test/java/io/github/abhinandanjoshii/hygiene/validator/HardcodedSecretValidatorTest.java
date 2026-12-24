@@ -60,6 +60,58 @@ class HardcodedSecretValidatorTest {
     }
 
     @Test
+    void passOnItsOwnIsError() throws Exception {
+        write(root, "src/main/resources/application.properties", "db.url=jdbc:postgresql://db/app\ndb.pass=hunter2hunter2\n");
+
+        assertThat(validator.validate(context(root))).singleElement().satisfies(f -> {
+            assertThat(f.ruleId()).isEqualTo("HM-SEC-001");
+            assertThat(f.message()).contains("password").doesNotContain("hunter2hunter2");
+            assertThat(f.location()).isEqualTo(FindingLocation.at("src/main/resources/application.properties", 2));
+        });
+    }
+
+    @Test
+    void wordsThatContainPassAreSkipped() throws Exception {
+        write(root, "src/main/resources/application.properties",
+                "proxy.bypass=internal-hosts-only\ncompass=north-north-east\npass-through=enabled-always\ntests.pass=true\n");
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @Test
+    void passAfterWhatItIsForIsErrorInEveryFormat() throws Exception {
+        write(root, "src/main/java/Db.java", "class Db {\n    String dbPass = \"hunter2hunter2\";\n}\n");
+        write(root, "src/main/resources/application.yml", "dbPass: hunter2hunter2\n");
+        write(root, "src/main/resources/mail.json", "{\"smtp_pass\": \"hunter2hunter2\"}\n");
+        write(root, ".env", "MYSQL_PASS=hunter2hunter2\n");
+
+        assertThat(validator.validate(context(root)))
+                .extracting(f -> f.location().filePath())
+                .containsExactlyInAnyOrder("src/main/java/Db.java", "src/main/resources/application.yml",
+                        "src/main/resources/mail.json", ".env");
+    }
+
+    @Test
+    void nameOfAPassSettingIsSkipped() throws Exception {
+        write(root, "src/main/java/Keys.java",
+                "class Keys {\n    static final String DB_PASS = \"db.pass\";\n    String smtpPass = \"smtp-pass\";\n}\n");
+        write(root, "src/main/resources/mapping.json", "{\"dbPass\": \"DB_PASS\"}\n");
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @Test
+    void passMeaningPassedIsSkipped() throws Exception {
+        write(root, "src/status.ts", "const COLORS = { pass: 'success', fail: 'danger' }\n");
+        write(root, "src/main/resources/quality.json", "{\"pass\": \"success\", \"fail\": \"error\"}\n");
+        write(root, "scripts/report.py", "first_pass = \"tokenize\"\n");
+        write(root, "build.gradle", "def pass = \"PASSED\"\n");
+        write(root, "src/main/resources/tests.properties", "result.pass=passed\n");
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @Test
     void jsonPlaceholderAndEmptyPasswordAreSkipped() throws Exception {
         write(root, "src/main/resources/config.json",
                 "{\n  \"password\": \"${DB_PASS}\",\n  \"passwd\": \"\"\n}\n");
