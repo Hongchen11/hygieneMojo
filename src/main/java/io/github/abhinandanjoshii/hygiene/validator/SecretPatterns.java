@@ -106,7 +106,8 @@ final class SecretPatterns {
         }
     }
 
-    private record Literal(String before, String content, String after) {}
+    // next is the first character after the literal that isn't a space, 0 at the end of the line
+    private record Literal(String before, String content, char next) {}
 
     private SecretPatterns() {}
 
@@ -178,7 +179,7 @@ final class SecretPatterns {
         for (Literal literal : literals(line)) {
             boolean assigned = literal.before().endsWith("=") || literal.before().endsWith(":");
             // the only argument of the call, setPassword("x", y) or getProperty("password", "") is something else
-            boolean argument = literal.before().endsWith("(") && literal.after().startsWith(")");
+            boolean argument = literal.before().endsWith("(") && literal.next() == ')';
             for (Credential c : CREDENTIALS) {
                 boolean credentialBefore = (assigned && c.beforeLiteral().matcher(literal.before()).find())
                         || (argument && c.beforeArgument().matcher(literal.before()).find());
@@ -239,6 +240,13 @@ final class SecretPatterns {
         return PLACEHOLDERS.stream().anyMatch(lower::contains);
     }
 
+    private static char nextNonSpace(String line, int from) {
+        for (int i = from; i < line.length(); i++) {
+            if (!Character.isWhitespace(line.charAt(i))) return line.charAt(i);
+        }
+        return 0;
+    }
+
     // a literal without an end on this line is left out
     private static List<Literal> literals(String line) {
         List<Literal> result = new ArrayList<>();
@@ -251,7 +259,7 @@ final class SecretPatterns {
                 start = i;
             } else if (start >= 0 && c == line.charAt(start)) {
                 result.add(new Literal(line.substring(Math.max(0, start - MAX_BEFORE), start).stripTrailing(),
-                        line.substring(start + 1, i), line.substring(i + 1).stripLeading()));
+                        line.substring(start + 1, i), nextNonSpace(line, i + 1)));
                 start = -1;
             }
         }
