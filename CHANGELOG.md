@@ -3,6 +3,12 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- `HardcodedSecretValidator` (`HM-SEC-001`) finds a password passed straight to a setter or builder, such as `setPassword("...")` and `.password("...")` (#134). A variable, a setting name such as `setPassword("db.password")`, and calls with more than one argument are still skipped.
+
 ## [0.7.2] - 2026-12-24
 
 ### Fixed
