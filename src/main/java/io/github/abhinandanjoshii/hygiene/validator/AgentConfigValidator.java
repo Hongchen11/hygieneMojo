@@ -80,7 +80,7 @@ public final class AgentConfigValidator implements HygieneValidator {
                     ? McpServer.unpinned(command, args) : null;
             if (unpinned != null) {
                 findings.add(finding(Severity.WARNING, UNPINNED_SERVER, path, lineOf(lines, unpinned),
-                        "MCP server '" + name + "' in " + path + " runs " + unpinned + " without a fixed version"
+                        "MCP server '" + name + "' in " + path + " runs " + McpServer.printable(unpinned) + " without a fixed version"
                                 + " — every start can download different code. Name an exact version."));
             }
 

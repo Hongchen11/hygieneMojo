@@ -14,6 +14,8 @@ final class McpServer {
     private static final Pattern GIT_COMMIT = Pattern.compile(".*[#@][0-9a-f]{40}");
     private static final Pattern IMAGE_VERSION = Pattern.compile(".*(?:@sha256:[0-9a-f]{64}|:(?!latest$)[^:/]+)");
 
+    private static final Pattern ADDRESS = Pattern.compile("(.*?://)(?:[^/?#]*@)?([\\w.-]*).*", Pattern.DOTALL);
+
     private static final Set<String> NPM_OPTIONS = Set.of("-c", "--call", "--registry", "--cache", "-w", "--workspace");
     private static final Set<String> PYTHON_OPTIONS = Set.of(
             "-p", "--python", "--with", "--index-url", "-i", "--extra-index-url", "--index", "--default-index",
@@ -63,6 +65,11 @@ final class McpServer {
         }
         if (spec == null || isLocal(spec) || spec.contains("${")) return null;
         return pinned.matcher(spec).matches() || GIT_COMMIT.matcher(spec).matches() ? null : spec;
+    }
+
+    // an address can hold a password, in front of the host, in the path or in the query
+    static String printable(String spec) {
+        return ADDRESS.matcher(spec).replaceFirst("$1$2/...");
     }
 
     private static String program(String command) {
