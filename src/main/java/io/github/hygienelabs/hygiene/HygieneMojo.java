@@ -51,11 +51,16 @@ import org.apache.maven.project.MavenProject;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
+import java.net.URL;
+import java.net.URLConnection;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
@@ -79,6 +84,9 @@ public class HygieneMojo extends AbstractMojo {
 
     private static final String SKIPPED_CHECKS_WARNED = "hygiene.repositoryChecksSkippedWarned";
     private static final String DEFAULT_PLUGIN_KEY = "io.github.hygienelabs:hygiene-maven-plugin";
+    // the names before 0.8.0. maven forwards the old groupId, but a pom that uses it still says the old one
+    private static final String OLD_PLUGIN_KEY = "io.github.abhinandanjoshii:hygiene-maven-plugin";
+    private static final String OLD_RULES = "META-INF/services/io.github.abhinandanjoshii.hygiene.spi.HygieneRule";
 
     @Parameter(defaultValue = "${project}", readonly = true, required = true)
     private MavenProject project;
@@ -397,7 +405,8 @@ public class HygieneMojo extends AbstractMojo {
         // a goal on the command line runs in every project of the build
         if (fromCommandLine) return null;
         boolean usesPlugin = root.getBuildPlugins().stream()
-                .anyMatch(p -> (p.getGroupId() + ":" + p.getArtifactId()).equals(pluginKey));
+                .map(p -> p.getGroupId() + ":" + p.getArtifactId())
+                .anyMatch(key -> key.equals(pluginKey) || key.equals(OLD_PLUGIN_KEY));
         return usesPlugin ? null : root.getArtifactId() + ", the project Maven was started from, doesn't use the plugin";
     }
 
@@ -427,8 +436,9 @@ public class HygieneMojo extends AbstractMojo {
         List<Finding> all = new ArrayList<>();
         int rules = 0;
         // the plugin realm holds the <dependencies> declared on the plugin, the context loader may not
-        Iterator<HygieneRule> it =
-                ServiceLoader.load(HygieneRule.class, HygieneRule.class.getClassLoader()).iterator();
+        ClassLoader loader = HygieneRule.class.getClassLoader();
+        reportOldRules(loader);
+        Iterator<HygieneRule> it = ServiceLoader.load(HygieneRule.class, loader).iterator();
         while (true) {
             HygieneRule rule;
             try {
@@ -445,6 +455,29 @@ public class HygieneMojo extends AbstractMojo {
             getLog().info("HygieneMojo: " + all.size() + " finding(s) from " + rules + " SPI rule(s)");
         }
         return all;
+    }
+
+    // a rule built before 0.8.0 is registered under the old package. the ServiceLoader doesn't look there,
+    // so without this nobody would notice that the rule stopped running
+    void reportOldRules(ClassLoader loader) {
+        try {
+            for (URL file : Collections.list(loader.getResources(OLD_RULES))) {
+                URLConnection connection = file.openConnection();
+                // a cached jar stays open, and windows can't replace it then
+                connection.setUseCaches(false);
+                try (InputStream in = connection.getInputStream()) {
+                    new String(in.readAllBytes(), StandardCharsets.UTF_8).lines()
+                            .map(line -> line.replaceFirst("#.*", "").strip())
+                            .filter(rule -> !rule.isEmpty())
+                            .forEach(rule -> getLog().error("HygieneMojo: the custom rule " + rule + " did not run, it was"
+                                    + " built for a version before 0.8.0. Change its imports and its file in"
+                                    + " META-INF/services from io.github.abhinandanjoshii to io.github.hygienelabs,"
+                                    + " and build it again."));
+                }
+            }
+        } catch (IOException e) {
+            getLog().warn("HygieneMojo: could not look for custom rules of an older version: " + e.getMessage());
+        }
     }
 
     private List<Finding> runSpiRule(HygieneRule rule, ValidationContext context) {

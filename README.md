@@ -48,6 +48,8 @@ Requires **Java 17+** and **Maven 3.6.3+**. Add the plugin to your `pom.xml`:
 </build>
 ```
 
+Up to 0.7.3 the groupId was `io.github.abhinandanjoshii`. The settings, the rule IDs and `mvn hygiene:check` are still the same, only [custom rules](docs/custom-rules.md#rules-built-before-080) have to be built again.
+
 `check` binds to the `validate` phase, so it runs first in every `mvn verify`, `mvn package` or `mvn install`. To run it alone, use `mvn hygiene:check`.
 
 You can also try it on any project without touching the pom:

@@ -17,6 +17,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.lang.reflect.Field;
+import java.net.URL;
+import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -208,6 +210,19 @@ class HygieneMojoTest {
 
         assertThat(warnings).singleElement().asString()
                 .contains("repository-wide checks did not run", "not part of it", "-pl");
+    }
+
+    @Test
+    void aRootWithTheOldGroupIdUsesThePluginToo() throws Exception {
+        // maven forwards the old groupId, the pom still has it
+        withPlugin(project).getBuildPlugins().forEach(p -> p.setGroupId("io.github.abhinandanjoshii"));
+        MavenProject app = module("app");
+        List<String> warnings = captureWarnings();
+
+        set("project", app);
+        mojo.warnWhenRepositoryChecksAreSkipped(List.of(project, app), false);
+
+        assertThat(warnings).isEmpty();
     }
 
     @Test
@@ -511,6 +526,29 @@ class HygieneMojoTest {
             project.getProperties().setProperty(MarkerRule.PROPERTY, mode);
             assertThat(mojo.runSpiRules(TestProjects.context(project))).isEmpty();
         }
+    }
+
+    @Test
+    void namesTheCustomRulesThatWereBuiltForTheOldPackage() throws Exception {
+        write(root, "rules/META-INF/services/io.github.abhinandanjoshii.hygiene.spi.HygieneRule",
+                "# our rules\ncom.acme.ArtifactIdRule\n\ncom.acme.OwnerRule # since 1.2\n");
+        write(root, "plugin/META-INF/services/io.github.abhinandanjoshii.hygiene.spi.HygieneRule", "# no rules here\n");
+        List<String> errors = new ArrayList<>();
+        mojo.setLog(new SystemStreamLog() {
+            @Override
+            public void error(CharSequence content) {
+                errors.add(content.toString());
+            }
+        });
+
+        try (URLClassLoader loader = new URLClassLoader(new URL[]{
+                root.resolve("rules").toUri().toURL(), root.resolve("plugin").toUri().toURL()}, null)) {
+            mojo.reportOldRules(loader);
+        }
+
+        assertThat(errors).hasSize(2).allSatisfy(e -> assertThat(e).contains("did not run", "io.github.hygienelabs"));
+        assertThat(errors.get(0)).contains("com.acme.ArtifactIdRule");
+        assertThat(errors.get(1)).contains("com.acme.OwnerRule").doesNotContain("since");
     }
 
     @Test
