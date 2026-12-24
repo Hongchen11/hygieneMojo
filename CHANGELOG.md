@@ -3,6 +3,13 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- A finding about something declared in a parent pom from the local Maven repository points at `<parent>` in the project's own pom. Before, the JSON report had a path with `../` and the SARIF report an absolute path of the machine, which GitHub can't show. A parent pom that is part of the repository is still the position, as before.
+- On Windows, a path to a file on another drive no longer makes the version checks crash (`ValidatorFileUtils.relativePath`).
+
 ## [0.7.2] - 2026-12-24
 
 ### Fixed
