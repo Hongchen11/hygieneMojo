@@ -94,4 +94,44 @@ class DependencyVersionPinningValidatorTest {
                 .singleElement()
                 .satisfies(f -> assertThat(f.ruleId()).isEqualTo("HM-DEP-003"));
     }
+
+    @Test
+    void springBootStarterTestInCompileScopeIsWarning() {
+        assertThat(run(dependency("org.springframework.boot", "spring-boot-starter-test", "3.5.0")))
+                .singleElement()
+                .satisfies(f -> assertThat(f.ruleId()).isEqualTo("HM-DEP-003"));
+    }
+
+    @Test
+    void testcontainersInCompileScopeIsWarning() {
+        assertThat(run(dependency("org.testcontainers", "testcontainers", "1.20.4")))
+                .singleElement()
+                .satisfies(f -> assertThat(f.ruleId()).isEqualTo("HM-DEP-003"));
+    }
+
+    @Test
+    void restAssuredInCompileScopeIsWarning() {
+        assertThat(run(dependency("io.rest-assured", "rest-assured", "5.5.0")))
+                .singleElement()
+                .satisfies(f -> assertThat(f.ruleId()).isEqualTo("HM-DEP-003"));
+    }
+
+    @Test
+    void awaitilityInCompileScopeIsWarning() {
+        assertThat(run(dependency("org.awaitility", "awaitility", "4.2.2")))
+                .singleElement()
+                .satisfies(f -> assertThat(f.ruleId()).isEqualTo("HM-DEP-003"));
+    }
+
+    @Test
+    void h2InRuntimeScopePasses() {
+        assertThat(run(dependency("com.h2database", "h2", "2.3.232", "runtime"))).isEmpty();
+    }
+
+    @Test
+    void h2InCompileScopeIsWarning() {
+        assertThat(run(dependency("com.h2database", "h2", "2.3.232")))
+                .singleElement()
+                .satisfies(f -> assertThat(f.ruleId()).isEqualTo("HM-DEP-003"));
+    }
 }
