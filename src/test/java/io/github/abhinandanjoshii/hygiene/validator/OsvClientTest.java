@@ -80,6 +80,16 @@ class OsvClientTest {
     }
 
     @Test
+    void aMalwareReportStaysMaliciousWithAVector() throws Exception {
+        osv.batchResponses.add("{\"results\":[{\"vulns\":[{\"id\":\"MAL-2026-1\"}]}]}");
+        osv.vulns.put("MAL-2026-1", "{\"id\":\"MAL-2026-1\","
+                + "\"severity\":[{\"type\":\"CVSS_V3\",\"score\":\"CVSS:3.1/AV:N/AC:H/PR:L/UI:R/S:U/C:L/I:L/A:N\"}]}");
+
+        assertThat(client().query(List.of(TEXT)).get(TEXT)).extracting(OsvClient.Vuln::severity)
+                .containsExactly(OsvClient.MALICIOUS);
+    }
+
+    @Test
     void aCvss4VectorAloneStaysUnknown() throws Exception {
         osv.batchResponses.add("{\"results\":[{\"vulns\":[{\"id\":\"GHSA-1\"}]}]}");
         osv.vulns.put("GHSA-1", "{\"id\":\"GHSA-1\",\"severity\":[{\"type\":\"CVSS_V4\","
