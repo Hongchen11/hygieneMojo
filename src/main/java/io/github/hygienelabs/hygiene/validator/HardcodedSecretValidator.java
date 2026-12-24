@@ -32,6 +32,11 @@ public final class HardcodedSecretValidator implements HygieneValidator {
             ".tsx", ".jsx", ".mjs", ".cjs", ".vue", ".groovy", ".ps1"
     );
 
+    // ''' starts a text block there too, but not in Java or Kotlin
+    private static final Set<String> SINGLE_QUOTE_BLOCK_EXTENSIONS = Set.of(".groovy", ".gradle", ".py", ".toml");
+    // # starts a comment there, // does not
+    private static final Set<String> HASH_COMMENT_EXTENSIONS = Set.of(".py", ".toml", ".ps1");
+
     // .env.example and the like are committed on purpose
     private static final Set<String> ENV_TEMPLATES = Set.of(".example", ".sample", ".template", ".dist");
 
@@ -71,12 +76,13 @@ public final class HardcodedSecretValidator implements HygieneValidator {
         String name = file.getName();
         boolean entropy = cfg.isEntropyDetection() && hasReadableValues(name);
         boolean code = SecretPatterns.isCode(name);
-        boolean inTextBlock = false;
+        List<String> delimiters = textBlockDelimiters(name);
+        String openBlock = null;
 
         for (int i = 0; i < lines.size(); i++) {
             String line = lines.get(i);
-            boolean textBlockLine = inTextBlock;
-            if (code && togglesTextBlock(line)) inTextBlock = !inTextBlock;
+            boolean textBlockLine = openBlock != null;
+            if (code) openBlock = openBlockAfter(name, delimiters, line, openBlock);
 
             String next = i + 1 < lines.size() ? lines.get(i + 1) : "";
             String match = SecretPatterns.match(path, line, next, textBlockLine);
@@ -96,8 +102,63 @@ public final class HardcodedSecretValidator implements HygieneValidator {
         }
     }
 
-    private static boolean togglesTextBlock(String line) {
-        return (line.split("\"\"\"", -1).length - 1) % 2 == 1;
+    private static List<String> textBlockDelimiters(String name) {
+        return name.equals("Jenkinsfile") || ValidatorFileUtils.hasExtension(name, SINGLE_QUOTE_BLOCK_EXTENSIONS)
+                ? List.of("\"\"\"", "'''")
+                : List.of("\"\"\"");
+    }
+
+    // the delimiter of the text block that is still open at the end of the line, null when there is none;
+    // a delimiter in a comment or in a normal string does not count
+    static String openBlockAfter(String name, List<String> delimiters, String line, String openBlock) {
+        if (openBlock == null && SecretPatterns.isComment(name, line.trim())) return null;
+        boolean hashComments = ValidatorFileUtils.hasExtension(name, HASH_COMMENT_EXTENSIONS);
+        String open = openBlock;
+        int i = 0;
+        while (i < line.length()) {
+            if (open != null) {
+                int end = line.indexOf(open, i);
+                if (end < 0) return open;
+                i = end + open.length();
+                open = null;
+                continue;
+            }
+            String delimiter = delimiterAt(delimiters, line, i);
+            char c = line.charAt(i);
+            if (delimiter != null) {
+                open = delimiter;
+                i += delimiter.length();
+            } else if (c == '"' || c == '\'') {
+                i = endOfString(line, i);
+            } else if (line.startsWith("/*", i)) {
+                int end = line.indexOf("*/", i + 2);
+                if (end < 0) return null;
+                i = end + 2;
+            } else if (hashComments ? c == '#' : line.startsWith("//", i)) {
+                return null;
+            } else {
+                i++;
+            }
+        }
+        return open;
+    }
+
+    private static String delimiterAt(List<String> delimiters, String line, int i) {
+        for (String delimiter : delimiters) {
+            if (line.startsWith(delimiter, i)) return delimiter;
+        }
+        return null;
+    }
+
+    // the index after the closing quote, or the end of the line when the string is not closed on it
+    private static int endOfString(String line, int start) {
+        char quote = line.charAt(start);
+        for (int i = start + 1; i < line.length(); i++) {
+            char c = line.charAt(i);
+            if (c == '\\') i++;
+            else if (c == quote) return i + 1;
+        }
+        return line.length();
     }
 
     // lockfiles are full of hashes, and scripts for the browser of embedded data
