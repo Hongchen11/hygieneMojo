@@ -29,7 +29,7 @@ You can have three open issues at a time, so that others find something too. An 
 
 If there is no pull request and no news for two weeks, the helper bot asks whether you are still working on it. A short answer is enough. Without one, the issue becomes free again a week later.
 
-Issues with `needs decision` are not ready yet, but ideas are welcome there.
+All other issues, for example those with `needs decision`, need an approach first. Describe in a comment how you would solve it. Once a maintainer has approved the approach, the issue is assigned to you and you can start.
 
 ## Development setup
 
