@@ -5,6 +5,7 @@ import io.github.abhinandanjoshii.hygiene.model.ValidationContext;
 import org.apache.maven.model.InputLocation;
 import org.apache.maven.model.InputLocationTracker;
 import org.apache.maven.model.Parent;
+import org.apache.maven.project.MavenProject;
 
 import java.io.File;
 import java.io.IOException;
@@ -12,6 +13,9 @@ import java.nio.file.Path;
 import java.util.Objects;
 
 final class PomLocations {
+
+    // a chain of parents in one repository is short, this only stops a broken one
+    private static final int MAX_PARENTS = 50;
 
     private PomLocations() {}
 
@@ -40,12 +44,23 @@ final class PomLocations {
         return FindingLocation.at(sourcePath, loc.getLineNumber());
     }
 
+    // the <parent> that names the external pom. for a module that is in the pom of the repository
+    // at the top, not in its own, so every module points at the same line and the finding shows up once
     private static FindingLocation parentOf(ValidationContext context, String pomPath) {
-        Parent parent = PomModels.raw(context.getProject()).getParent();
-        InputLocation loc = parent != null ? parent.getLocation("") : null;
+        MavenProject naming = context.getProject();
+        for (int depth = 0; depth < MAX_PARENTS; depth++) {
+            MavenProject parent = naming.getParent();
+            if (parent == null || parent.getFile() == null || isExternal(context, parent.getFile())) break;
+            naming = parent;
+        }
+        String path = naming == context.getProject() || naming.getFile() == null
+                ? pomPath : ValidatorFileUtils.relativePath(context.getProjectRoot(), naming.getFile());
+
+        Parent element = PomModels.raw(naming).getParent();
+        InputLocation loc = element != null ? element.getLocation("") : null;
         return loc != null && loc.getLineNumber() > 0
-                ? FindingLocation.at(pomPath, loc.getLineNumber())
-                : FindingLocation.file(pomPath);
+                ? FindingLocation.at(path, loc.getLineNumber())
+                : FindingLocation.file(path);
     }
 
     // a pom in the local repository, also when that is inside the project (-Dmaven.repo.local=.m2),
