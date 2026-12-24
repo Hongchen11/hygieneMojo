@@ -1,10 +1,15 @@
-name: Welcome
+name: Pull requests
 
-# greets people who open their first pull request here. a workflow that a fork starts may not write comments,
-# and github blocks pull_request_target, so this one looks for new pull requests every 15 minutes
+# labels pull requests and greets people who open their first one here. a workflow that a fork starts may not
+# write anything, and github blocks pull_request_target. CI starts for each pull request, also when it still
+# waits for an approval, and that starts this workflow with the rights and the code of main.
+# the schedule is for what got lost, github often starts it hours late or not at all
 on:
+  workflow_run:
+    workflows: [ CI ]
+    types: [ requested ]
   schedule:
-    - cron: '7,22,37,52 * * * *'
+    - cron: '7,37 * * * *'
   workflow_dispatch:
 
 permissions: {}
@@ -14,10 +19,34 @@ defaults:
   run:
     shell: bash
 
+# every run looks at all open pull requests, so it doesn't matter when a waiting one is replaced
 concurrency:
-  group: welcome
+  group: pull-requests
 
 jobs:
+  label:
+    name: Label
+    if: ${{ !github.event.repository.fork }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Label by the type in the title
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          # who changed the label by hand had a reason, so one of them is enough
+          gh api --paginate "repos/$REPO/pulls?state=open&per_page=100" | jq -r '
+            { feat: "enhancement", fix: "bug", docs: "documentation", test: "tests", refactor: "refactoring" } as $names
+            | .[] | select(any(.labels[]; .name | IN($names[], "dependencies")) | not)
+            | ($names[.title | ascii_downcase | capture("^(?<type>[a-z]+)(\\([^)]*\\))?!?:").type] // empty) as $label
+            | "\(.number) \($label)"' |
+          while read -r number label; do
+            gh api "repos/$REPO/issues/$number/labels" -f "labels[]=$label" --silent < /dev/null
+          done
+
   welcome:
     name: Welcome
     if: ${{ !github.event.repository.fork }}

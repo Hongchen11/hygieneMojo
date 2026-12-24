@@ -39,8 +39,9 @@ jobs:
           cache: maven
 
       # unit tests, integration builds and the coverage minimum
+      # with the maven wrapper, as in CONTRIBUTING.md
       - name: Build and test
-        run: mvn -B -ntp clean verify
+        run: ${{ runner.os == 'Windows' && '.\mvnw.cmd' || './mvnw' }} -B -ntp clean verify
 
   # building this repo needs a newer maven, but the plugin has to work on the oldest one the readme promises
   oldest-maven:
@@ -136,7 +137,14 @@ jobs:
           key: maven-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
 
       - name: Package with sources and javadoc
-        run: mvn -B -ntp -P release package -DskipTests
+        run: ./mvnw -B -ntp -P release package -DskipTests
+
+      # otherwise nobody could check that a release was built from this code
+      - name: Build again and compare the jars
+        run: |
+          sha256sum target/*.jar | tee "$RUNNER_TEMP/first-build"
+          ./mvnw -B -ntp -P release clean package -DskipTests
+          sha256sum --check "$RUNNER_TEMP/first-build"
 
   commits:
     name: Commit messages
@@ -162,6 +170,20 @@ jobs:
             exit 1
           fi
 
+  changelog:
+    name: Changelog
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # the pull request merged into its target, and the target as the first parent
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+
+      - name: Check the entry
+        run: python3 .github/scripts/changelog.py check HEAD^1
+
   dependency-review:
     name: Dependency review
     if: github.event_name == 'pull_request'
@@ -179,7 +201,7 @@ jobs:
   ci-passed:
     name: CI passed
     if: always()
-    needs: [ build, oldest-maven, self-check, release-build, commits, dependency-review ]
+    needs: [ build, oldest-maven, self-check, release-build, commits, changelog, dependency-review ]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
