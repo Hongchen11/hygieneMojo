@@ -569,6 +569,7 @@ Every parameter has a `hygiene.*` property, so it can be set in the pom or on th
 * **Integration tests** (`src/it`, `maven-invoker-plugin`): real Maven builds of fixture projects, checked by `verify.groovy`.
   * `clean-project` passes with no findings.
   * `dirty-project` fails, with every expected rule ID, correct SARIF locations, a valid and an expired waiver.
+  * `duplicate-dependency` checks `HM-DEP-004`. It is skipped on Maven 3.10 and newer, which refuse such a pom themselves.
   * `custom-rule-project` runs a rule from the `custom-rule` jar, which is built first.
   * `multi-module` checks scoping, that SARIF paths are relative to the reactor root and that the SARIF file of the root has all findings.
 
@@ -616,6 +617,7 @@ hygieneMojo
 │       ├── custom-rule
 │       ├── custom-rule-project
 │       ├── dirty-project
+│       ├── duplicate-dependency
 │       ├── multi-module
 │       └── settings.xml
 │
