@@ -2,34 +2,50 @@
 
 This page is for maintainers. Users get new versions from Maven Central, so nothing reaches them before a release, also when it is already on `main`.
 
-```mermaid
-flowchart TD
-    A["Merge the pull request with the new version"] --> B["Start the workflow Release"]
-    B --> C{"Version, changelog and CI fine?"}
-    C -->|"no"| A
-    C -->|"yes"| D["A maintainer approves"]
-    D --> E["Test, sign and publish to Maven Central"]
-    E --> F["Tag and GitHub release"]
-```
+![Merge the new version, start the release workflow, and approve it. Then it publishes to Maven Central, creates the tag and the GitHub release, and tells the contributors](docs/images/release.svg)
 
 ## Make a release
 
-1. Open a pull request that sets the new version in `pom.xml`, [README.md](README.md), [CONTRIBUTING.md](CONTRIBUTING.md) and the issue forms, and replaces `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md) with `## [X.Y.Z] - <date>`. Merge it.
+1. Open a pull request that sets the new version in `pom.xml`, [README.md](README.md), [docs/custom-rules.md](docs/custom-rules.md), [CONTRIBUTING.md](CONTRIBUTING.md) and the issue forms. Run `python3 .github/scripts/changelog.py release X.Y.Z`, which moves the entries from [changelog.d](changelog.d/README.md) to [CHANGELOG.md](CHANGELOG.md). Set `project.build.outputTimestamp` in `pom.xml` to the date it wrote there. Merge it.
 2. Optional: start the workflow **Real projects** on `main`. It compares the findings with the last release.
 3. When CI on `main` is green, open **Actions → Release → Run workflow** and enter the version.
 4. Approve the job **Publish to Maven Central**. This can't be undone, a published version can't be changed or deleted.
 
-The tag and the GitHub release are created after Maven Central has the version. The text comes from the changelog, and GitHub adds the merged pull requests and new contributors.
+The tag and the GitHub release are created after Maven Central has the version. The text comes from the changelog, and GitHub adds the merged pull requests and new contributors. The jars, their signatures and the proof of origin are attached to it.
+
+At the end, the helper bot tells everybody whose work is in the release, with one comment per person. Who reported a bug that somebody else fixed gets a comment on the issue. To see the comments before, run `GH_REPO=<owner>/<repo> python3 .github/scripts/release-thanks.py X.Y.Z --dry-run` after the tag exists, or for an older version.
 
 ### By hand
 
 ```bash
-mvn clean deploy -P release
+./mvnw clean deploy -P release
 git tag -a vX.Y.Z -m vX.Y.Z
 git push origin vX.Y.Z
 ```
 
-This needs the signing key and a `central` server in `~/.m2/settings.xml`. The pushed tag creates the GitHub release.
+This needs the signing key and a `central` server in `~/.m2/settings.xml`. The pushed tag creates the GitHub release. A release made by hand has no proof of origin and no files on GitHub.
+
+## Check a release
+
+Anybody can check where a jar comes from:
+
+- **Proof of origin.** The workflow signs which commit and which workflow run built the jars. This works for versions after 0.7.2 that were released by the workflow:
+
+  ```bash
+  gh attestation verify hygiene-maven-plugin-X.Y.Z.jar --repo abhinandanjoshii/hygieneMojo
+  ```
+
+  The proof is also a file of the GitHub release. With `--bundle hygiene-maven-plugin-X.Y.Z.intoto.jsonl`, the command uses this file instead of asking GitHub for it.
+
+- **Reproducible build.** Versions after 0.7.2 can be built again from their tag, and the jars are the same byte for byte. Use the Java version of the [workflow](.github/workflows/release.yml). The javadoc jar is only the same with exactly the same update of Java, for example 21.0.13:
+
+  ```bash
+  git checkout vX.Y.Z
+  ./mvnw -P release clean package -DskipTests
+  shasum -a 256 target/*.jar
+  ```
+
+  CI builds the jars twice for each pull request and compares them.
 
 ## Set it up once
 

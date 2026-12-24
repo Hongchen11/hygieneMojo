@@ -40,6 +40,7 @@ import io.github.abhinandanjoshii.hygiene.validator.ValidatorFileUtils;
 import io.github.abhinandanjoshii.hygiene.validator.VulnerabilityCheckValidator;
 import org.apache.maven.execution.MavenSession;
 import org.apache.maven.plugin.AbstractMojo;
+import org.apache.maven.plugin.MojoExecution;
 import org.apache.maven.plugin.MojoExecutionException;
 import org.apache.maven.plugin.MojoFailureException;
 import org.apache.maven.plugin.descriptor.PluginDescriptor;
@@ -76,6 +77,9 @@ public class HygieneMojo extends AbstractMojo {
     private static final Set<String> NOT_BASELINED = Set.of(
             "HM-VLN-001", "HM-SEC-004", "HM-DB-001", "HM-DB-002", "HM-DB-003");
 
+    private static final String SKIPPED_CHECKS_WARNED = "hygiene.repositoryChecksSkippedWarned";
+    private static final String DEFAULT_PLUGIN_KEY = "io.github.abhinandanjoshii:hygiene-maven-plugin";
+
     @Parameter(defaultValue = "${project}", readonly = true, required = true)
     private MavenProject project;
 
@@ -84,6 +88,9 @@ public class HygieneMojo extends AbstractMojo {
 
     @Parameter(defaultValue = "${plugin}", readonly = true)
     private PluginDescriptor plugin;
+
+    @Parameter(defaultValue = "${mojoExecution}", readonly = true)
+    private MojoExecution mojoExecution;
 
     @Parameter(defaultValue = "${project.build.directory}", readonly = true)
     private File buildDirectory;
@@ -208,6 +215,10 @@ public class HygieneMojo extends AbstractMojo {
 
         ValidationContext context = buildContext();
         List<Waiver> waivers = readWaivers();
+        if (session != null) {
+            warnWhenRepositoryChecksAreSkipped(session.getProjects(),
+                    mojoExecution != null && mojoExecution.getSource() == MojoExecution.Source.CLI);
+        }
 
         List<Finding> allFindings = runValidators(context);
         if (enableSpiRules) {
@@ -251,8 +262,9 @@ public class HygieneMojo extends AbstractMojo {
         synchronized (root) {
             List<Finding> all = ReactorFindings.add(root, session.getProjects().indexOf(project), findings,
                     project.getBasedir(), sourceRoot());
+            // quiet when this module is clean, even if an earlier module had findings
             SarifReportWriter.write(all, pluginVersion(), new File(root.getBuild().getDirectory()),
-                    sourceRoot(), sourceRoot(), getLog());
+                    sourceRoot(), sourceRoot(), getLog(), findings.isEmpty());
         }
     }
 
@@ -358,6 +370,39 @@ public class HygieneMojo extends AbstractMojo {
                 new HiddenCharacterValidator(),
                 new AgentConfigValidator()
         );
+    }
+
+    // the repository-wide checks run only in the project maven was started from. when that one is not
+    // part of the build or doesn't use the plugin, nobody runs them, so say it once per build
+    void warnWhenRepositoryChecksAreSkipped(List<MavenProject> buildProjects, boolean fromCommandLine) {
+        if (project.isExecutionRoot() || buildProjects.isEmpty()) return;
+        String reason = repositoryChecksSkippedReason(buildProjects, pluginKey(), fromCommandLine);
+        if (reason == null) return;
+
+        MavenProject first = buildProjects.get(0);
+        synchronized (first) {
+            if (first.getContextValue(SKIPPED_CHECKS_WARNED) != null) return;
+            first.setContextValue(SKIPPED_CHECKS_WARNED, Boolean.TRUE);
+        }
+        getLog().warn("HygieneMojo: secrets, sensitive files, .gitignore and the other repository-wide checks"
+                + " did not run in this build, because " + reason + ". They run in the project Maven is started"
+                + " from: run Maven from the repository root without -pl or -rf, and declare the plugin in that pom.");
+    }
+
+    // null when a project of the build runs the repository-wide checks
+    static String repositoryChecksSkippedReason(List<MavenProject> buildProjects, String pluginKey,
+                                                boolean fromCommandLine) {
+        MavenProject root = buildProjects.stream().filter(MavenProject::isExecutionRoot).findFirst().orElse(null);
+        if (root == null) return "the project Maven was started from is not part of it, for example with -pl or -rf";
+        // a goal on the command line runs in every project of the build
+        if (fromCommandLine) return null;
+        boolean usesPlugin = root.getBuildPlugins().stream()
+                .anyMatch(p -> (p.getGroupId() + ":" + p.getArtifactId()).equals(pluginKey));
+        return usesPlugin ? null : root.getArtifactId() + ", the project Maven was started from, doesn't use the plugin";
+    }
+
+    private String pluginKey() {
+        return plugin != null ? plugin.getGroupId() + ":" + plugin.getArtifactId() : DEFAULT_PLUGIN_KEY;
     }
 
     List<Finding> runValidators(ValidationContext context) {
@@ -503,20 +548,20 @@ public class HygieneMojo extends AbstractMojo {
     }
 
     private void printReport(List<Finding> findings) {
+        if (findings.isEmpty()) {
+            getLog().info("HygieneMojo: all checks passed");
+            return;
+        }
         getLog().info("");
         getLog().info("──────────────────────────────────────────");
         getLog().info("  HygieneMojo Report");
         getLog().info("──────────────────────────────────────────");
 
-        if (findings.isEmpty()) {
-            getLog().info("  All hygiene checks passed.");
-        } else {
-            for (Finding f : findings) {
-                switch (f.severity()) {
-                    case INFO    -> getLog().info("  "  + f.toLogLine());
-                    case WARNING -> getLog().warn("  "  + f.toLogLine());
-                    case ERROR   -> getLog().error("  " + f.toLogLine());
-                }
+        for (Finding f : findings) {
+            switch (f.severity()) {
+                case INFO    -> getLog().info("  "  + f.toLogLine());
+                case WARNING -> getLog().warn("  "  + f.toLogLine());
+                case ERROR   -> getLog().error("  " + f.toLogLine());
             }
         }
 

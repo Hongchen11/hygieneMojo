@@ -22,6 +22,8 @@ assert root.findings.every { it.ruleId != 'HM-SEC-001' }
 assert root.findings.every { it.ruleId != 'HM-GOV-001' && it.ruleId != 'HM-GOV-002' }
 
 assert moduleA.findings.every { it.ruleId != 'HM-DEP-001' }
+// module-a names the plugin without a version, the parent pins it in its own plugins
+assert moduleA.findings.every { it.ruleId != 'HM-DEP-005' } : "version from the parent was not seen: ${moduleA.findings}"
 // fake-lib is reported, the sibling module-a is a snapshot too but part of this build
 assert moduleB.findings.count { it.ruleId == 'HM-DEP-001' } == 1
 assert moduleB.findings.find { it.ruleId == 'HM-DEP-001' }.message.contains('fake-lib')
@@ -36,5 +38,13 @@ def sarifRoot = json.parse(new File(basedir, 'target/hygiene-report.sarif'))
 assert sarifRoot.runs[0].results.count { it.ruleId == 'HM-DEP-001' } == 1
 assert sarifRoot.runs[0].results.find { it.ruleId == 'HM-DEP-001' } == snapshot
 assert root.findings.every { it.ruleId != 'HM-DEP-001' }
+
+// module-c is clean and built after module-b, which has a finding: it prints one line only,
+// the root SARIF path must not be logged again for it
+def moduleC = json.parse(new File(basedir, 'module-c/target/hygiene-report.json'))
+assert moduleC.findings.isEmpty() : "module-c should be clean: ${moduleC.findings}"
+def afterModuleC = log.substring(log.indexOf('Building module-c'))
+assert afterModuleC.contains('HygieneMojo: all checks passed')
+assert !afterModuleC.contains('SARIF report written') : 'clean module after a dirty one printed a second line'
 
 return true
