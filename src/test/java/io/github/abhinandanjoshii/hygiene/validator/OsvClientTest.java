@@ -59,6 +59,37 @@ class OsvClientTest {
     }
 
     @Test
+    void ratesAVulnerabilityFromItsCvssVectorWhenTheDatabaseGivesNoWord() throws Exception {
+        osv.batchResponses.add("{\"results\":[{\"vulns\":[{\"id\":\"GHSA-test-0001\"}]}]}");
+        osv.vulns.put("GHSA-test-0001", "{\"id\":\"GHSA-test-0001\",\"summary\":\"remote code execution\","
+                + "\"severity\":[{\"type\":\"CVSS_V3\",\"score\":\"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H\"}]}");
+
+        assertThat(client().query(List.of(TEXT)).get(TEXT)).extracting(OsvClient.Vuln::severity)
+                .containsExactly("CRITICAL");
+    }
+
+    @Test
+    void theWordFromTheDatabaseWinsOverTheVector() throws Exception {
+        osv.batchResponses.add("{\"results\":[{\"vulns\":[{\"id\":\"GHSA-1\"}]}]}");
+        osv.vulns.put("GHSA-1", "{\"id\":\"GHSA-1\","
+                + "\"severity\":[{\"type\":\"CVSS_V3\",\"score\":\"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H\"}],"
+                + "\"database_specific\":{\"severity\":\"Moderate\"}}");
+
+        assertThat(client().query(List.of(TEXT)).get(TEXT)).extracting(OsvClient.Vuln::severity)
+                .containsExactly("MODERATE");
+    }
+
+    @Test
+    void aCvss4VectorAloneStaysUnknown() throws Exception {
+        osv.batchResponses.add("{\"results\":[{\"vulns\":[{\"id\":\"GHSA-1\"}]}]}");
+        osv.vulns.put("GHSA-1", "{\"id\":\"GHSA-1\",\"severity\":[{\"type\":\"CVSS_V4\","
+                + "\"score\":\"CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N\"}]}");
+
+        assertThat(client().query(List.of(TEXT)).get(TEXT)).extracting(OsvClient.Vuln::severity)
+                .containsExactly("UNKNOWN");
+    }
+
+    @Test
     void followsPagination() throws Exception {
         osv.batchResponses.add("{\"results\":[{},{\"vulns\":[{\"id\":\"A\"}],\"next_page_token\":\"tok\"}]}");
         osv.batchResponses.add("{\"results\":[{\"vulns\":[{\"id\":\"B\"}]}]}");
