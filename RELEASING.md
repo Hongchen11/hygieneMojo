@@ -41,7 +41,7 @@ Anybody can check where a jar comes from:
   gh attestation verify hygiene-maven-plugin-X.Y.Z.jar --repo abhinandanjoshii/hygieneMojo
   ```
 
-- **Reproducible build.** Versions after 0.7.2 can be built again from their tag, with the same Java version as in the [workflow](.github/workflows/release.yml), and the jars are the same byte for byte:
+- **Reproducible build.** Versions after 0.7.2 can be built again from their tag, and the jars are the same byte for byte. Use the Java version of the [workflow](.github/workflows/release.yml). The javadoc jar is only the same with exactly the same update of Java, for example 21.0.13:
 
   ```bash
   git checkout vX.Y.Z
