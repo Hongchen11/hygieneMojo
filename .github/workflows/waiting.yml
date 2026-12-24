@@ -1,0 +1,79 @@
+name: Waiting for the author
+
+# reminds and later closes, but only where the author has to answer.
+# issues get the label by hand, pull requests when a review asks for changes
+on:
+  schedule:
+    - cron: '41 5 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+# unlike the default, this one also fails when a command in front of a | does
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: waiting
+
+jobs:
+  remind:
+    name: Remind
+    # forks have the schedule too
+    if: ${{ !github.event.repository.fork }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Update the label
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          export waiting='waiting for author'
+
+          # a push or a comment of the author after the last review means that it is our turn
+          gh pr list --limit 200 --json number --jq '.[].number' |
+          while read -r number; do
+            pr=$(gh pr view "$number" --json labels,author,reviews,commits,comments)
+            read -r wait labelled <<< "$(jq -r '
+              .author.login as $author
+              | ([.reviews[] | select(.state == "CHANGES_REQUESTED") | .submittedAt] | max) as $asked
+              | ([.reviews[] | select(.state == "APPROVED") | .submittedAt] | max) as $approved
+              | ([.commits[].committedDate, (.comments[] | select(.author.login == $author) | .createdAt)] | max) as $answered
+              | "\($asked != null and $asked > ($approved // "") and $asked > ($answered // "")) \(any(.labels[]; .name == env.waiting))"
+              ' <<< "$pr")"
+
+            [ "$wait" = "$labelled" ] && continue
+            if [ "$wait" = true ]; then
+              gh pr edit "$number" --add-label "$waiting"
+            else
+              gh pr edit "$number" --remove-label "$waiting" --remove-label inactive
+            fi
+          done
+
+          gh issue list --label "$waiting" --limit 50 --json number,author,comments | jq -r '
+            .[] | select(.comments != [] and .comments[-1].author.login == .author.login) | .number' |
+          while read -r number; do
+            gh issue edit "$number" --remove-label "$waiting" --remove-label inactive
+          done
+
+      - uses: actions/stale@4391f3da665fdf50b6810c1a66712fb9ba21aa93 # v11.0.0
+        with:
+          only-labels: waiting for author
+          stale-issue-label: inactive
+          stale-pr-label: inactive
+          days-before-stale: 14
+          days-before-close: 30
+          stale-pr-message: >
+            A friendly reminder: this pull request waits for the changes from the review.
+            If something is unclear or you need more time, just say so here.
+            Without an answer it is closed in 30 days, and it can be reopened at any time.
+          stale-issue-message: >
+            A friendly reminder: we need an answer from you to continue here.
+            Without one, this issue is closed in 30 days. It can be reopened at any time.
+          close-pr-message: Closed because there was no answer. If you want to continue, comment here and we reopen it.
+          close-issue-message: Closed because there was no answer. If it still matters to you, comment here and we reopen it.
