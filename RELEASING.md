@@ -14,7 +14,7 @@ flowchart TD
 
 ## Make a release
 
-1. Open a pull request that sets the new version in `pom.xml`, [README.md](README.md), [CONTRIBUTING.md](CONTRIBUTING.md) and the issue forms, and replaces `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md) with `## [X.Y.Z] - <date>`. Merge it.
+1. Open a pull request that sets the new version in `pom.xml`, [README.md](README.md), [CONTRIBUTING.md](CONTRIBUTING.md) and the issue forms, and replaces `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md) with `## [X.Y.Z] - <date>`. Set `project.build.outputTimestamp` in `pom.xml` to the same date. Merge it.
 2. Optional: start the workflow **Real projects** on `main`. It compares the findings with the last release.
 3. When CI on `main` is green, open **Actions → Release → Run workflow** and enter the version.
 4. Approve the job **Publish to Maven Central**. This can't be undone, a published version can't be changed or deleted.
@@ -29,7 +29,27 @@ git tag -a vX.Y.Z -m vX.Y.Z
 git push origin vX.Y.Z
 ```
 
-This needs the signing key and a `central` server in `~/.m2/settings.xml`. The pushed tag creates the GitHub release.
+This needs the signing key and a `central` server in `~/.m2/settings.xml`. The pushed tag creates the GitHub release. A release made by hand has no proof of origin.
+
+## Check a release
+
+Anybody can check where a jar comes from:
+
+- **Proof of origin.** The workflow signs which commit and which workflow run built the jars. This works for versions after 0.7.2 that were released by the workflow:
+
+  ```bash
+  gh attestation verify hygiene-maven-plugin-X.Y.Z.jar --repo abhinandanjoshii/hygieneMojo
+  ```
+
+- **Reproducible build.** Versions after 0.7.2 can be built again from their tag, with the same Java version as in the [workflow](.github/workflows/release.yml), and the jars are the same byte for byte:
+
+  ```bash
+  git checkout vX.Y.Z
+  ./mvnw -P release clean package -DskipTests
+  shasum -a 256 target/*.jar
+  ```
+
+  CI builds the jars twice for each pull request and compares them.
 
 ## Set it up once
 

@@ -51,6 +51,9 @@ jobs:
     environment: maven-central
     permissions:
       contents: read
+      # both only for the proof of origin
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -78,6 +81,14 @@ jobs:
         run: >
           mvn -B -ntp -P release clean deploy -DskipTests -Dinvoker.skip=true
           -Dgpg.signer=bc -DwaitUntil=published -DwaitMaxTime=3600
+
+      # says which commit and workflow built the jars. the version is already published here,
+      # so a problem must not stop the github release
+      - name: Sign the proof of origin
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        continue-on-error: true
+        with:
+          subject-path: target/*.jar
 
   github-release:
     name: GitHub release

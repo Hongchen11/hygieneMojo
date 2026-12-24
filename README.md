@@ -557,6 +557,8 @@ To start, pick a [free issue](https://github.com/abhinandanjoshii/hygieneMojo/is
 
 If you find a security problem in HygieneMojo itself, please **do not open a public issue**. Report it privately, as described in [SECURITY.md](SECURITY.md), through [GitHub's vulnerability reporting](https://github.com/abhinandanjoshii/hygieneMojo/security/advisories/new) (**Security → Report a vulnerability**).
 
+Releases after 0.7.2 can be [checked](RELEASING.md#check-a-release): the build is reproducible, and the release workflow signs which commit the jars come from.
+
 If HygieneMojo flags a real credential in your repository, rotate that credential. Deleting the line is not enough, because the secret stays in git history.
 
 ---
