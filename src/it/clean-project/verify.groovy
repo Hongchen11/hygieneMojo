@@ -2,6 +2,8 @@ import groovy.json.JsonSlurper
 
 def log = new File(basedir, 'build.log').text
 assert log.contains('BUILD SUCCESS')
+assert log.contains('HygieneMojo: all checks passed')
+assert !log.contains('HygieneMojo Report')
 
 def report = new JsonSlurper().parse(new File(basedir, 'target/hygiene-report.json'))
 assert report.passed == true
