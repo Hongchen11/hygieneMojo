@@ -1,0 +1,4 @@
+# the list that github adds to the text of a release
+changelog:
+  exclude:
+    labels: [ dependencies ]

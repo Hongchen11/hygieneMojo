@@ -1,0 +1,67 @@
+name: Claim an issue
+
+# "take" assigns an issue to whoever wrote the comment, "untake" gives it back
+on:
+  issue_comment:
+    types: [ created ]
+
+permissions: {}
+
+# unlike the default, this one also fails when a command in front of a | does
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: claim-${{ github.event.issue.number }}
+
+jobs:
+  claim:
+    name: Claim
+    if: >-
+      !github.event.issue.pull_request && github.event.issue.state == 'open' &&
+      contains(fromJSON('["take", "/take", "untake", "/untake"]'), github.event.comment.body)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Assign or unassign
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ISSUE: ${{ github.event.issue.number }}
+          COMMENT: ${{ github.event.comment.id }}
+          LOGIN: ${{ github.event.comment.user.login }}
+          BODY: ${{ github.event.comment.body }}
+        run: |
+          reply() { gh api "repos/$REPO/issues/$ISSUE/comments" -f body="$1" --silent; }
+          done_with() { gh api "repos/$REPO/issues/comments/$COMMENT/reactions" -f content="$1" --silent; }
+
+          # read again, two people can comment at the same time
+          issue=$(gh api "repos/$REPO/issues/$ISSUE")
+          mine=$(jq --arg me "$LOGIN" 'any(.assignees[]; .login == $me)' <<< "$issue")
+          others=$(jq --arg me "$LOGIN" 'any(.assignees[]; .login != $me)' <<< "$issue")
+          free=$(jq 'any(.labels[]; .name == "good first issue" or .name == "help wanted")
+                     and all(.labels[]; .name != "needs decision")' <<< "$issue")
+
+          shopt -s nocasematch
+          case "$BODY" in
+            *untake)
+              if [ "$mine" = true ]; then
+                gh api -X DELETE "repos/$REPO/issues/$ISSUE/assignees" -f "assignees[]=$LOGIN" --silent
+              fi
+              done_with +1 ;;
+            *)
+              if [ "$mine" = true ]; then
+                done_with +1
+              elif [ "$others" = true ]; then
+                reply "Somebody is already working on this issue. The [free ones](https://github.com/$REPO/issues?q=is%3Aissue+is%3Aopen+no%3Aassignee+label%3A%22good+first+issue%22%2C%22help+wanted%22) have nobody assigned."
+              elif [ "$free" != true ]; then
+                reply "This issue isn't free to take yet, a maintainer has to decide something first. Ideas and comments are welcome. The [free ones](https://github.com/$REPO/issues?q=is%3Aissue+is%3Aopen+no%3Aassignee+label%3A%22good+first+issue%22%2C%22help+wanted%22) are labelled \`good first issue\` or \`help wanted\`."
+              else
+                gh api "repos/$REPO/issues/$ISSUE/assignees" -f "assignees[]=$LOGIN" --silent
+                reply "It's yours, thank you! [CONTRIBUTING.md](https://github.com/$REPO/blob/HEAD/CONTRIBUTING.md) explains the setup. If you have a question, ask it here. If you can't continue, comment \`untake\` so that somebody else can."
+                done_with +1
+              fi ;;
+          esac

@@ -14,6 +14,17 @@ Contributions of all sizes are welcome: bug reports, false-positive reports, new
 
 Ideas for new checks are welcome as issues too. Describe the failure pattern you want to catch and why it should break (or warn in) a build.
 
+## Taking an issue
+
+Issues with the label `good first issue` or `help wanted` are free to take. Write a comment with only this word in it:
+
+| Comment | What happens |
+|---------|--------------|
+| `take` | the issue is assigned to you |
+| `untake` | you give it back, so that somebody else can take it |
+
+Issues with `needs decision` are not ready yet, but ideas are welcome there.
+
 ## Development setup
 
 You need JDK 17 or newer and Maven 3.9 or newer. (Projects that use the plugin only need Maven 3.6.3.)
@@ -69,5 +80,9 @@ CI runs on every pull request, whatever branch it targets. All of these have to 
 | Dependency review | the PR adds no dependency with a known high or critical vulnerability | |
 
 CodeQL also scans the code and the workflows for security problems.
+
+When you change the plugin itself, **Real projects** runs it on some well-known projects and shows which findings appear or disappear. Open the summary of the job to see them. A difference doesn't fail the check, but please say in the pull request why it is right.
+
+A pull request that waits for changes from you gets a reminder after two weeks without news. It is closed 30 days later and can be reopened at any time.
 
 By taking part you agree to follow the [code of conduct](CODE_OF_CONDUCT.md).
