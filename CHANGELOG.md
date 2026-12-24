@@ -3,6 +3,12 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- `HardcodedSecretValidator` (`HM-SEC-001`) also scans `.tsx`, `.jsx`, `.mjs`, `.cjs`, `.vue`, `.groovy`, `.sql`, `.ps1`, `.bat`, `.cmd` and `.mk` files, Jenkinsfiles and Makefiles. In the scripts for the browser, PowerShell scripts and Jenkinsfiles only string literals count, as in other code. Comments in SQL (`--`) and batch files (`REM`, `::`) and batch variables such as `%DB_PASSWORD%` are not reported. Scripts for the browser are not searched for random strings (`HM-SEC-002`), like `.js` and `.ts` before.
+
 ## [0.7.2] - 2026-12-24
 
 ### Fixed
