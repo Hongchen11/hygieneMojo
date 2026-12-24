@@ -135,7 +135,7 @@ public final class SarifReportWriter {
         return "{\"id\": " + Json.quote(id)
                 + ", \"name\": " + Json.quote(name)
                 + ", \"shortDescription\": {\"text\": " + Json.quote(description) + "}"
-                + ", \"helpUri\": " + Json.quote(INFORMATION_URI + "#validators")
+                + ", \"helpUri\": " + Json.quote(INFORMATION_URI + "#what-it-checks")
                 + ", \"properties\": {\"validator\": " + Json.quote(sample.validatorName()) + "}"
                 + ", \"defaultConfiguration\": {\"level\": " + Json.quote(level(level)) + "}}";
     }
