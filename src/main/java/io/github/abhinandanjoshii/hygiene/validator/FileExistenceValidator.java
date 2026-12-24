@@ -12,7 +12,7 @@ import java.util.List;
 public final class FileExistenceValidator implements HygieneValidator {
 
     private static final List<String> DEFAULT_README_CANDIDATES =
-            List.of("README.md", "README", "readme.md", "README.rst", "README.txt");
+            List.of("README.md", "README", "readme.md", "README.rst", "README.adoc", "README.txt");
 
     private static final List<String> DEFAULT_LICENSE_CANDIDATES =
             List.of("LICENSE", "LICENSE.txt", "LICENSE.md", "COPYING");
