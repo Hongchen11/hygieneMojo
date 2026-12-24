@@ -131,6 +131,8 @@ final class OsvClient {
 
     // some databases give no word, only a cvss vector, so the rating comes from its score
     private static String cvssRating(Object severities, String id) {
+        // a malicious package is an error whatever its vector says
+        if (id.startsWith("MAL-")) return MALICIOUS;
         for (Object entry : list(severities)) {
             Map<?, ?> severity = map(entry);
             if ("CVSS_V3".equals(severity.get("type")) && severity.get("score") instanceof String vector) {
