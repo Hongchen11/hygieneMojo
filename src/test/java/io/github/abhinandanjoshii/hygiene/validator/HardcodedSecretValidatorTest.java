@@ -301,6 +301,16 @@ class HardcodedSecretValidatorTest {
     }
 
     @Test
+    void javaPackageNamedTargetIsScanned() throws Exception {
+        write(root, "src/main/java/com/acme/target/Config.java",
+                "class Config {\n    String password = \"hunter2hunter2\";\n}\n");
+        write(root, "target/classes/app.properties", "password=hunter2hunter2\n");
+
+        assertThat(validator.validate(context(root))).singleElement()
+                .satisfies(f -> assertThat(f.location().filePath()).isEqualTo("src/main/java/com/acme/target/Config.java"));
+    }
+
+    @Test
     void mavenDirectoryCanBeSkipped() throws Exception {
         write(root, ".mvn/jvm.config", "-Dtoken=s3cr3t-t0ken-value\n");
         HygieneConfiguration cfg = new HygieneConfiguration();

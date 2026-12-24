@@ -29,6 +29,17 @@ class ValidatorFileUtilsTest {
     }
 
     @Test
+    void packageNamedTargetIsNotSkipped() throws Exception {
+        write(root, "module/pom.xml", "<project/>\n");
+        write(root, "src/it/sample/pom.xml", "<project/>\n");
+
+        assertThat(ValidatorFileUtils.shouldSkipDirectory(root.resolve("src/main/java/com/acme/target").toFile(), context(root))).isFalse();
+        assertThat(ValidatorFileUtils.shouldSkipDirectory(root.resolve("module/target").toFile(), context(root))).isTrue();
+        assertThat(ValidatorFileUtils.shouldSkipDirectory(root.resolve("src/it/sample/target").toFile(), context(root))).isTrue();
+        assertThat(ValidatorFileUtils.shouldSkipDirectory(root.resolve("tools/target").toFile(), context(root))).isTrue();
+    }
+
+    @Test
     void configuredSkipDirectories() {
         HygieneConfiguration cfg = new HygieneConfiguration();
         cfg.setAdditionalSkipDirectories(List.of("vendor"));
