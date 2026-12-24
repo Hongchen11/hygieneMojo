@@ -39,8 +39,9 @@ jobs:
           cache: maven
 
       # unit tests, integration builds and the coverage minimum
+      # with the maven wrapper, as in CONTRIBUTING.md
       - name: Build and test
-        run: mvn -B -ntp clean verify
+        run: ${{ runner.os == 'Windows' && '.\mvnw.cmd' || './mvnw' }} -B -ntp clean verify
 
   # building this repo needs a newer maven, but the plugin has to work on the oldest one the readme promises
   oldest-maven:
@@ -137,6 +138,13 @@ jobs:
 
       - name: Package with sources and javadoc
         run: mvn -B -ntp -P release package -DskipTests
+
+      # otherwise nobody could check that a release was built from this code
+      - name: Build again and compare the jars
+        run: |
+          sha256sum target/*.jar | tee "$RUNNER_TEMP/first-build"
+          mvn -B -ntp -P release clean package -DskipTests
+          sha256sum --check "$RUNNER_TEMP/first-build"
 
   commits:
     name: Commit messages
