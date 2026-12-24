@@ -314,6 +314,7 @@ mvn hygiene:check -Dhygiene.checkVulnerabilities=true
 
 - This sends the coordinates and versions of your dependencies to [OSV.dev](https://osv.dev). Modules of the current build are left out. If you have other internal artifacts whose names are confidential, leave the check off or point `osvApiUrl` at a mirror.
 - Critical and high vulnerabilities and malicious packages are ERROR, everything else is WARNING.
+- The rating is the database's own word when it gives one. Otherwise it comes from the score of the CVSS 3.x vector. A vulnerability with neither, or with only a CVSS 4 vector, is UNKNOWN and a WARNING.
 - If OSV can't be reached, or Maven runs with `-o`, you get one INFO finding and the build continues.
 
 ### SBOM
