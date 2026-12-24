@@ -51,6 +51,16 @@ cd ../some-other-project
 mvn io.github.abhinandanjoshii:hygiene-maven-plugin:0.7.3:check
 ```
 
+### Fuzzing
+
+The code that reads files of other people also gets random input, with [Jazzer](https://github.com/CodeIntelligenceTesting/jazzer). The workflow **Fuzzing** does this on `main`, so you only need it when you change a parser or one of the tests in `src/fuzz`. Jazzer searches with one test at a time:
+
+```bash
+JAZZER_FUZZ=1 ./mvnw -P fuzz test -Dtest='ScannerFuzzTest#readsAnyGitignore'
+```
+
+When it finds something, it saves the input below `src/test/resources` and repeats it in each run without `JAZZER_FUZZ`. Fix the problem, write a normal unit test for it, and delete the saved input.
+
 ## Adding a validator
 
 [ARCHITECTURE.md](ARCHITECTURE.md) explains the design, with a step-by-step checklist. In short:
@@ -83,6 +93,7 @@ CI runs on every pull request, whatever branch it targets. All of these have to 
 | Integration builds | the plugin works on Maven 3.6.3, the oldest supported version | `./mvnw verify -Dinvoker.mavenHome=<path to Maven 3.6.3>` |
 | Self-check | runs the plugin you changed against this repository | `./mvnw install`, then the `check` goal as above |
 | Release build | builds the source and javadoc jars twice, so broken javadoc or a build that isn't reproducible fails here and not during a release | `./mvnw -P release package` |
+| Fuzz tests | the tests in `src/fuzz` still work, each one runs only once | `./mvnw -P fuzz test` |
 | Commit messages | every commit follows Conventional Commits | `git log --oneline` |
 | Changelog | the entry is in `changelog.d` and has the right name | `python3 .github/scripts/changelog.py check` |
 | Dependency review | the PR adds no dependency with a known high or critical vulnerability | |

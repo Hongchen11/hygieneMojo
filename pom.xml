@@ -36,6 +36,8 @@
         <project.build.outputTimestamp>2026-12-24T00:00:00Z</project.build.outputTimestamp>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+        <!-- the profile fuzz has its own tests -->
+        <tests>src/test/java</tests>
     </properties>
     <dependencies>
         <dependency>
@@ -84,6 +86,7 @@
         </dependency>
     </dependencies>
     <build>
+        <testSourceDirectory>${tests}</testSourceDirectory>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
@@ -176,6 +179,33 @@
         </plugins>
     </build>
     <profiles>
+        <!-- throws random input at the parsers, see CONTRIBUTING.md -->
+        <profile>
+            <id>fuzz</id>
+            <properties>
+                <tests>src/fuzz/java</tests>
+            </properties>
+            <dependencyManagement>
+                <dependencies>
+                    <!-- jazzer brings an older junit -->
+                    <dependency>
+                        <groupId>org.junit</groupId>
+                        <artifactId>junit-bom</artifactId>
+                        <version>6.1.3</version>
+                        <type>pom</type>
+                        <scope>import</scope>
+                    </dependency>
+                </dependencies>
+            </dependencyManagement>
+            <dependencies>
+                <dependency>
+                    <groupId>com.code-intelligence</groupId>
+                    <artifactId>jazzer-junit</artifactId>
+                    <version>0.30.0</version>
+                    <scope>test</scope>
+                </dependency>
+            </dependencies>
+        </profile>
         <!-- signing + central publishing, activate with -P release -->
         <profile>
             <id>release</id>
