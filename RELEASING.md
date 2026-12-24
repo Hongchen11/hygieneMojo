@@ -1,0 +1,55 @@
+# Releasing
+
+This page is for maintainers. Users get new versions from Maven Central, so nothing reaches them before a release, also when it is already on `main`.
+
+```mermaid
+flowchart TD
+    A["Merge the pull request with the new version"] --> B["Start the workflow Release"]
+    B --> C{"Version, changelog and CI fine?"}
+    C -->|"no"| A
+    C -->|"yes"| D["A maintainer approves"]
+    D --> E["Test, sign and publish to Maven Central"]
+    E --> F["Tag and GitHub release"]
+```
+
+## Make a release
+
+1. Open a pull request that sets the new version in `pom.xml`, [README.md](README.md), [CONTRIBUTING.md](CONTRIBUTING.md) and the issue forms, and replaces `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md) with `## [X.Y.Z] - <date>`. Merge it.
+2. Optional: start the workflow **Real projects** on `main`. It compares the findings with the last release.
+3. When CI on `main` is green, open **Actions → Release → Run workflow** and enter the version.
+4. Approve the job **Publish to Maven Central**. This can't be undone, a published version can't be changed or deleted.
+
+The tag and the GitHub release are created after Maven Central has the version. The text comes from the changelog, and GitHub adds the merged pull requests and new contributors.
+
+### By hand
+
+```bash
+mvn clean deploy -P release
+git tag -a vX.Y.Z -m vX.Y.Z
+git push origin vX.Y.Z
+```
+
+This needs the signing key and a `central` server in `~/.m2/settings.xml`. The pushed tag creates the GitHub release.
+
+## Set it up once
+
+The workflow needs a [user token](https://central.sonatype.org/publish/generate-portal-token/) of Maven Central and the signing key. They belong in the environment `maven-central`, which only runs on `main` and after an approval:
+
+```bash
+gh secret set MAVEN_CENTRAL_USERNAME --env maven-central
+gh secret set MAVEN_CENTRAL_PASSWORD --env maven-central
+gh secret set MAVEN_GPG_PASSPHRASE --env maven-central
+gpg --armor --export-secret-keys <key id> | gh secret set MAVEN_GPG_KEY --env maven-central
+```
+
+Store the values as they are. GitHub hides a secret in the log only in the form it was saved in, so a decoded or shortened copy would be readable.
+
+## Snapshots
+
+Each change on `main` can be published as a `-SNAPSHOT`, so that people can try a fix before the release. This is off by default. To turn it on:
+
+1. Enable snapshots for the namespace on [central.sonatype.com](https://central.sonatype.com/publishing/namespaces).
+2. Set `MAVEN_CENTRAL_USERNAME` and `MAVEN_CENTRAL_PASSWORD` in the environment `maven-snapshots`, with a token of its own.
+3. Run `gh variable set PUBLISH_SNAPSHOTS --body true`.
+
+Maven Central deletes snapshots after some time, currently 90 days.

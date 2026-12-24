@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/abhinandanjoshii/hygieneMojo/actions/workflows/ci.yml/badge.svg)](https://github.com/abhinandanjoshii/hygieneMojo/actions/workflows/ci.yml)
 [![Maven Central](https://img.shields.io/maven-central/v/io.github.abhinandanjoshii/hygiene-maven-plugin)](https://central.sonatype.com/artifact/io.github.abhinandanjoshii/hygiene-maven-plugin)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/abhinandanjoshii/hygieneMojo/badge)](https://scorecard.dev/viewer/?uri=github.com/abhinandanjoshii/hygieneMojo)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](#contributing)
 
@@ -529,6 +530,8 @@ It is built on a few principles:
 ## Contributing
 
 Contributions of all sizes are welcome: bug reports, false-positive reports, new rules, docs fixes. [CONTRIBUTING.md](CONTRIBUTING.md) covers the development setup, how to add a rule and the checks a pull request has to pass.
+
+To start, pick a [free issue](https://github.com/abhinandanjoshii/hygieneMojo/issues?q=is%3Aissue+is%3Aopen+no%3Aassignee+label%3A%22good+first+issue%22%2C%22help+wanted%22) and comment `take`. It is assigned to you right away.
 
 ---
 
