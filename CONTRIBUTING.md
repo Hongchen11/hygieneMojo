@@ -25,6 +25,8 @@ Issues with the label `good first issue` or `help wanted` are free to take. Writ
 
 If you ask for an issue in your own words, a bot answers with these steps. It assigns nobody until you write `take`.
 
+You can have three open issues at a time, so that others find something too. An issue counts until it is closed, which happens when your pull request is merged, or until you give it back.
+
 Issues with `needs decision` are not ready yet, but ideas are welcome there.
 
 ## Development setup
