@@ -3,6 +3,12 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- `PluginVersionPinningValidator` (`HM-DEP-005`) no longer reports a plugin whose version a parent pom sets in its own `<plugins>`. A version that only Maven picked, because no pom has one, is still reported.
+
 ## [0.7.2] - 2026-12-24
 
 ### Fixed
