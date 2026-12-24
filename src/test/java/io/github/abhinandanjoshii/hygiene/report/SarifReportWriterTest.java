@@ -89,6 +89,7 @@ class SarifReportWriterTest {
         assertThat(rules.get(0).get("name").asText()).isEqualTo("HardcodedSecret");
         assertThat(rules.get(0).get("helpUri").asText())
                 .isEqualTo("https://github.com/abhinandanjoshii/hygieneMojo#what-it-checks");
+        assertThat(Files.readAllLines(Path.of("README.md"))).contains("## What it checks");
         assertThat(rules.get(0).at("/defaultConfiguration/level").asText()).isEqualTo("error");
         assertThat(rules.get(1).at("/shortDescription/text").asText()).isNotBlank();
         assertThat(run.get("results")).extracting(r -> r.get("ruleIndex").asInt()).containsExactly(0, 1, 0);
