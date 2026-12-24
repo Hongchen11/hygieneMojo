@@ -3,11 +3,15 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.7.3] - 2026-12-24
 
-### Fixed
+### Added
 
-- A build in which no project runs the repository-wide checks logs a warning instead of only "All hygiene checks passed". That happens with `-pl` or `-rf` when the project Maven was started from is left out, and when that project doesn't use the plugin. A normal build with modules gets no warning.
+- The jars of a release can be [checked](RELEASING.md#check-a-release). The build is reproducible, and the release workflow signs which commit they come from.
+
+### Security
+
+- `AgentConfigValidator` (`HM-AI-001`) still printed the password of an address without `://`, such as `https:user:password@host/tool.tgz` or `github:user:password@owner/repo`. npm and uv accept some of these forms. If your MCP configuration has such an address, replace the password.
 
 ## [0.7.2] - 2026-12-24
 
