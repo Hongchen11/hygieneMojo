@@ -50,6 +50,20 @@ class AgentConfigValidatorTest {
         });
     }
 
+    @Test
+    void credentialInTheAddressOfAnUnpinnedServerIsNotPrinted() throws Exception {
+        write(root, ".mcp.json", """
+                {"mcpServers": {"acme": {"command": "uvx",
+                  "args": ["--from", "git+https://oauth2:hunter2hunter2@git.acme.com/mcp.git", "server"]}}}
+                """);
+
+        assertThat(run()).singleElement().satisfies(f -> {
+            assertThat(f.ruleId()).isEqualTo("HM-AI-001");
+            assertThat(f.message()).contains("'acme'", "git.acme.com").doesNotContain("hunter2");
+            assertThat(f.location()).isEqualTo(FindingLocation.at(".mcp.json", 2));
+        });
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {
             "\"env\": {\"ACME_ACCESS_KEY\": \"hunter2hunter2\"}",

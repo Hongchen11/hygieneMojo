@@ -11,6 +11,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - `FileExistenceValidator` (`HM-GOV-001`) accepts `README.adoc`.
 - `SarifReportWriter` links every rule to the README section [What it checks](README.md#what-it-checks). The old link led to a section that doesn't exist.
 
+### Security
+
+- `AgentConfigValidator` (`HM-AI-001`) printed the whole address of an MCP server's package into the log and the reports, with a password if the address had one. It only prints the host now. If your MCP configuration has such an address, replace the password, because old build logs and reports can still show it.
+
 ## [0.7.1] - 2026-12-24
 
 ### Changed

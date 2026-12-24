@@ -63,4 +63,21 @@ class McpServerTest {
     void acceptsPinnedAndLocalServers(String line) {
         assertThat(unpinned(line)).isNull();
     }
+
+    @ParameterizedTest
+    @CsvSource({
+            "@acme/mcp@latest, @acme/mcp@latest",
+            "localhost:5000/acme/mcp:latest, localhost:5000/acme/mcp:latest",
+            "git+https://github.com/acme/mcp@main, git+https://github.com/...",
+            "git+https://oauth2:hunter2@git.acme.com/mcp.git, git+https://git.acme.com/...",
+            "git+https://hunter2@git.acme.com:8443/mcp.git, git+https://git.acme.com/...",
+            "https://me:hunter2@x@acme.com/mcp.tgz, https://acme.com/...",
+            "https://me:hun/ter2@acme.com/mcp.tgz, https://me/...",
+            "https://acme.com/hunter2/mcp.tgz, https://acme.com/...",
+            "https://acme.com?token=hunter2, https://acme.com/...",
+            "mcp @ git+https://me:hunter2@acme.com/mcp, mcp @ git+https://acme.com/..."
+    })
+    void printsNoMoreOfAnAddressThanTheHost(String spec, String expected) {
+        assertThat(McpServer.printable(spec)).isEqualTo(expected);
+    }
 }
