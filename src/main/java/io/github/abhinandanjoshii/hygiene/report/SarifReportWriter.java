@@ -79,7 +79,12 @@ public final class SarifReportWriter {
         try {
             Files.writeString(outputFile.toPath(), toSarif(findings, toolVersion, projectRoot, sourceRoot),
                     StandardCharsets.UTF_8);
-            log.info("HygieneMojo: SARIF report written to " + outputFile.getAbsolutePath());
+            String message = "HygieneMojo: SARIF report written to " + outputFile.getAbsolutePath();
+            if (findings.isEmpty()) {
+                log.debug(message);
+            } else {
+                log.info(message);
+            }
         } catch (IOException e) {
             log.warn("HygieneMojo: could not write SARIF report — " + e.getMessage());
         }
