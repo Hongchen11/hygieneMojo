@@ -65,6 +65,11 @@ public final class ValidationContext {
         return offline;
     }
 
+    // the project the build started in, where data for the whole build can be kept; this project outside a reactor
+    public MavenProject getReactorRoot() {
+        return reactorProjects.stream().filter(MavenProject::isExecutionRoot).findFirst().orElse(project);
+    }
+
     public static Builder builder() {
         return new Builder();
     }
