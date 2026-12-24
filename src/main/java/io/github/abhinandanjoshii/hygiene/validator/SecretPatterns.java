@@ -229,7 +229,10 @@ final class SecretPatterns {
 
     // PASSWORD="test-$(openssl rand -hex 16)" is made up at run time
     private static boolean isContinued(String line, int end) {
-        return line.startsWith("$(", end) || line.startsWith("${", end);
+        // the value stops in front of { and (, so Test-${SUFFIX} ends with its $
+        boolean afterDollar = end > 0 && line.charAt(end - 1) == '$';
+        return line.startsWith("$(", end) || line.startsWith("${", end)
+                || (afterDollar && (line.startsWith("{", end) || line.startsWith("(", end)));
     }
 
     // PASSWORD = "db.password" is the name of a setting, not its value
