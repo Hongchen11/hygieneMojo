@@ -10,6 +10,7 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -67,9 +68,11 @@ public final class ValidatorFileUtils {
         return directory.listFiles(entry -> !isLink(entry));
     }
 
+    // App.YML is common on windows and macos, where the case of a name doesn't matter
     public static boolean hasExtension(String fileName, Set<String> extensions) {
+        String name = fileName.toLowerCase(Locale.ROOT);
         for (String ext : extensions) {
-            if (fileName.endsWith(ext)) return true;
+            if (name.endsWith(ext.toLowerCase(Locale.ROOT))) return true;
         }
         return false;
     }
@@ -101,7 +104,7 @@ public final class ValidatorFileUtils {
 
     // nobody writes lines like that, they come from a bundler or a minifier
     static boolean isBundledScript(String fileName, String line) {
-        return fileName.endsWith(".min.js")
+        return hasExtension(fileName, Set.of(".min.js"))
                 || (line.length() > MAX_SCRIPT_LINE && hasExtension(fileName, SCRIPT_EXTENSIONS));
     }
 
