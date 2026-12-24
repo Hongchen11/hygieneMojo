@@ -3,6 +3,16 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- `VulnerabilityCheckValidator` (`HM-VLN-001`) rates a vulnerability that only has a CVSS 3.x vector by its score, so a critical one is an ERROR instead of an UNKNOWN warning. When the database gives its own word, that word still wins. CVSS 4 vectors are not scored and stay UNKNOWN (#131).
+
+### Changed
+
+- Vulnerabilities that only have a CVSS 3.x vector of 7.0 or more can now fail a build that passed before.
+
 ## [0.7.2] - 2026-12-24
 
 ### Fixed
