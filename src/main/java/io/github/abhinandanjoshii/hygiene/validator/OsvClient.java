@@ -121,12 +121,24 @@ final class OsvClient {
                     .findFirst().orElse(null);
             String summary = vuln.get("summary") instanceof String s ? s : "";
             String severity = map(vuln.get("database_specific")).get("severity") instanceof String s
-                    ? s.toUpperCase(Locale.ROOT) : unrated(id);
+                    ? s.toUpperCase(Locale.ROOT) : cvssRating(vuln.get("severity"), id);
             return new Vuln(id, cve, summary, severity);
         } catch (IOException | IllegalStateException e) {
             // the vulnerability is confirmed either way, don't lose it over missing details
             return new Vuln(id, null, "", unrated(id));
         }
+    }
+
+    // some databases give no word, only a cvss vector, so the rating comes from its score
+    private static String cvssRating(Object severities, String id) {
+        for (Object entry : list(severities)) {
+            Map<?, ?> severity = map(entry);
+            if ("CVSS_V3".equals(severity.get("type")) && severity.get("score") instanceof String vector) {
+                String rating = CvssV3.rating(vector);
+                if (rating != null) return rating;
+            }
+        }
+        return unrated(id);
     }
 
     private static String unrated(String id) {
