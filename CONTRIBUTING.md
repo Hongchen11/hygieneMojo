@@ -27,6 +27,8 @@ If you ask for an issue in your own words, a bot answers with these steps. It as
 
 You can have three open issues at a time, so that others find something too. An issue counts until it is closed, which happens when your pull request is merged, or until you give it back.
 
+If there is no pull request and no news for two weeks, a bot asks whether you are still working on it. A short answer is enough. Without one, the issue becomes free again a week later.
+
 Issues with `needs decision` are not ready yet, but ideas are welcome there.
 
 ## Development setup
