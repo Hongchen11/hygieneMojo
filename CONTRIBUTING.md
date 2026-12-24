@@ -27,6 +27,8 @@ If you ask for an issue in your own words, a bot answers with these steps. It as
 
 You can have three open issues at a time, so that others find something too. An issue counts until it is closed, which happens when your pull request is merged, or until you give it back.
 
+If there is no pull request and no news for two weeks, a bot asks whether you are still working on it. A short answer is enough. Without one, the issue becomes free again a week later.
+
 Issues with `needs decision` are not ready yet, but ideas are welcome there.
 
 ## Development setup
@@ -65,6 +67,7 @@ mvn io.github.abhinandanjoshii:hygiene-maven-plugin:0.7.3:check
 - Branch from `main` and open a PR. Direct pushes to `main` are blocked.
 - AI tools are welcome, see [AI_POLICY.md](AI_POLICY.md).
 - Keep PRs focused on one change, and include tests for any behaviour change.
+- You can have three open pull requests at a time, drafts included. GitHub accepts the next one when one of them is merged or closed.
 - `./mvnw verify` must pass. It also fails when line coverage drops below 90%.
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org) (`feat:`, `fix:`, `docs:`, `test:`...).
 - For user-facing changes, add a small file to [changelog.d](changelog.d/README.md), for example `123.fixed.md`. Don't edit CHANGELOG.md, otherwise pull requests conflict with each other.
