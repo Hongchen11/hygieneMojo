@@ -418,6 +418,17 @@ class HardcodedSecretValidatorTest {
     }
 
     @Test
+    void literalCredentialInScalaTextBlockIsError() throws Exception {
+        HygieneConfiguration cfg = new HygieneConfiguration();
+        cfg.setAdditionalScannedExtensions(List.of(".scala"));
+        write(root, "src/main/A.scala",
+                "val p = \"\"\"\n  user=sa\n  password=hunter2hunter2\n  \"\"\"\nval token = nextToken()\n");
+
+        assertThat(validator.validate(context(root, cfg))).singleElement()
+                .satisfies(f -> assertThat(f.location().startLine()).isEqualTo(3));
+    }
+
+    @Test
     void textBlockDelimiterInACommentOrStringDoesNotHideTheRestOfTheFile() throws Exception {
         write(root, "src/main/java/A.java",
                 "// a text block starts with \"\"\"\nclass A {\n    String password = \"hunter2hunter2\";\n}\n");

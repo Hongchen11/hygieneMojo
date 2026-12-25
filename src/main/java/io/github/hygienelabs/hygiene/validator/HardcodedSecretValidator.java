@@ -35,7 +35,7 @@ public final class HardcodedSecretValidator implements HygieneValidator {
     // ''' starts a text block there too, but not in Java or Kotlin
     private static final Set<String> SINGLE_QUOTE_BLOCK_EXTENSIONS = Set.of(".groovy", ".gradle", ".py", ".toml");
     // """ starts a text block in these; other languages do not have one
-    private static final Set<String> TRIPLE_QUOTE_BLOCK_EXTENSIONS = Set.of(".java", ".kt", ".kts");
+    private static final Set<String> TRIPLE_QUOTE_BLOCK_EXTENSIONS = Set.of(".java", ".kt", ".kts", ".scala");
     // # starts a comment there, // does not
     private static final Set<String> HASH_COMMENT_EXTENSIONS = Set.of(".py", ".toml", ".ps1");
 
