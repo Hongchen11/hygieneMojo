@@ -22,6 +22,8 @@ public final class JsonReader {
     }
 
     public static Object parse(String json) {
+        // editors on Windows put a byte order mark at the start of a file; it is not part of the json
+        if (json.startsWith("\uFEFF")) json = json.substring(1);
         JsonReader reader = new JsonReader(json);
         Object value = reader.readValue();
         reader.skipWhitespace();
