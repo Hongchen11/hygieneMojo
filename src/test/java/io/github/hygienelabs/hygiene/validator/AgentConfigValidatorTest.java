@@ -141,6 +141,28 @@ class AgentConfigValidatorTest {
     }
 
     @Test
+    void enablingAllProjectMcpServersIsWarning() throws Exception {
+        write(root, ".claude/settings.json", """
+                {
+                  "enableAllProjectMcpServers": true
+                }
+                """);
+
+        assertThat(run()).singleElement().satisfies(f -> {
+            assertThat(f.severity()).isEqualTo(Severity.WARNING);
+            assertThat(f.ruleId()).isEqualTo("HM-AI-003");
+            assertThat(f.location()).isEqualTo(FindingLocation.at(".claude/settings.json", 2));
+        });
+    }
+
+    @Test
+    void enablingAllProjectMcpServersFalseIsClean() throws Exception {
+        write(root, ".claude/settings.json", "{\"enableAllProjectMcpServers\": false}\n");
+
+        assertThat(run()).isEmpty();
+    }
+
+    @Test
     void homeDirectoryIsInfo() throws Exception {
         write(root, "AGENTS.md", "Run the tests.\nThe schema is in /Users/jsmith/work/schema.sql\nLogs: /home/user/logs\n");
         write(root, "docs/setup.md", "/Users/jsmith/work\n");

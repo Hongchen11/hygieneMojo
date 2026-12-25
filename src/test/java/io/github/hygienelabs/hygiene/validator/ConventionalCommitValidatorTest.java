@@ -161,6 +161,37 @@ class ConventionalCommitValidatorTest {
     }
 
     @Test
+    void baselineModeOnlyReadsTheCommitsTheBranchAdds() throws Exception {
+        assumeTrue(git("--version"), "git not available");
+        assumeTrue(git("init", "-q"));
+        assumeTrue(git("checkout", "-q", "-b", "main"));
+        commit("old commit without a type");
+
+        assumeTrue(git("checkout", "-q", "-b", "feature"));
+        commit("docs: change");
+
+        HygieneConfiguration cfg = enabled();
+        cfg.setBaseline(true);
+        cfg.setBaselineBranch("main");
+
+        assertThat(validator.validate(context(root, cfg))).isEmpty();
+    }
+
+    @Test
+    void baselineModeWithoutTheBranchReadsEveryCommit() throws Exception {
+        assumeTrue(git("--version"), "git not available");
+        assumeTrue(git("init", "-q"));
+        commit("old commit without a type");
+
+        HygieneConfiguration cfg = enabled();
+        cfg.setBaseline(true);
+        cfg.setBaselineBranch("not-there");
+
+        assertThat(validator.validate(context(root, cfg))).singleElement()
+                .satisfies(f -> assertThat(f.message()).contains("old commit without a type"));
+    }
+
+    @Test
     void emptyRepositoryHasNoFindings() throws Exception {
         assumeTrue(git("--version"), "git not available");
         assumeTrue(git("init", "-q"));

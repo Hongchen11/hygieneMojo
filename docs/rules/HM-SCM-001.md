@@ -33,6 +33,8 @@ Write the type first, for example `feat`, `fix`, `docs` or `test`. `git commit -
 
 If you squash pull requests, the title of the pull request becomes the message.
 
+In [baseline mode](../existing-projects.md#baseline-mode), only the commits that your branch adds are checked.
+
 ## Accept a finding or turn the rule off
 
 To accept one finding until a date, add a [waiver](../existing-projects.md#waivers) with `"ruleId": "HM-SCM-001"`. To turn the rule off, use `-Dhygiene.disabledRules=HM-SCM-001` or `<disabledRules>` in the [pom](../configuration.md).

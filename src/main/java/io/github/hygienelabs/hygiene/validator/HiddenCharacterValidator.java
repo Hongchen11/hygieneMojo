@@ -121,6 +121,8 @@ public final class HiddenCharacterValidator implements HygieneValidator {
         Set<Integer> characters = new LinkedHashSet<>();
         Severity severity = Severity.WARNING;
         int selectors = 0;
+        int firstSelector = 0;
+        boolean mixed = false;
         boolean inFlag = false;
         for (int i = 0, c; i < line.length(); i += Character.charCount(c)) {
             c = line.codePointAt(i);
@@ -132,12 +134,22 @@ public final class HiddenCharacterValidator implements HygieneValidator {
             // the flags of england, scotland and wales are spelled with tag characters
             inFlag = c == BLACK_FLAG || (inFlag && isTag(c));
 
-            selectors = isVariationSelector(c) ? selectors + 1 : 0;
+            if (!isVariationSelector(c)) {
+                selectors = 0;
+            } else if (selectors++ == 0) {
+                firstSelector = c;
+                mixed = false;
+            } else if (c != firstSelector) {
+                mixed = true;
+            }
 
             // one variation selector belongs to an emoji, sometimes it is there twice by mistake
-            if ((isTag(c) && !inFlag) || selectors > 2 || (selectors > 1 && c >= FIRST_RARE_SELECTOR)) {
+            if ((isTag(c) && !inFlag) || (selectors > 2 && mixed) || (selectors > 1 && c >= FIRST_RARE_SELECTOR)) {
                 characters.add(c);
                 severity = Severity.ERROR;
+            } else if (!bundled && selectors > 2) {
+                // the same selector again and again can't spell a text
+                characters.add(c);
             } else if (!bundled && isDirectionOverride(c)) {
                 characters.add(c);
                 if (strict) severity = Severity.ERROR;
