@@ -93,6 +93,34 @@ class GitignoreValidatorTest {
     }
 
     @Test
+    void configuredPatternWithALeadingSlashMatchesTheEntry() throws Exception {
+        write(root, ".gitignore", COMPLETE + "\n/build/\n");
+        HygieneConfiguration cfg = new HygieneConfiguration();
+        cfg.setAdditionalRequiredGitignorePatterns(List.of("/build/"));
+
+        assertThat(validator.validate(context(root, cfg))).isEmpty();
+    }
+
+    @Test
+    void configuredPatternWithALeadingSlashMatchesTheEntryWithoutIt() throws Exception {
+        write(root, ".gitignore", COMPLETE + "\nbuild/\n");
+        HygieneConfiguration cfg = new HygieneConfiguration();
+        cfg.setAdditionalRequiredGitignorePatterns(List.of("/build/"));
+
+        assertThat(validator.validate(context(root, cfg))).isEmpty();
+    }
+
+    @Test
+    void missingConfiguredPatternIsReportedAsItWasWritten() throws Exception {
+        write(root, ".gitignore", COMPLETE);
+        HygieneConfiguration cfg = new HygieneConfiguration();
+        cfg.setAdditionalRequiredGitignorePatterns(List.of("/build/"));
+
+        assertThat(validator.validate(context(root, cfg))).singleElement()
+                .satisfies(f -> assertThat(f.message()).contains("'/build/'"));
+    }
+
+    @Test
     void customRequiredPatternIsChecked() throws Exception {
         write(root, ".gitignore", COMPLETE);
         HygieneConfiguration cfg = new HygieneConfiguration();
