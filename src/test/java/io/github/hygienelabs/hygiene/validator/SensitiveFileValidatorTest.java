@@ -136,8 +136,8 @@ class SensitiveFileValidatorTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"PROD.PEM", ".ENV", ".env.prod", ".env.test", "ssh/id_rsa", "id_ed25519", ".netrc",
-            ".pypirc", ".git-credentials", "AuthKey.p8", "my.ppk", "vault.kdbx",
+    @ValueSource(strings = {"PROD.PEM", ".ENV", ".env.local", ".env.production", ".env.prod", ".env.test",
+            "ssh/id_rsa", "id_ed25519", ".netrc", ".pypirc", ".git-credentials", "AuthKey.p8", "my.ppk", "vault.kdbx",
             "infra/terraform.tfstate", "infra/prod.tfstate", "infra/prod.tfstate.backup",
             "kubeconfig", ".htpasswd"})
     void namesAreRecognizedInAnyCase(String path) throws Exception {
@@ -155,6 +155,9 @@ class SensitiveFileValidatorTest {
         write(root, ".env.sample", "A=");
         write(root, ".env.template", "A=");
         write(root, ".env.dist", "A=");
+        write(root, ".env.defaults", "A=1");
+        write(root, ".env.schema", "A=");
+        write(root, ".env.vault", "A=");
         write(root, ".envrc", "export A=1");
         write(root, "notes.tfstate.txt", "x");
 

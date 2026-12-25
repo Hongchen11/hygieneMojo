@@ -2,7 +2,7 @@
 
 **Severity:** ERROR · **Default:** on · **Validator:** `SensitiveFileValidator`
 
-A file that usually holds credentials is committed, or it is in the project and `.gitignore` doesn't cover it: `.env` and `.env.*` settings files (templates such as `.env.example` are fine), SSH keys, keystores, `*.pem`, `*.p8`, `*.ppk`, `*.kdbx`, `credentials.json`, `*.tfstate` and similar ones.
+A file that usually holds credentials is committed, or it is in the project and `.gitignore` doesn't cover it: `.env` and `.env.*`, SSH keys, keystores, `*.pem`, `*.p8`, `*.ppk`, `*.kdbx`, `credentials.json`, `*.tfstate` and similar ones.
 
 ## Why it matters
 
@@ -37,6 +37,8 @@ DB_USER=shop
 Add the file to `.gitignore`. If it is committed already, `.gitignore` has no effect: run `git rm --cached .env`, commit, and replace the credentials in it. Commit a `.env.example` without values, so that others know what they need.
 
 ## Good to know
+
+These files are meant to be committed and aren't reported: `.env.example`, `.env.sample`, `.env.template`, `.env.dist`, `.env.defaults`, `.env.schema` and the encrypted `.env.vault`.
 
 Files below `src/test` are fine, because tests need certificates and keys. `additionalSensitiveFilenames` and `additionalSensitiveExtensions` add your own.
 

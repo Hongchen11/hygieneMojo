@@ -16,7 +16,7 @@ import java.util.Set;
 public final class SensitiveFileValidator implements HygieneValidator {
 
     private static final Set<String> DEFAULT_SENSITIVE_FILENAMES = Set.of(
-            ".env", ".env.local", ".env.production", ".env.staging", ".env.development",
+            ".env",
             "application-local.properties", "application-local.yml", "application-local.yaml",
             "secrets.yml", "secrets.yaml", "secrets.json",
             "credentials.json", "serviceaccount.json", "service-account.json",
@@ -32,6 +32,10 @@ public final class SensitiveFileValidator implements HygieneValidator {
             // and the file is not always called terraform.tfstate
             ".tfstate", ".tfstate.backup"
     );
+
+    // these are committed on purpose: templates, shared defaults, and .env.vault is encrypted
+    private static final Set<String> COMMITTED_ENV_EXTENSIONS = Set.of(
+            ".example", ".sample", ".template", ".dist", ".defaults", ".schema", ".vault");
 
     @Override
     public ValidationScope scope() {
@@ -103,11 +107,7 @@ public final class SensitiveFileValidator implements HygieneValidator {
     }
 
     private static boolean isEnvFile(String name) {
-        // .env.prod, .env.test and friends hold real settings, but the templates
-        // (.env.example, .env.sample, .env.template, .env.dist) are meant to be committed
-        return name.startsWith(".env.") && name.length() > ".env.".length()
-                && !name.endsWith(".example") && !name.endsWith(".sample")
-                && !name.endsWith(".template") && !name.endsWith(".dist");
+        return name.startsWith(".env.") && !ValidatorFileUtils.hasExtension(name, COMMITTED_ENV_EXTENSIONS);
     }
 
     private static List<String> lower(List<String> names) {
