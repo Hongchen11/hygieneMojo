@@ -29,7 +29,7 @@ public final class HardcodedSecretValidator implements HygieneValidator {
             ".java", ".kt", ".kts", ".xml", ".yml", ".yaml", ".properties",
             ".json", ".env", ".config", ".conf", ".ini", ".gradle", ".sh",
             ".tf", ".tfvars", ".toml", ".py", ".js", ".ts", ".go",
-            ".tsx", ".jsx", ".mjs", ".cjs", ".vue", ".groovy", ".ps1"
+            ".tsx", ".jsx", ".mjs", ".cjs", ".vue", ".groovy", ".ps1", ".scala"
     );
 
     // ''' starts a text block there too, but not in Java or Kotlin

@@ -668,7 +668,8 @@ class HardcodedSecretValidatorTest {
             "App.vue | data() { return { password: 'hunter2hunter2' } }",
             "build.groovy | def password = 'hunter2hunter2'",
             "Jenkinsfile | def password = \"hunter2hunter2\"",
-            "deploy.ps1 | $password = \"hunter2hunter2\""
+            "deploy.ps1 | $password = \"hunter2hunter2\"",
+            "Db.scala | val password = \"hunter2hunter2\""
     })
     void otherLanguagesAndSettingsAreScanned(String file, String line) throws Exception {
         write(root, file, line + "\n");
