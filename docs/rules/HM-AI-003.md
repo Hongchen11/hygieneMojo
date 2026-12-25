@@ -2,7 +2,7 @@
 
 **Severity:** WARNING · **Default:** on · **Validator:** `AgentConfigValidator`
 
-The Claude Code settings in the repository (`.claude/settings.json`) allow the agent to run every shell command without asking.
+The Claude Code settings in the repository (`.claude/settings.json`) allow the agent to run every shell command without asking, or turn on every MCP server defined in the repository (`"enableAllProjectMcpServers": true`) without asking for each one.
 
 ## Why it matters
 
@@ -16,7 +16,8 @@ The file applies to everybody who works on the project. If an agent reads a harm
 {
   "permissions": {
     "allow": ["Bash"]
-  }
+  },
+  "enableAllProjectMcpServers": true
 }
 ```
 
@@ -28,13 +29,15 @@ The file applies to everybody who works on the project. If an agent reads a harm
 {
   "permissions": {
     "allow": ["Bash(mvn test)", "Bash(git status)"]
-  }
+  },
+  "enableAllProjectMcpServers": false,
+  "enabledMcpjsonServers": ["acme"]
 }
 ```
 
 ## How to fix it
 
-List the commands that the agent needs often. For everything else it asks. Personal settings belong in `.claude/settings.local.json`, which should be in `.gitignore`.
+List the commands that the agent needs often. For everything else it asks. Approve each MCP server by name in `enabledMcpjsonServers`, not with `enableAllProjectMcpServers`. Personal settings belong in `.claude/settings.local.json`, which should be in `.gitignore`.
 
 ## Accept a finding or turn the rule off
 

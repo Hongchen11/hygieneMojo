@@ -8,7 +8,7 @@ Every finding has a rule ID that never changes. Each rule has a page with an exa
 |---------|-----------|------------------|----------------|
 | [`HM-AI-001`](rules/HM-AI-001.md) | AgentConfigValidator | WARNING | MCP servers have a fixed version |
 | [`HM-AI-002`](rules/HM-AI-002.md) | AgentConfigValidator | ERROR | no credentials in the MCP configuration |
-| [`HM-AI-003`](rules/HM-AI-003.md) | AgentConfigValidator | WARNING | an AI agent may not run every shell command without asking |
+| [`HM-AI-003`](rules/HM-AI-003.md) | AgentConfigValidator | WARNING | an AI agent may not run every shell command, or every project MCP server, without asking |
 | [`HM-AI-004`](rules/HM-AI-004.md) | AgentConfigValidator | INFO | AI agent files don't point to one developer's home directory |
 | [`HM-SRC-004`](rules/HM-SRC-004.md) | HiddenCharacterValidator | ERROR / WARNING | no invisible characters: changed text direction ([Trojan Source](https://arxiv.org/abs/2111.00169)), text disguised as emoji parts, zero-width spaces, also in file names |
 | [`HM-SEC-001`](rules/HM-SEC-001.md) | HardcodedSecretValidator | ERROR | passwords, API keys, private keys, and tokens of AWS, GitHub, GitLab, Slack, Stripe, npm and AI providers |
@@ -49,7 +49,7 @@ Files such as `AGENTS.md`, `CLAUDE.md`, `.cursor/rules` and `.mcp.json` are part
 | [`HM-SRC-004`](rules/HM-SRC-004.md) | hidden prompt injection | Characters that a model reads and a reviewer can't see. In agent files, characters that change the text direction are an ERROR, as in code |
 | [`HM-AI-001`](rules/HM-AI-001.md) | remote code drift | MCP servers without a fixed version. `npx -y some-mcp` downloads the newest version at every start, `some-mcp@1.2.3` doesn't. `uvx`, `pipx`, `bunx`, `pnpm dlx`, `yarn dlx`, `docker run` and `podman run` are checked too |
 | [`HM-AI-002`](rules/HM-AI-002.md) | credential exposure | Credentials in `env`, `headers` or `args` of a server. Use a variable such as `${API_KEY}` |
-| [`HM-AI-003`](rules/HM-AI-003.md) | excessive permissions | `"allow": ["Bash"]` in the Claude Code settings of the repository. It lets the agent run any command without asking, for everyone who works on the project |
+| [`HM-AI-003`](rules/HM-AI-003.md) | excessive permissions | `"allow": ["Bash"]` in the Claude Code settings of the repository. It lets the agent run any command without asking, for everyone who works on the project. `"enableAllProjectMcpServers": true` does the same for every MCP server in the repository |
 | [`HM-AI-004`](rules/HM-AI-004.md) | machine-specific configuration | Paths into the home directory of one developer |
 
 How often each rule was right in seven well-known projects is in [How accurate the rules are](accuracy.md).
