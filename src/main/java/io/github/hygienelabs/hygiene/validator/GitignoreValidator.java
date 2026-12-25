@@ -80,7 +80,7 @@ public final class GitignoreValidator implements HygieneValidator {
 
         for (String pattern : context.getConfiguration()
                 .getAdditionalRequiredGitignorePatterns()) {
-            if (!activeEntries.contains(pattern)) {
+            if (!activeEntries.contains(normalizeEntry(pattern))) {
                 findings.add(Finding.of(
                         Severity.WARNING,
                         getClass().getSimpleName(),
@@ -98,10 +98,20 @@ public final class GitignoreValidator implements HygieneValidator {
         for (String raw : lines) {
             String trimmed = raw.trim();
             if (trimmed.isEmpty() || trimmed.startsWith("#")) continue;
-            if (trimmed.startsWith("./")) trimmed = trimmed.substring(2);
-            if (trimmed.startsWith("/"))  trimmed = trimmed.substring(1);
-            entries.add(trimmed);
+            entries.add(normalizeEntry(trimmed));
         }
         return entries;
+    }
+
+    /**
+     * Removes the {@code ./} and the leading {@code /} that git accepts in front of a pattern, so that a configured
+     * {@code /build/} matches a line of {@code /build/} or {@code build/} in the .gitignore. The message still shows
+     * the pattern as it was configured.
+     */
+    private static String normalizeEntry(String pattern) {
+        String trimmed = pattern.trim();
+        if (trimmed.startsWith("./")) trimmed = trimmed.substring(2);
+        if (trimmed.startsWith("/"))  trimmed = trimmed.substring(1);
+        return trimmed;
     }
 }
