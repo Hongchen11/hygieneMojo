@@ -2,7 +2,7 @@
 
 **Severity:** WARNING / INFO · **Default:** on · **Validator:** `GitignoreValidator`
 
-There is no `.gitignore`, or it doesn't cover something that should not be committed: `target/`, `.env`, `*.class`, `*.log`, `*.iml` and `.idea/` (WARNING), private keys and local configuration (INFO). Each missing pattern is one finding.
+There is no `.gitignore`, or it doesn't cover something that should not be committed: `target/` and `.env` (WARNING), or `*.class` (when `target/` isn't already ignored), `*.log`, `*.iml`, `.idea/`, private keys and local configuration (INFO). Each missing pattern is one finding.
 
 ## Why it matters
 
