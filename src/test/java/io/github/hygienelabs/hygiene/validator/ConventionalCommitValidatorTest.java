@@ -9,6 +9,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
+import java.nio.CharBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -88,6 +91,25 @@ class ConventionalCommitValidatorTest {
     void longSubjectsAreTruncated() {
         assertThat(check("x".repeat(200))).singleElement()
                 .satisfies(f -> assertThat(f.message()).contains("...").hasSizeLessThan(200));
+    }
+
+    @Test
+    void truncatingALongSubjectKeepsAnEmojiWhole() {
+        String subject = "x".repeat(68) + "\uD83D\uDE80" + " tail";
+
+        assertThat(check(subject)).singleElement().satisfies(f -> {
+            assertThat(f.message()).contains("...");
+            assertThat(isUtf8(f.message())).isTrue();
+        });
+    }
+
+    private static boolean isUtf8(String text) {
+        try {
+            StandardCharsets.UTF_8.newEncoder().encode(CharBuffer.wrap(text));
+            return true;
+        } catch (CharacterCodingException e) {
+            return false;
+        }
     }
 
     @Test
