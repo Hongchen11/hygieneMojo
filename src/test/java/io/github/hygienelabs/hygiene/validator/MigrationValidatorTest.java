@@ -161,6 +161,22 @@ class MigrationValidatorTest {
     }
 
     @Test
+    void foldersAreNotComparedWithEachOtherWithoutTheBranch() throws Exception {
+        write(root, DIR + "master/V7__init.sql", "x\n");
+        write(root, DIR + "tenant/V7__init.sql", "x\n");
+        TestGit.git(root, "branch", "-D", "main");
+
+        assertThat(run()).singleElement().satisfies(f -> {
+            assertThat(f.severity()).isEqualTo(Severity.INFO);
+            assertThat(f.message()).contains("could not compare with 'main'");
+        });
+
+        write(root, DIR + "tenant/V7__more.sql", "x\n");
+        assertThat(run()).filteredOn(f -> f.severity() == Severity.ERROR).singleElement()
+                .satisfies(f -> assertThat(f.message()).contains("db/migration/tenant: V7__init.sql, V7__more.sql"));
+    }
+
+    @Test
     void duplicateMessageNamesTheSubfolders() throws Exception {
         write(root, DIR + "2024/V9__init.sql", "x\n");
         write(root, DIR + "2025/V9__init.sql", "x\n");

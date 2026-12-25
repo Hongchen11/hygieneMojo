@@ -74,7 +74,7 @@ public final class MigrationValidator implements HygieneValidator {
 
         Set<String> current = migrations(RepositoryFiles.list(context), cfg);
         List<Finding> compared = new ArrayList<>();
-        Set<String> separate = Set.of();
+        Set<String> separate = null;
         try {
             separate = compare(context.getProjectRoot(), current, cfg, compared);
         } catch (InterruptedException e) {
@@ -106,7 +106,9 @@ public final class MigrationValidator implements HygieneValidator {
                                 List<Finding> findings) {
         Map<String, Map<Version, List<String>>> byDirectory = new LinkedHashMap<>();
         for (String path : current) {
-            byDirectory.computeIfAbsent(migrationSet(path, cfg, separate), d -> new TreeMap<>())
+            // without the branch nobody knows which folders belong together, and a guess must not fail the build
+            String set = separate == null ? path.substring(0, path.lastIndexOf('/')) : migrationSet(path, cfg, separate);
+            byDirectory.computeIfAbsent(set, d -> new TreeMap<>())
                     .computeIfAbsent(Version.of(path), v -> new ArrayList<>()).add(path);
         }
         byDirectory.forEach((directory, versions) -> versions.values().forEach(paths -> {
@@ -119,7 +121,7 @@ public final class MigrationValidator implements HygieneValidator {
         }));
     }
 
-    // returns the folders that are sets of their own, see separateFolders
+    // returns the folders that are sets of their own, see separateFolders. null when the branch can't be read
     private Set<String> compare(File root, Set<String> current, HygieneConfiguration cfg, List<Finding> findings)
             throws IOException, InterruptedException {
         String base = GitDiff.mergeBase(root, cfg.getBaselineBranch());
@@ -128,7 +130,7 @@ public final class MigrationValidator implements HygieneValidator {
                 "diff", "--name-only", "-z", "--no-renames", "--diff-filter=M", "--relative", base);
         if (known == null || modified == null) {
             findings.add(notCompared(cfg.getBaselineBranch()));
-            return Set.of();
+            return null;
         }
 
         Set<String> before = migrations(List.of(known.split("\0")), cfg);
