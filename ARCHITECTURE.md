@@ -307,7 +307,7 @@ Three checks need the raw model, because the effective model hides the problem:
 
 Validators that walk the tree share `ValidatorFileUtils`:
 
-* `target`, `.git`, `.idea`, `.mvn` and `node_modules` are always skipped, plus anything in `additionalSkipDirectories`. A package named `target` is scanned: it is below `src/*/java`, `kotlin`, `groovy` or `scala` and has no `pom.xml` next to it.
+* `target`, `.git`, `.idea`, `.mvn` and `node_modules` are always skipped, plus anything in `additionalSkipDirectories`. So is a folder below the project root with its own `.git`, which is a submodule or another clone. A package named `target` is scanned: it is below `src/*/java`, `kotlin`, `groovy` or `scala` and has no `pom.xml` next to it.
 * The secret, hidden character, AI agent and migration checks use `RepositoryFiles`, which also leaves out what git ignores. It does include `.mvn`, because `jvm.config` and `maven.config` can hold credentials.
 * `src/test` at any depth is skipped by the secret, sensitive-file, console-output and TODO scans, because test fixtures legitimately contain fake credentials, certificates and debug output.
 * Files that can't be decoded as text (binaries) are skipped without an error.
@@ -360,6 +360,8 @@ Regex matches are high-confidence and fail the build. Entropy is probabilistic (
 * Characters that change the text direction. They are an ERROR in code and in files for AI agents. In other text files they are a WARNING, because Arabic and Hebrew texts can need them.
 * Tag characters and rows of variation selectors. They can carry a whole hidden text, so they are an ERROR everywhere. One variation selector belongs to an emoji, and the flags of England, Scotland and Wales are spelled with tag characters. Both are fine.
 * Zero-width and blank characters, a WARNING, because they often come from copy and paste. Joiners are left out, since emoji and several languages need them.
+
+The names of all files are checked too, with the rules for code. A folder is reported once and not for every file in it.
 
 ## AI Agent Files
 
