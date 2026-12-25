@@ -37,7 +37,13 @@ class McpServerTest {
             "pipx run acme-mcp, acme-mcp",
             "docker run -i --rm -e TOKEN -v /a:/b ghcr.io/acme/mcp, ghcr.io/acme/mcp",
             "docker run --rm localhost:5000/acme/mcp:latest, localhost:5000/acme/mcp:latest",
-            "podman run --network=host acme/mcp, acme/mcp"
+            "podman run --network=host acme/mcp, acme/mcp",
+            "docker run -i acme/mcp:main, acme/mcp:main",
+            "docker run -i acme/mcp:stable, acme/mcp:stable",
+            "docker run -i acme/mcp:1, acme/mcp:1",
+            "uvx acme-mcp==1.*, acme-mcp==1.*",
+            "uvx acme-mcp==1.2.*, acme-mcp==1.2.*",
+            "npx acme-mcp@1.2.3.*, acme-mcp@1.2.3.*"
     })
     void findsWhatIsNotPinned(String line, String expected) {
         assertThat(unpinned(line)).isEqualTo(expected.isEmpty() ? null : expected);
@@ -54,6 +60,9 @@ class McpServerTest {
             "uvx acme-mcp@1.2",
             "uvx --from git+https://github.com/acme/mcp@0123456789abcdef0123456789abcdef01234567 server",
             "docker run -i acme/mcp:1.4",
+            "docker run -i acme/mcp:v1.4.2-alpine",
+            "uvx acme-mcp==1.2.3rc1",
+            "npx acme-mcp@1.2.3+build.5",
             "docker run -i acme/mcp@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
             "docker compose up",
             "node tools/server.js",
