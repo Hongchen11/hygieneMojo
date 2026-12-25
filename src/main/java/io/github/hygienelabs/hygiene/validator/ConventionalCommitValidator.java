@@ -104,6 +104,10 @@ public final class ConventionalCommitValidator implements HygieneValidator {
     }
 
     private static String truncate(String s) {
-        return s.length() <= MAX_SUBJECT ? s : s.substring(0, MAX_SUBJECT - 3) + "...";
+        if (s.length() <= MAX_SUBJECT) {
+            return s;
+        }
+        int end = s.offsetByCodePoints(0, s.codePointCount(0, MAX_SUBJECT - 3));
+        return s.substring(0, end) + "...";
     }
 }
