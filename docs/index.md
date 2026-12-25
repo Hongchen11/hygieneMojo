@@ -1,8 +1,16 @@
+---
+template: home.html
+---
+
+<div class="only-on-github" markdown>
+
 # HygieneMojo
 
 HygieneMojo is an open-source Maven plugin that checks the repository itself: the settings of AI agents, dependencies, secrets, commits and migrations. Compilers, linters and most scanners don't look at these.
 
-![A pull request looks fine. mvn verify finds hidden text in AGENTS.md, an MCP server without a version and a password, and the build fails. After the fix, the build succeeds](images/demo.svg)
+![Files fly through a glowing gate. Two of them are stopped, a hidden AI instruction and a leaked password. After the fix, they pass](images/demo.svg)
+
+</div>
 
 It needs Java 17 and Maven 3.6.3 or newer. Try it on any project, without changing anything:
 
