@@ -65,7 +65,7 @@ jobs:
 
       - name: Download Maven ${{ env.OLDEST }}
         run: |
-          curl -fsSL "https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/${OLDEST}/apache-maven-${OLDEST}-bin.tar.gz" -o "$RUNNER_TEMP/maven.tar.gz"
+          curl -fsSL --retry 5 "https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/${OLDEST}/apache-maven-${OLDEST}-bin.tar.gz" -o "$RUNNER_TEMP/maven.tar.gz"
           tar -xzf "$RUNNER_TEMP/maven.tar.gz" -C "$RUNNER_TEMP"
 
       - name: Run the integration builds with it
@@ -144,6 +144,12 @@ jobs:
           path: ~/.m2/repository
           key: maven-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
 
+      # the maven that mvnw would download from maven central every time
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/wrapper/dists
+          key: maven-wrapper-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
+
       - name: Package with sources and javadoc
         run: ./mvnw -B -ntp -P release package -DskipTests
 
@@ -174,6 +180,12 @@ jobs:
         with:
           path: ~/.m2/repository
           key: maven-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
+
+      # the maven that mvnw would download from maven central every time
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/wrapper/dists
+          key: maven-wrapper-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
 
       - name: Run each one once
         run: ./mvnw -B -ntp -P fuzz test
