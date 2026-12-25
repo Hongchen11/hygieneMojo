@@ -88,11 +88,16 @@ class SarifReportWriterTest {
         assertThat(rules).extracting(r -> r.get("id").asText()).containsExactly("HM-SEC-001", "HM-BLD-002");
         assertThat(rules.get(0).get("name").asText()).isEqualTo("HardcodedSecret");
         assertThat(rules.get(0).get("helpUri").asText())
-                .isEqualTo("https://github.com/HygieneLabs/hygieneMojo#what-it-checks");
-        assertThat(Files.readAllLines(Path.of("README.md"))).contains("## What it checks");
+                .isEqualTo("https://github.com/HygieneLabs/hygieneMojo/blob/main/docs/rules/HM-SEC-001.md");
         assertThat(rules.get(0).at("/defaultConfiguration/level").asText()).isEqualTo("error");
         assertThat(rules.get(1).at("/shortDescription/text").asText()).isNotBlank();
         assertThat(run.get("results")).extracting(r -> r.get("ruleIndex").asInt()).containsExactly(0, 1, 0);
+    }
+
+    @Test
+    void eachRuleHasThePageItLinksTo() {
+        assertThat(SarifReportWriter.RULES.keySet())
+                .allSatisfy(id -> assertThat(Path.of("docs", "rules", id + ".md")).isRegularFile());
     }
 
     @Test
