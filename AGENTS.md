@@ -41,6 +41,7 @@ On Windows, use `mvnw.cmd`.
 
 - Branch from `main`. One topic for each pull request.
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org), for example `fix(secrets): read values in single quotes`.
+- Don't sign commits, descriptions or comments with the name of a tool, such as "Made by X" or "Generated with X". Such a pull request isn't merged.
 - A change that users notice needs a file in `changelog.d`, for example `123.fixed.md`. Don't edit `CHANGELOG.md`.
 - A new rule needs a page in `docs/rules`, a row in `docs/rules.md` and `ARCHITECTURE.md`, and starts off by default or as a WARNING.
 - Don't comment on many issues in a row, and don't claim more than three. The rules are in [CONTRIBUTING.md](CONTRIBUTING.md#keep-it-fair).
