@@ -196,4 +196,40 @@ class TodoCommentValidatorTest {
                     "src/main/resources/config.xml: 1 (line 2)");
         });
     }
+
+    @Test
+    void yamlApostropheInPlainScalarDoesNotHideComment() throws Exception {
+        write(root, "src/main/resources/app.yml", String.join("\n",
+                "msg: don't stop # TODO rename",
+                "era: the '90s # FIXME update",
+                "say: he said \"hi # HACK clean",
+                "single: 'not # TODO'",
+                "double: \"not # TODO\"") + "\n");
+
+        assertThat(validator.validate(context(root, enabled()))).singleElement().satisfies(f -> {
+            assertThat(f.message())
+                    .startsWith("3 TODO")
+                    .contains("src/main/resources/app.yml: 3 (lines 1, 2, 3)");
+            assertThat(f.location()).isEqualTo(FindingLocation.at("src/main/resources/app.yml", 1));
+        });
+    }
+
+    @Test
+    void yamlQuotedValuesFlowCollectionsAndListItems() throws Exception {
+        write(root, "src/main/resources/app.yml", String.join("\n",
+                "escaped: 'it''s # not TODO' # TODO after single quotes",
+                "escapedDouble: \"say \\\" # not TODO\" # FIXME after double quotes",
+                "list: ['not # TODO', \"not # FIXME\", don't] # HACK after flow list",
+                "map: {\"k # TODO\":\"v # FIXME\"} # XXX after flow map",
+                "- 'not # BUG'",
+                "- don't wait # BUG in list item",
+                "'key # TODO': value") + "\n");
+
+        assertThat(validator.validate(context(root, enabled()))).singleElement().satisfies(f -> {
+            assertThat(f.message())
+                    .startsWith("5 TODO")
+                    .contains("src/main/resources/app.yml: 5 (lines 1, 2, 3, 4, 6)");
+            assertThat(f.location()).isEqualTo(FindingLocation.at("src/main/resources/app.yml", 1));
+        });
+    }
 }

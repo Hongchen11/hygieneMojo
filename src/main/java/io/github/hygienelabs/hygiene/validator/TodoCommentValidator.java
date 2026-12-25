@@ -192,19 +192,44 @@ public class TodoCommentValidator implements HygieneValidator {
 
     private static void extractYaml(String line, StringBuilder comment) {
         int i = 0;
+        int flowDepth = 0;
+        boolean valueStart = true;
         while (i < line.length()) {
             char c = line.charAt(i);
-            if (c == '"') {
+            if (valueStart && c == '"') {
                 i = endOfLiteral(line, i);
-            } else if (c == '\'') {
+                valueStart = false;
+            } else if (valueStart && c == '\'') {
                 i = endOfDoubledQuoteLiteral(line, i, '\'');
+                valueStart = false;
             } else if (c == '#' && (i == 0 || Character.isWhitespace(line.charAt(i - 1)))) {
                 comment.append(line, i + 1, line.length());
                 return;
+            } else if (Character.isWhitespace(c)) {
+                i++;
+            } else if (c == ',' || c == '[' || c == '{') {
+                if (c == '[' || c == '{') flowDepth++;
+                valueStart = true;
+                i++;
+            } else if (c == ':' && isYamlMappingColon(line, i, flowDepth)) {
+                valueStart = true;
+                i++;
+            } else if ((c == '-' || c == '?') && valueStart
+                    && (i + 1 == line.length() || Character.isWhitespace(line.charAt(i + 1)))) {
+                i++;
             } else {
+                if ((c == ']' || c == '}') && flowDepth > 0) flowDepth--;
+                valueStart = false;
                 i++;
             }
         }
+    }
+
+    private static boolean isYamlMappingColon(String line, int i, int flowDepth) {
+        if (i + 1 == line.length() || Character.isWhitespace(line.charAt(i + 1))) return true;
+        if (flowDepth == 0) return false;
+        char next = line.charAt(i + 1);
+        return next == '"' || next == '\'' || next == '[' || next == '{';
     }
 
     private static ScanState extractSql(String line, ScanState state, StringBuilder comment) {
