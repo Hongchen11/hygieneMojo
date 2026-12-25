@@ -2,7 +2,7 @@
 
 **Severity:** WARNING / INFO · **Default:** on · **Validator:** `PluginVersionPinningValidator`
 
-A plugin in `<build>` has no version, and neither `<pluginManagement>` nor a parent sets one. It is an INFO when the version comes from Maven itself, as for the compiler plugin.
+A plugin in `<build>`, `<reporting>` or a `<profile>` has no version, and neither `<pluginManagement>` nor a parent sets one. It is an INFO when the version comes from Maven itself, as for the compiler plugin.
 
 ## Why it matters
 
