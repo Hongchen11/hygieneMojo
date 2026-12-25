@@ -10,7 +10,7 @@ Every finding has a rule ID that never changes. Use it to [turn a rule off](conf
 | `HM-AI-002` | AgentConfigValidator | ERROR | no credentials in the MCP configuration |
 | `HM-AI-003` | AgentConfigValidator | WARNING | an AI agent may not run every shell command without asking |
 | `HM-AI-004` | AgentConfigValidator | INFO | AI agent files don't point to one developer's home directory |
-| `HM-SRC-004` | HiddenCharacterValidator | ERROR / WARNING | no invisible characters: changed text direction ([Trojan Source](https://trojansource.codes)), text disguised as emoji parts, zero-width spaces |
+| `HM-SRC-004` | HiddenCharacterValidator | ERROR / WARNING | no invisible characters: changed text direction ([Trojan Source](https://trojansource.codes)), text disguised as emoji parts, zero-width spaces, also in file names |
 | `HM-SEC-001` | HardcodedSecretValidator | ERROR | passwords, API keys, private keys, and tokens of AWS, GitHub, GitLab, Slack, Stripe, npm and AI providers |
 | `HM-SEC-002` | HardcodedSecretValidator | WARNING | high-entropy assigned values that look like secrets |
 | `HM-SEC-003` | SensitiveFileValidator | ERROR | `.env`, SSH keys, keystores, `*.pem` and similar files are not committed and are excluded by `.gitignore` |
