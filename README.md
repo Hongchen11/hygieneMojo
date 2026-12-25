@@ -1,10 +1,13 @@
 <h1>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg">
-    <img alt="HygieneMojo" src="docs/images/logo-light.svg" width="400">
-  </picture>
+  <a href="https://hygienelabs.github.io/hygieneMojo/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg">
+      <img alt="HygieneMojo" src="docs/images/logo-light.svg" width="400">
+    </picture>
+  </a>
 </h1>
 
+[![Website](https://img.shields.io/badge/Website-hygienelabs.github.io-ff5675)](https://hygienelabs.github.io/hygieneMojo/)
 [![CI](https://github.com/HygieneLabs/hygieneMojo/actions/workflows/ci.yml/badge.svg)](https://github.com/HygieneLabs/hygieneMojo/actions/workflows/ci.yml)
 [![Maven Central](https://img.shields.io/maven-central/v/io.github.hygienelabs/hygiene-maven-plugin)](https://central.sonatype.com/artifact/io.github.hygienelabs/hygiene-maven-plugin)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/HygieneLabs/hygieneMojo/badge)](https://scorecard.dev/viewer/?uri=github.com/HygieneLabs/hygieneMojo)
@@ -15,18 +18,16 @@
 
 HygieneMojo is an open-source Maven plugin that statically analyzes the repository itself: the MCP servers, agent instructions, dependency metadata, commits and migrations that compilers, linters and SAST tools don't look at.
 
-[Quick start](#quick-start) · [Rules](docs/rules.md) · [Configuration](docs/configuration.md) · [Contributing](#contributing) · [AI policy](#ai-policy)
+**[Website](https://hygienelabs.github.io/hygieneMojo/)** · [Quick start](#quick-start) · [Rules](docs/rules.md) · [Configuration](docs/configuration.md) · [Contributing](#contributing) · [AI policy](#ai-policy)
 
-![mvn verify runs all checks, filters the findings, writes the reports, and then continues or fails the build](docs/images/how-it-works.svg)
-
-All checks run before the build result is decided, so one run shows every problem. The reports are written even when the build fails. [ARCHITECTURE.md](ARCHITECTURE.md) describes the design.
+[![Files fly through a glowing gate. Two of them are stopped, a hidden AI instruction and a leaked password. After the fix, they pass](docs/images/demo.svg)](https://hygienelabs.github.io/hygieneMojo/)
 
 ## Features
 
 - **AI agent and MCP security:** MCP servers without a pinned version, credentials in MCP configurations, unrestricted shell permissions, and hidden prompt injection (ASCII smuggling, bidirectional overrides) in `AGENTS.md`, `CLAUDE.md`, Cursor rules and Copilot instructions
 - **Software supply chain:** known vulnerabilities and malicious packages from [OSV.dev](https://osv.dev), SPDX license policies, SBOM validation, SNAPSHOT versions, version ranges and unpinned plugins
 - **Secret detection:** provider token signatures, context-aware patterns and Shannon entropy analysis, also for secrets that a later commit removed. Values are never printed
-- **Source and history integrity:** [Trojan Source](https://trojansource.codes) characters, unresolved merge conflicts, edited Flyway migrations, Conventional Commits
+- **Source and history integrity:** [Trojan Source](https://arxiv.org/abs/2111.00169) characters, unresolved merge conflicts, edited Flyway migrations, Conventional Commits
 - **Built for existing codebases:** differential baselines, expiring waivers, policy profiles and a rule SPI
 - **Self-contained:** no runtime dependencies, no account, and no network calls unless you turn on the vulnerability check
 
@@ -77,6 +78,10 @@ Example output:
 
 ERROR findings fail the build by default. WARNING findings are only reported, unless you set `failOnWarning`.
 
+![mvn verify runs all checks, filters the findings, writes the reports, and then continues or fails the build](docs/images/how-it-works.svg)
+
+All checks run before the build result is decided, so one run shows every problem. The reports are written even when the build fails. [ARCHITECTURE.md](ARCHITECTURE.md) describes the design.
+
 ## What it checks
 
 | Area | Rules | What is reported | Default |
@@ -126,26 +131,43 @@ mvn verify -Dhygiene.baseline=true -Dhygiene.baselineBranch=main
 
 A [waiver](docs/existing-projects.md#waivers) accepts a single finding until a date.
 
+## GitHub Action
+
+From 0.9.0 on, the checks also run without a change in the pom, and the findings show up in GitHub Code Scanning:
+
+```yaml
+- uses: HygieneLabs/hygieneMojo@v0.9.0
+  with:
+    code-scanning: true
+```
+
+[docs/ci.md](docs/ci.md#github-action) has the whole workflow and all inputs.
+
 ## Documentation
+
+The [website](https://hygienelabs.github.io/hygieneMojo/) has all pages, with a search and a menu for the rules. The same pages are here in the repository:
 
 | Page | Content |
 |------|---------|
-| [Rules](docs/rules.md) | all rules, their severity, and how the checks decide |
+| [Rules](docs/rules.md) | all rules, with an example and the fix for each one |
+| [Accuracy](docs/accuracy.md) | how often the rules were right in seven well-known projects |
 | [Configuration](docs/configuration.md) | all settings and the policy profiles |
 | [Supply chain checks](docs/supply-chain.md) | licenses, vulnerabilities, SBOM and the right phase |
 | [Existing projects](docs/existing-projects.md) | baseline mode and waivers |
-| [Reports and CI](docs/ci.md) | SARIF, GitHub Code Scanning, pull request checks, multi-module builds |
+| [Reports and CI](docs/ci.md) | SARIF, GitHub Code Scanning, the GitHub Action, pull request checks, multi-module builds |
 | [Custom rules](docs/custom-rules.md) | write your own rule in Java |
 | [Architecture](ARCHITECTURE.md) | the design of the plugin |
+| [Decisions](docs/decisions/index.md) | why some things are the way they are |
 | [Changelog](CHANGELOG.md) | what changed in each release |
 
 ## Contributing
 
-Contributions of all sizes are welcome: bug reports, false-positive reports, new rules and documentation. [CONTRIBUTING.md](CONTRIBUTING.md) covers the setup and the checks a pull request has to pass.
+Contributions of all sizes are welcome: bug reports, false-positive reports, new rules and documentation. [CONTRIBUTING.md](CONTRIBUTING.md) covers the setup and the checks a pull request has to pass. You can also work in your browser with [GitHub Codespaces](https://codespaces.new/HygieneLabs/hygieneMojo), without installing anything.
 
 - To start right away, pick a [free issue](https://github.com/HygieneLabs/hygieneMojo/issues?q=is%3Aissue+is%3Aopen+no%3Aassignee+label%3A%22good+first+issue%22%2C%22help+wanted%22) and comment `take`. It is assigned to you automatically.
 - For any other issue, propose your approach in a comment first. Once a maintainer has approved it, the issue is assigned to you.
 - You can have three open issues and three open pull requests at a time, so that others find something too.
+- You don't need Java for a first change: [add an example to the page of a rule](CONTRIBUTING.md#a-first-change-without-java).
 
 > [!CAUTION]
 > **Please don't claim issues in bulk.** A fourth `take` doesn't reserve the issue. Asking for many issues in a row, or posting comments with a script, leads to a warning, and to a block if it goes on. See [Keep it fair](CONTRIBUTING.md#keep-it-fair).

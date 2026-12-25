@@ -14,9 +14,14 @@ public final class TestGit {
 
     public static void commitAll(Path root) throws Exception {
         git(root, "add", "-A");
+        commit(root, "test");
+    }
+
+    // also without any change
+    public static void commit(Path root, String message) throws Exception {
         // independent of the developer's own git identity, hooks and signing setup
         git(root, "-c", "user.name=test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false",
-                "-c", "core.hooksPath=/dev/null", "commit", "-q", "-m", "test");
+                "-c", "core.hooksPath=/dev/null", "commit", "-q", "--allow-empty", "-m", message);
     }
 
     public static void git(Path root, String... args) throws Exception {

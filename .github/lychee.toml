@@ -1,0 +1,8 @@
+# the link check. the job "Docs" checks the links between our own pages, links.yml also the ones to other websites
+include_fragments = "anchor-only"
+exclude_path = [
+  # these links are written as if the text was already in CHANGELOG.md
+  "^(\\./)?changelog\\.d/.*\\.(added|changed|deprecated|removed|fixed|security)\\.md$",
+]
+max_retries = 3
+timeout = 20

@@ -1,0 +1,58 @@
+name: HygieneMojo
+description: Checks a Maven repository for unsafe AI agent settings, secrets, risky dependencies and more
+author: HygieneLabs
+branding:
+  icon: shield
+  color: green
+
+inputs:
+  version:
+    description: Version of the plugin
+    default: 0.8.0
+  arguments:
+    description: More arguments for Maven, one per line, for example -Dhygiene.profile=STRICT
+    default: ''
+  working-directory:
+    description: Directory of the pom.xml, relative to the repository
+    default: .
+  code-scanning:
+    description: Set it to true to show the findings in GitHub Code Scanning. The job needs the permission security-events with write
+    default: 'false'
+
+outputs:
+  sarif-file:
+    description: Path of the SARIF report, empty when there is none
+    value: ${{ steps.check.outputs.sarif-file }}
+
+runs:
+  using: composite
+  steps:
+    - name: Run the checks
+      id: check
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        VERSION: ${{ inputs.version }}
+        ARGUMENTS: ${{ inputs.arguments }}
+        DIRECTORY: ${{ inputs.working-directory }}
+      run: |
+        arguments=()
+        while IFS= read -r line; do
+          if [ -n "${line//[[:space:]]/}" ]; then arguments+=("$line"); fi
+        done <<< "$ARGUMENTS"
+
+        status=0
+        mvn -B -ntp "io.github.hygienelabs:hygiene-maven-plugin:$VERSION:check" "${arguments[@]}" || status=$?
+        if [ -f target/hygiene-report.sarif ]; then
+          echo "sarif-file=$DIRECTORY/target/hygiene-report.sarif" >> "$GITHUB_OUTPUT"
+        fi
+        exit "$status"
+
+    # pull requests from forks can't write there. that must not fail the build
+    - name: Show the findings in Code Scanning
+      if: ${{ !cancelled() && inputs.code-scanning == 'true' && steps.check.outputs.sarif-file != '' }}
+      continue-on-error: true
+      uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+      with:
+        sarif_file: ${{ steps.check.outputs.sarif-file }}
+        category: hygiene-mojo

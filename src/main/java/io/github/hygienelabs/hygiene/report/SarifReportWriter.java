@@ -24,10 +24,11 @@ public final class SarifReportWriter {
     static final String SCHEMA =
             "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/main/sarif-2.1/schema/sarif-schema-2.1.0.json";
     static final String INFORMATION_URI = "https://github.com/HygieneLabs/hygieneMojo";
+    private static final String RULE_PAGES = INFORMATION_URI + "/blob/main/docs/rules/";
 
-    private record Rule(String name, String description, Severity defaultSeverity) {}
+    record Rule(String name, String description, Severity defaultSeverity) {}
 
-    private static final Map<String, Rule> RULES = Map.ofEntries(
+    static final Map<String, Rule> RULES = Map.ofEntries(
             Map.entry("HM-GOV-001", new Rule("MissingReadme", "README file is missing", Severity.WARNING)),
             Map.entry("HM-GOV-002", new Rule("MissingLicense", "LICENSE file is missing", Severity.WARNING)),
             Map.entry("HM-GOV-003", new Rule("IncompleteGitignore", ".gitignore is missing or incomplete", Severity.WARNING)),
@@ -146,7 +147,7 @@ public final class SarifReportWriter {
         return "{\"id\": " + Json.quote(id)
                 + ", \"name\": " + Json.quote(name)
                 + ", \"shortDescription\": {\"text\": " + Json.quote(description) + "}"
-                + ", \"helpUri\": " + Json.quote(INFORMATION_URI + "#what-it-checks")
+                + ", \"helpUri\": " + Json.quote(meta != null ? RULE_PAGES + id + ".md" : INFORMATION_URI)
                 + ", \"properties\": {\"validator\": " + Json.quote(sample.validatorName()) + "}"
                 + ", \"defaultConfiguration\": {\"level\": " + Json.quote(level(level)) + "}}";
     }

@@ -1,0 +1,6 @@
+{
+  "name": "HygieneMojo",
+  "image": "mcr.microsoft.com/devcontainers/java:3-21-trixie",
+  // one short test downloads Maven and the libraries, so that the first real build is quick
+  "postCreateCommand": "./mvnw -B -ntp test -Dtest=WaiverTest"
+}

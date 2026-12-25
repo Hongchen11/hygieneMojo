@@ -87,4 +87,31 @@ class SystemOutValidatorTest {
         assertThat(validator.validate(context(root, enabled()))).singleElement()
                 .satisfies(f -> assertThat(f.message()).contains("'System.err.printf('"));
     }
+
+    @Test
+    void javadocLinesWithoutStarAreSkipped() throws Exception {
+        write(root, "src/main/java/A.java",
+            "class A {\n  /**\n   Reads a page.\n   <pre>\n     System.out.println(1);\n   </pre>\n  */\n  void f() {}\n}");
+
+        assertThat(validator.validate(context(root, enabled()))).isEmpty();
+    }
+
+    @Test
+    void codeAroundCommentsIsStillReported() throws Exception {
+        write(root, "src/main/java/A.java", String.join("\n",
+            "class A { void f() {",
+            "  System.out.println(1); /* note */",
+            "  /* note */ System.out.println(2);",
+            "  String p = \"src/*\";",
+            "  System.out.println(3);",
+            "  // /*",
+            "  System.out.println(4);",
+            "  String t = \"\"\"",
+            "    /*",
+            "    \"\"\";",
+            "  System.out.println(5);",
+            "} }"));
+
+        assertThat(validator.validate(context(root, enabled()))).hasSize(5);
+    }
 }

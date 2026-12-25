@@ -1,0 +1,57 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://raw.githubusercontent.com/HygieneLabs/hygieneMojo/main/docs/schema/hygiene-waivers.json",
+  "title": "Waivers for HygieneMojo",
+  "description": "Findings that are accepted until a date",
+  "type": "object",
+  "required": ["waivers"],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "waivers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["ruleId", "reason", "expires"],
+        "additionalProperties": false,
+        "properties": {
+          "ruleId": {
+            "description": "Rule of the finding, for example HM-VLN-001, or the ID of a custom rule",
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "reason": {
+            "description": "Why it is accepted. The log shows it",
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "expires": {
+            "description": "Last day the waiver is valid, in UTC, for example 2027-03-31",
+            "type": "string",
+            "format": "date",
+            "pattern": "^\\s*\\d{4}-\\d{2}-\\d{2}\\s*$"
+          },
+          "file": {
+            "description": "Only findings in this file. Path from the directory Maven is started from",
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "match": {
+            "description": "Only findings whose message contains this text, for example the ID of a vulnerability",
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "owner": {
+            "description": "Who takes care of it. For your team, the plugin doesn't use it",
+            "type": "string"
+          },
+          "ticket": {
+            "description": "Issue or ticket about it. For your team, the plugin doesn't use it",
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

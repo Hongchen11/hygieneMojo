@@ -113,6 +113,11 @@ public final class AgentConfigValidator implements HygieneValidator {
     }
 
     private void checkPermissions(String path, List<String> lines, Map<?, ?> json, List<Finding> findings) {
+        if (Boolean.TRUE.equals(json.get("enableAllProjectMcpServers"))) {
+            findings.add(finding(Severity.WARNING, UNRESTRICTED, path, lineOf(lines, "enableAllProjectMcpServers"),
+                    path + " enables every MCP server defined in the repository without asking, for everyone who trusts this repository."
+                            + " Approve each server by name in enabledMcpjsonServers instead."));
+        }
         for (String rule : strings(map(json.get("permissions")).get("allow"))) {
             if (!EVERY_COMMAND.contains(rule.strip())) continue;
             findings.add(finding(Severity.WARNING, UNRESTRICTED, path, lineOf(lines, rule),

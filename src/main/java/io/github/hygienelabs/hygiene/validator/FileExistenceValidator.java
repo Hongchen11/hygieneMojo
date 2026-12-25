@@ -8,6 +8,10 @@ import io.github.hygienelabs.hygiene.model.ValidationContext;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 public final class FileExistenceValidator implements HygieneValidator {
 
@@ -40,9 +44,17 @@ public final class FileExistenceValidator implements HygieneValidator {
 
         List<Finding> findings = new ArrayList<>();
 
+        // List the root once; names are compared ignoring case, so Readme.md
+        // counts on Linux as well as on macOS and Windows.
+        File[] entries = root.listFiles(File::isFile);
+        Set<String> fileNames = entries == null ? Set.of() : Stream.of(entries)
+                .map(entry -> entry.getName().toLowerCase(Locale.ROOT))
+                .collect(Collectors.toSet());
+
         for (DocumentGroup group : groups) {
             boolean found = group.candidates().stream()
-                    .anyMatch(name -> new File(root, name).isFile());
+                    .anyMatch(name -> fileNames.contains(name.toLowerCase(Locale.ROOT))
+                            || new File(root, name).isFile());
 
             if (!found) {
                 findings.add(Finding.of(

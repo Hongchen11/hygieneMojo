@@ -418,6 +418,17 @@ class HardcodedSecretValidatorTest {
     }
 
     @Test
+    void literalCredentialInScalaTextBlockIsError() throws Exception {
+        HygieneConfiguration cfg = new HygieneConfiguration();
+        cfg.setAdditionalScannedExtensions(List.of(".scala"));
+        write(root, "src/main/A.scala",
+                "val p = \"\"\"\n  user=sa\n  password=hunter2hunter2\n  \"\"\"\nval token = nextToken()\n");
+
+        assertThat(validator.validate(context(root, cfg))).singleElement()
+                .satisfies(f -> assertThat(f.location().startLine()).isEqualTo(3));
+    }
+
+    @Test
     void textBlockDelimiterInACommentOrStringDoesNotHideTheRestOfTheFile() throws Exception {
         write(root, "src/main/java/A.java",
                 "// a text block starts with \"\"\"\nclass A {\n    String password = \"hunter2hunter2\";\n}\n");
@@ -436,6 +447,15 @@ class HardcodedSecretValidatorTest {
     @ValueSource(strings = {"Jenkinsfile", "build.groovy", "build.gradle", "deploy.py"})
     void literalCredentialInASingleQuoteTextBlockIsError(String file) throws Exception {
         write(root, file, "sh '''\n  export PASSWORD=hunter2hunter2\n'''\n");
+
+        assertThat(validator.validate(context(root))).singleElement()
+                .satisfies(f -> assertThat(f.location().startLine()).isEqualTo(2));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"app.js", "main.go", "main.tf", "run.ps1", "config.yml"})
+    void tripleQuoteInANonTextBlockLanguageDoesNotHideALaterSecret(String file) throws Exception {
+        write(root, file, "doc = \"\"\"\npassword = \"hunter2hunter2\"\n");
 
         assertThat(validator.validate(context(root))).singleElement()
                 .satisfies(f -> assertThat(f.location().startLine()).isEqualTo(2));
@@ -648,7 +668,8 @@ class HardcodedSecretValidatorTest {
             "App.vue | data() { return { password: 'hunter2hunter2' } }",
             "build.groovy | def password = 'hunter2hunter2'",
             "Jenkinsfile | def password = \"hunter2hunter2\"",
-            "deploy.ps1 | $password = \"hunter2hunter2\""
+            "deploy.ps1 | $password = \"hunter2hunter2\"",
+            "Db.scala | val password = \"hunter2hunter2\""
     })
     void otherLanguagesAndSettingsAreScanned(String file, String line) throws Exception {
         write(root, file, line + "\n");

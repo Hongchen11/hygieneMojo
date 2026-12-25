@@ -7,6 +7,7 @@ import io.github.hygienelabs.hygiene.model.Severity;
 import io.github.hygienelabs.hygiene.model.ValidationContext;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -20,7 +21,9 @@ public final class HiddenCharacterValidator implements HygieneValidator {
     // nothing in these needs text that runs from right to left, comments included
     private static final Set<String> CODE_EXTENSIONS = Set.of(
             ".java", ".kt", ".kts", ".groovy", ".gradle", ".scala", ".sh", ".bat", ".cmd", ".ps1", ".sql",
-            ".py", ".js", ".ts", ".jsx", ".tsx", ".go", ".tf", ".yml", ".yaml");
+            ".py", ".js", ".ts", ".jsx", ".tsx", ".go", ".tf", ".yml", ".yaml", ".vue", ".css");
+    // files without an extension that run as code; a Jenkinsfile runs with the rights of the CI server
+    private static final Set<String> CODE_NAMES = Set.of("Jenkinsfile", "Makefile", "makefile", "GNUmakefile");
     private static final Set<String> TEXT_EXTENSIONS = Set.of(
             ".xml", ".json", ".properties", ".toml", ".md", ".mdc", ".txt", ".html", ".adoc");
 
@@ -44,13 +47,56 @@ public final class HiddenCharacterValidator implements HygieneValidator {
         Set<String> text = HygieneConfiguration.merge(
                 TEXT_EXTENSIONS, context.getConfiguration().getAdditionalScannedExtensions());
         List<Finding> findings = new ArrayList<>();
+        Set<String> reported = new HashSet<>();
         for (String path : RepositoryFiles.list(context)) {
             String name = ValidatorFileUtils.fileName(path);
+            checkNames(path, reported, findings);
             boolean strict = ValidatorFileUtils.hasExtension(name, CODE_EXTENSIONS) || name.equals("pom.xml")
-                    || name.startsWith("Dockerfile") || AgentFiles.isInstruction(path) || AgentFiles.isMcpConfig(path);
+                    || name.startsWith("Dockerfile") || CODE_NAMES.contains(name) || isEnvFile(name)
+                    || AgentFiles.isInstruction(path) || AgentFiles.isMcpConfig(path);
             if (strict || ValidatorFileUtils.hasExtension(name, text)) scanFile(context, path, strict, findings);
         }
         return List.copyOf(findings);
+    }
+
+    // a shell or docker compose reads .env files as commands and settings
+    private static boolean isEnvFile(String name) {
+        return name.equals(".env") || name.startsWith(".env.");
+    }
+
+    // Pay<U+200B>ment.java next to Payment.java looks like the same file in a review.
+    // a folder is reported once, at the first file in it, because reports and the baseline need a file
+    private void checkNames(String path, Set<String> reported, List<Finding> findings) {
+        for (int end = 0; end < path.length(); end++) {
+            end = path.indexOf('/', end);
+            if (end < 0) end = path.length();
+            String part = path.substring(0, end);
+            Hidden hidden = find(ValidatorFileUtils.fileName(part), true, false);
+            if (hidden == null || !reported.add(part)) continue;
+
+            findings.add(Finding.of(hidden.severity(), getClass().getSimpleName(),
+                    "Hidden characters in the name of " + withCodes(part) + " — " + names(hidden)
+                            + ". The name looks like another one in a review.",
+                    RULE_ID, FindingLocation.file(path)));
+        }
+    }
+
+    // only for a path that has some. the folders above the reported name can have them too
+    private static String withCodes(String path) {
+        Set<Integer> hidden = find(path, true, false).characters();
+        StringBuilder shown = new StringBuilder();
+        for (int i = 0, c; i < path.length(); i += Character.charCount(c)) {
+            c = path.codePointAt(i);
+            if (hidden.contains(c)) shown.append(String.format("<U+%04X>", c));
+            else shown.appendCodePoint(c);
+        }
+        return shown.toString();
+    }
+
+    private static String names(Hidden hidden) {
+        return hidden.characters().stream()
+                .map(c -> String.format("U+%04X %s", c, Character.getName(c)))
+                .collect(Collectors.joining(", "));
     }
 
     private void scanFile(ValidationContext context, String path, boolean strict, List<Finding> findings) {
@@ -62,11 +108,8 @@ public final class HiddenCharacterValidator implements HygieneValidator {
             Hidden hidden = find(line, strict, ValidatorFileUtils.isBundledScript(path, line));
             if (hidden == null) continue;
 
-            String names = hidden.characters().stream()
-                    .map(c -> String.format("U+%04X %s", c, Character.getName(c)))
-                    .collect(Collectors.joining(", "));
             findings.add(Finding.of(hidden.severity(), getClass().getSimpleName(),
-                    "Hidden characters at " + path + ":" + (i + 1) + " — " + names
+                    "Hidden characters at " + path + ":" + (i + 1) + " — " + names(hidden)
                             + ". They don't show up in a review, so the line may not say what it seems to say.",
                     RULE_ID, FindingLocation.at(path, i + 1)));
         }
@@ -78,6 +121,8 @@ public final class HiddenCharacterValidator implements HygieneValidator {
         Set<Integer> characters = new LinkedHashSet<>();
         Severity severity = Severity.WARNING;
         int selectors = 0;
+        int firstSelector = 0;
+        boolean mixed = false;
         boolean inFlag = false;
         for (int i = 0, c; i < line.length(); i += Character.charCount(c)) {
             c = line.codePointAt(i);
@@ -89,12 +134,22 @@ public final class HiddenCharacterValidator implements HygieneValidator {
             // the flags of england, scotland and wales are spelled with tag characters
             inFlag = c == BLACK_FLAG || (inFlag && isTag(c));
 
-            selectors = isVariationSelector(c) ? selectors + 1 : 0;
+            if (!isVariationSelector(c)) {
+                selectors = 0;
+            } else if (selectors++ == 0) {
+                firstSelector = c;
+                mixed = false;
+            } else if (c != firstSelector) {
+                mixed = true;
+            }
 
             // one variation selector belongs to an emoji, sometimes it is there twice by mistake
-            if ((isTag(c) && !inFlag) || selectors > 2 || (selectors > 1 && c >= FIRST_RARE_SELECTOR)) {
+            if ((isTag(c) && !inFlag) || (selectors > 2 && mixed) || (selectors > 1 && c >= FIRST_RARE_SELECTOR)) {
                 characters.add(c);
                 severity = Severity.ERROR;
+            } else if (!bundled && selectors > 2) {
+                // the same selector again and again can't spell a text
+                characters.add(c);
             } else if (!bundled && isDirectionOverride(c)) {
                 characters.add(c);
                 if (strict) severity = Severity.ERROR;

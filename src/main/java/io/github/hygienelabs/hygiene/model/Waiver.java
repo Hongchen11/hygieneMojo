@@ -15,8 +15,8 @@ import java.util.Set;
 // a finding that is accepted for a while. file and match are null when they don't matter
 public record Waiver(String ruleId, String file, String match, String reason, LocalDate expires) {
 
-    // owner and ticket are for people
-    private static final Set<String> KEYS = Set.of("ruleId", "file", "match", "reason", "expires", "owner", "ticket");
+    // owner and ticket are for people. docs/schema/hygiene-waivers.json has the same keys
+    static final Set<String> KEYS = Set.of("ruleId", "file", "match", "reason", "expires", "owner", "ticket");
 
     // path is relative to the directory maven was started from, null when the finding has no file
     public boolean covers(Finding finding, String path) {

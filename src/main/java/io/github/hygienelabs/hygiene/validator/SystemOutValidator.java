@@ -52,30 +52,78 @@ public class SystemOutValidator implements HygieneValidator{
 
     private void scanFile(File projectRoot, File file, List<Finding> findings){
         List<String> lines = ValidatorFileUtils.readLinesSilently(file);
+        State state = State.CODE;
 
         for(int i = 0 ; i < lines.size(); i++){
-            String trimmed = lines.get(i).trim();
-            if(isComment(trimmed)) continue;
+            StringBuilder code = new StringBuilder();
+            state = appendCode(lines.get(i), state, code);
 
-            Matcher m = CONSOLE_CALL.matcher(trimmed);
+            Matcher m = CONSOLE_CALL.matcher(code);
             if (m.find()) {
                 String call = m.group().replaceAll("\\s+", "");
                 findings.add(Finding.of(Severity.WARNING,
-                        getClass().getSimpleName(),
-                        "Console output call detected: "
-                                + file.getAbsolutePath() + ":" + (i + 1)
-                                + " — '" + call + "' should be replaced with a logger.",
-                        "HM-SRC-002",
-                        FindingLocation.at(ValidatorFileUtils.relativePath(projectRoot, file), i + 1)
+                    getClass().getSimpleName(),
+                    "Console output call detected: "
+                        + file.getAbsolutePath() + ":" + (i + 1)
+                        + " — '" + call + "' should be replaced with a logger.",
+                    "HM-SRC-002",
+                    FindingLocation.at(ValidatorFileUtils.relativePath(projectRoot, file), i + 1)
                 ));
             }
         }
     }
 
-    private static boolean isComment(String trimmed){
-        return trimmed.startsWith("//")
-                || trimmed.startsWith("*")
-                || trimmed.startsWith("/*")
-                || trimmed.startsWith("<!--");
+    private enum State { CODE, BLOCK_COMMENT, TEXT_BLOCK }
+
+    // copies the line without its comments and returns the state for the next line
+    private static State appendCode(String line, State state, StringBuilder code) {
+        int i = 0;
+        while (i < line.length()) {
+            char c = line.charAt(i);
+            if (state == State.BLOCK_COMMENT) {
+                if (line.startsWith("*/", i)) {
+                    state = State.CODE;
+                    code.append(' ');
+                    i += 2;
+                } else {
+                    i++;
+                }
+            } else if (line.startsWith("\"\"\"", i)) {
+                state = state == State.TEXT_BLOCK ? State.CODE : State.TEXT_BLOCK;
+                code.append("\"\"\"");
+                i += 3;
+            } else if (state == State.TEXT_BLOCK) {
+                int end = Math.min(i + (c == '\\' ? 2 : 1), line.length());
+                code.append(line, i, end);
+                i = end;
+            } else if (line.startsWith("//", i)) {
+                break;
+            } else if (line.startsWith("/*", i)) {
+                state = State.BLOCK_COMMENT;
+                i += 2;
+            } else if (c == '"' || c == '\'') {
+                int end = endOfLiteral(line, i);
+                code.append(line, i, end);
+                i = end;
+            } else {
+                code.append(c);
+                i++;
+            }
+        }
+        return state;
+    }
+
+    private static int endOfLiteral(String line, int start) {
+        char quote = line.charAt(start);
+        int i = start + 1;
+        while (i < line.length()) {
+            if (line.charAt(i) == '\\') {
+                i += 2;
+            } else if (line.charAt(i++) == quote) {
+                return i;
+            }
+        }
+        return line.length();
     }
 }
+

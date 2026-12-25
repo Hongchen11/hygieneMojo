@@ -19,5 +19,9 @@ out/
 application-local.properties
 application-local.yml
 
+# the website
+/site/
+.cache/
+
 # python, for the scripts in .github
 __pycache__/

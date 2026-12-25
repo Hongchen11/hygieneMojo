@@ -31,6 +31,19 @@ class SensitiveFileValidatorTest {
     }
 
     @Test
+    void filesOfASubmoduleOrACloneInsideTheProjectAreLeftToThatRepository() throws Exception {
+        write(root, "vendor/lib/.git", "gitdir: ../../.git/modules/lib\n");
+        write(root, "vendor/lib/.env", "A=1");
+        write(root, "tools/clone/.git/HEAD", "ref: refs/heads/main\n");
+        write(root, "tools/clone/.env", "A=1");
+        assertThat(validator.validate(context(root))).isEmpty();
+
+        write(root, "tools/.env", "A=1");
+        assertThat(validator.validate(context(root))).singleElement()
+                .satisfies(f -> assertThat(f.location()).isEqualTo(FindingLocation.file("tools/.env")));
+    }
+
+    @Test
     void unignoredEnvFileIsError() throws Exception {
         write(root, ".env", "A=1");
 

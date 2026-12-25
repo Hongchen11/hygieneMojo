@@ -244,7 +244,8 @@ public class HygieneMojo extends AbstractMojo {
                     project.getArtifactId(),
                     project.getVersion(),
                     Instant.now(),
-                    allFindings
+                    allFindings,
+                    failOnWarning
             );
             HygieneReportWriter.write(report, buildDirectory, getLog());
         }

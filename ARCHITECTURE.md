@@ -70,6 +70,8 @@ HygieneMojo aims to detect these issues early and provide clear, actionable feed
 * **Local and deterministic by default.** No telemetry, and no network calls unless `checkVulnerabilities` is on. The only external process is `git`: to find out which files are committed or ignored, and for commit validation, baseline mode, the history scan and the migration check.
 * **Never echo secrets.** Secret findings report the file and line, never the value.
 
+[docs/decisions](docs/decisions/index.md) has the reasons for the choices that are hard to change.
+
 ---
 
 # High-Level Architecture
@@ -175,6 +177,7 @@ io.github.hygienelabs.hygiene
     ├── AgentFiles                  which files are read by AI agents
     ├── McpServer                   finds the package an MCP server command downloads
     ├── JsonComments                removes comments and trailing commas from JSON
+    ├── Texts                       shortens long texts for a message
     └── EntropyUtils                Shannon entropy for secret detection
 ```
 
@@ -307,7 +310,7 @@ Three checks need the raw model, because the effective model hides the problem:
 
 Validators that walk the tree share `ValidatorFileUtils`:
 
-* `target`, `.git`, `.idea`, `.mvn` and `node_modules` are always skipped, plus anything in `additionalSkipDirectories`. A package named `target` is scanned: it is below `src/*/java`, `kotlin`, `groovy` or `scala` and has no `pom.xml` next to it.
+* `target`, `.git`, `.idea`, `.mvn` and `node_modules` are always skipped, plus anything in `additionalSkipDirectories`. So is a folder below the project root with its own `.git`, which is a submodule or another clone. A package named `target` is scanned: it is below `src/*/java`, `kotlin`, `groovy` or `scala` and has no `pom.xml` next to it.
 * The secret, hidden character, AI agent and migration checks use `RepositoryFiles`, which also leaves out what git ignores. It does include `.mvn`, because `jvm.config` and `maven.config` can hold credentials.
 * `src/test` at any depth is skipped by the secret, sensitive-file, console-output and TODO scans, because test fixtures legitimately contain fake credentials, certificates and debug output.
 * Files that can't be decoded as text (binaries) are skipped without an error.
@@ -358,8 +361,10 @@ Regex matches are high-confidence and fail the build. Entropy is probabilistic (
 `HiddenCharacterValidator` looks for three groups:
 
 * Characters that change the text direction. They are an ERROR in code and in files for AI agents. In other text files they are a WARNING, because Arabic and Hebrew texts can need them.
-* Tag characters and rows of variation selectors. They can carry a whole hidden text, so they are an ERROR everywhere. One variation selector belongs to an emoji, and the flags of England, Scotland and Wales are spelled with tag characters. Both are fine.
+* Tag characters and rows of variation selectors. They can carry a whole hidden text, so they are an ERROR everywhere. One variation selector belongs to an emoji, and the flags of England, Scotland and Wales are spelled with tag characters. Both are fine. A row of one and the same selector says nothing, so it is only a WARNING, except for the rare ones from U+E0100 on.
 * Zero-width and blank characters, a WARNING, because they often come from copy and paste. Joiners are left out, since emoji and several languages need them.
+
+The names of all files are checked too, with the rules for code. A folder is reported once and not for every file in it.
 
 ## AI Agent Files
 
@@ -561,7 +566,8 @@ Every parameter has a `hygiene.*` property, so it can be set in the pom or on th
 4. Read the raw model through `PomModels.raw` if the check is about what the user wrote rather than what Maven resolved.
 5. Register it in `HygieneMojo.buildValidators()` and add its rule to the catalog in `SarifReportWriter`.
 6. Add a `*ValidatorTest` and, if it changes build behaviour, assertions in an integration test under `src/it`.
-7. Add it to the tables in [docs/rules.md](docs/rules.md) and this document.
+7. Add it to the tables in [docs/rules.md](docs/rules.md) and this document, and write its page in `docs/rules`. `RulePagesTest` runs all examples of the page, so copy the form of another one.
+8. Let it start off by default, or as a WARNING, see [When a rule can start to fail your build](docs/rules.md#when-a-rule-can-start-to-fail-your-build).
 
 ---
 
@@ -589,10 +595,10 @@ Every parameter has a `hygiene.*` property, so it can be set in the pom or on th
 # Build and Release
 
 * Java 17 baseline (`maven.compiler.release=17`), Maven 3.6.3+ to use the plugin. The Maven wrapper (`mvnw`) has the Maven version that builds it, with a checksum.
-* CI (`.github/workflows/ci.yml`) runs on every pull request and on `main`. It runs `mvn clean verify` on JDK 17, 21 and 25, and on Windows, the integration builds with Maven 3.6.3, the self-check with license validation, an informational vulnerability check, a release build without signing that has to give the same jars twice, the fuzz tests, a commit message check, a check of the changelog entry, a security check of the workflows with zizmor (`.github/zizmor.yml` has the exceptions and their reasons) and a dependency review. The SARIF report goes to Code Scanning. `CI passed` sums up all jobs, so it is the only one the branch ruleset needs to require.
+* CI (`.github/workflows/ci.yml`) runs on every pull request and on `main`. It runs `mvn clean verify` on JDK 17, 21 and 25, and on Windows, the integration builds with Maven 3.6.3, the self-check with license validation, an informational vulnerability check, a release build without signing that has to give the same jars and SBOM twice, the fuzz tests, a commit message check, a check of the changelog entry, a check of the spelling, the links and the website, a security check of the workflows with zizmor (`.github/zizmor.yml` has the exceptions and their reasons) and a dependency review. The SARIF report goes to Code Scanning. `CI passed` sums up all jobs, so it is the only one the branch ruleset needs to require.
 * `mvn verify` fails when line coverage drops below 90%.
 * CodeQL (`.github/workflows/codeql.yml`) scans the Java code and the workflows. Dependabot opens weekly update PRs for Maven dependencies and GitHub Actions.
-* **Real projects** (`.github/workflows/real-projects.yml`) runs the plugin before and after a change on the projects in `.github/real-projects.txt` and shows the difference in the job summary. Started by hand, it compares `main` with the last release.
+* **Real projects** (`.github/workflows/real-projects.yml`) runs the plugin before and after a change on the projects in `.github/real-projects.txt` and shows the difference in the job summary. It also warns when the plugin got much slower. After the merge, the helper bot tells the contributor what their change does there. Started by hand, it compares `main` with the last release.
 * Small bots: `claim.yml` assigns an issue to whoever comments `take`, up to three per person (issues with a merged pull request by that person no longer count), and explains that to people who ask in a sentence, `pull-requests.yml` labels pull requests by the type in their title and runs the helper bot (`.github/scripts/helper-bot.py`), which keeps one comment on each pull request of a contributor that says what happens next, `waiting.yml` reminds authors who have to answer (`waiting.py`), and `scorecard.yml` rates how well the repository is protected. None of them runs code from a pull request.
 * The helper bot is the GitHub App `console-mojoAdmin`, so that contributors get all comments of `pull-requests.yml`, `claim.yml`, `forgotten.yml`, `take-back.yml` and `waiting.yml` from the same bot. Without the app, or when it can't sign in, these workflows write as `github-actions[bot]`. The app needs the permission to write issues and pull requests and no webhook, and has to be installed on this repository. Its client ID goes into the variable `MOJO_CLIENT_ID` and its private key into the secret `MOJO_PRIVATE_KEY`.
 * After a review asked for changes, it is the author's turn until they write something or change something of their own. The bot compares the pull request with the version that was reviewed (`pulls.py`), so merging `main` or moving the changelog entry doesn't count.
@@ -601,7 +607,9 @@ Every parameter has a `hygiene.*` property, so it can be set in the pom or on th
 * `forgotten.yml` asks people who took an issue and went quiet after two weeks, and frees the issue when there is no answer for another week. An open pull request that mentions the issue counts as news.
 * `take-back.yml` is a button for maintainers (Actions → Take back issues → Run workflow). It takes a person off all their open issues and writes the reason in a red box on each one. For somebody who has to be blocked, run it before the block, because GitHub removes a blocked person from all issues without a comment.
 * `.bestpractices.json` has the answers for the [OpenSSF Best Practices badge](https://www.bestpractices.dev). The website reads them from there, so change them together with what they describe.
-* Source and javadoc jars, GPG signing and Central publishing are in the `release` profile, so normal builds need no signing key. `project.build.outputTimestamp` makes the jars reproducible, and the release workflow signs a proof of origin. [RELEASING.md](RELEASING.md) describes a release.
+* `action.yml` is the GitHub Action. The self-check uses it, so each pull request tests it. Its default version is set with each release.
+* `website.yml` publishes `docs` as a website. `website` has its start page and its look, without any library. `gate.js` there draws the gate with WebGL. `links.yml` looks for dead links once a week.
+* Source and javadoc jars, the SBOM, GPG signing and Central publishing are in the `release` profile, so normal builds need no signing key. `project.build.outputTimestamp` makes the jars and the SBOM reproducible, and the release workflow signs a proof of origin. [RELEASING.md](RELEASING.md) describes a release.
 
 ---
 
@@ -616,7 +624,11 @@ hygieneMojo
 │   └── workflows
 ├── changelog.d
 ├── docs
-│   └── images
+│   ├── decisions
+│   ├── images
+│   ├── rules
+│   └── schema
+├── website
 ├── src
 │   ├── main/java/io/github/hygienelabs/hygiene
 │   │   ├── model
@@ -637,6 +649,9 @@ hygieneMojo
 ├── CODE_OF_CONDUCT.md
 ├── CONTRIBUTING.md
 ├── AI_POLICY.md
+├── AGENTS.md
+├── action.yml
+├── mkdocs.yml
 ├── RELEASING.md
 ├── README.md
 ├── SECURITY.md

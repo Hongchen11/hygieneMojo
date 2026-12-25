@@ -1,0 +1,8 @@
+{% extends "main.html" %}
+{% block content %}
+  <div class="lost">
+    <div class="lost__ring" aria-hidden="true"></div>
+    <h1>This page didn't get through the gate.</h1>
+    <p>The address is wrong, or the page has moved. Try the search, or go to the <a href="{{ '.' | url }}">start page</a> or the <a href="{{ 'rules/' | url }}">list of rules</a>.</p>
+  </div>
+{% endblock %}
