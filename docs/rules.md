@@ -52,6 +52,8 @@ Files such as `AGENTS.md`, `CLAUDE.md`, `.cursor/rules` and `.mcp.json` are part
 | [`HM-AI-003`](rules/HM-AI-003.md) | excessive permissions | `"allow": ["Bash"]` in the Claude Code settings of the repository. It lets the agent run any command without asking, for everyone who works on the project |
 | [`HM-AI-004`](rules/HM-AI-004.md) | machine-specific configuration | Paths into the home directory of one developer |
 
+How often each rule was right in seven well-known projects is in [How accurate the rules are](accuracy.md).
+
 ## How the checks decide
 
 - **Secrets are never printed.** Findings report the file and line only. If one of them is real, rotate that credential. Deleting the line is not enough, because the secret stays in the Git history.
@@ -62,3 +64,14 @@ Files such as `AGENTS.md`, `CLAUDE.md`, `.cursor/rules` and `.mcp.json` are part
 - **In code, only string literals count as secrets.** `password = request.getParameter("p")` is fine, `password = "hunter2"` is not. A literal that only names a setting, such as `PASSWORD = "db.password"`, is ignored too. PowerShell scripts and Jenkinsfiles count as code. Config files, shell scripts, Dockerfiles and `.mvn` are checked for any value. In minified and bundled scripts only provider tokens are recognized. In JSON files and scripts, a word with a capital at the start is taken for a label, such as `"password": "Passwort"` in a translation file.
 - **Git decides what is ignored.** A `.env` that is already committed is reported even when `.gitignore` lists it, because `.gitignore` has no effect on tracked files. Without git, the root `.gitignore` is read directly.
 - **Duplicate and plugin-version checks read your actual `pom.xml`.** Maven's effective model already hides both problems, so these checks look at what you wrote.
+
+## When a rule can start to fail your build
+
+An update of the plugin should not break a build that was fine the day before:
+
+- **A new rule starts carefully.** In its first release it is off by default, or at most a WARNING. It becomes an ERROR in the next minor version at the earliest, after we have seen what it finds in [real projects](accuracy.md).
+- **A stricter rule is announced.** When a rule finds more than before, or gets a higher severity, the [changelog](https://github.com/HygieneLabs/hygieneMojo/blob/main/CHANGELOG.md) says so under "Changed". This happens only in a minor or major version, such as 0.9.0.
+- **A bug fix can find more.** If a rule missed something that it promised to find, the fix can come in a patch version, such as 0.8.1. The changelog says so too.
+- **IDs stay.** A rule keeps its ID and its meaning. When a rule is removed, its ID is not used again, and one that is left in `disabledRules` doesn't stop the build.
+
+If you want no surprises at all, keep the version of the plugin fixed and update it in a pull request of its own.

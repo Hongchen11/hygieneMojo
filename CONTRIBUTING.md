@@ -86,7 +86,7 @@ When it finds something, it saves the input below `src/test/resources` and repea
 1. Implement `HygieneValidator` in the `validator` package and give every finding a rule ID and, where possible, a file location.
 2. Register it in `HygieneMojo.buildValidators()` and add its rule to the catalog in `SarifReportWriter`.
 3. Add a unit test next to the existing `*ValidatorTest` classes.
-4. Add the rule to the tables in [docs/rules.md](docs/rules.md) and ARCHITECTURE.md. A new area also gets a line under "What it checks" in [README.md](README.md).
+4. Add the rule to the tables in [docs/rules.md](docs/rules.md) and ARCHITECTURE.md, and write its page in [docs/rules](docs/rules). The tests run the examples on it. A new area also gets a line under "What it checks" in [README.md](README.md).
 
 ## Pull requests
 
