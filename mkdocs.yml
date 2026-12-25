@@ -8,27 +8,30 @@ edit_uri: edit/main/docs/
 
 theme:
   name: material
+  # the start page, the footer and the look of all pages
+  custom_dir: website
+  logo: assets/logo.svg
+  favicon: assets/logo.svg
+  font:
+    text: Instrument Sans
+    code: JetBrains Mono
+  palette:
+    scheme: slate
+    primary: custom
+    accent: custom
   features:
     - content.action.edit
     - content.code.copy
+    - navigation.footer
     - navigation.indexes
+    - navigation.sections
+    - navigation.tabs
+    - navigation.tabs.sticky
     - navigation.top
     - search.highlight
-  palette:
-    - media: (prefers-color-scheme)
-      toggle:
-        icon: material/brightness-auto
-        name: Use the light theme
-    - media: '(prefers-color-scheme: light)'
-      scheme: default
-      toggle:
-        icon: material/brightness-7
-        name: Use the dark theme
-    - media: '(prefers-color-scheme: dark)'
-      scheme: slate
-      toggle:
-        icon: material/brightness-4
-        name: Use the theme of the system
+
+extra_css:
+  - assets/site.css
 
 markdown_extensions:
   - admonition
@@ -82,11 +85,12 @@ nav:
           - rules/HM-DB-001.md
           - rules/HM-DB-002.md
           - rules/HM-DB-003.md
-  - Configuration: configuration.md
-  - Existing projects: existing-projects.md
-  - Reports and CI: ci.md
-  - Supply chain checks: supply-chain.md
-  - Custom rules: custom-rules.md
+  - Guide:
+      - Configuration: configuration.md
+      - Existing projects: existing-projects.md
+      - Reports and CI: ci.md
+      - Supply chain checks: supply-chain.md
+      - Custom rules: custom-rules.md
   - Accuracy: accuracy.md
   - Decisions:
       - decisions/index.md

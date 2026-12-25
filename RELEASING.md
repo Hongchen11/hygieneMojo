@@ -77,6 +77,8 @@ The workflow **Website** publishes the pages in `docs` after each change on `mai
 2. Run `gh variable set PUBLISH_WEBSITE --body true`.
 3. Start the workflow once: **Actions → Website → Run workflow**.
 
+The text is in `docs`. The start page, the footer and the look are in `website`. To see it while you work, run `uvx zensical serve`.
+
 It uses [Zensical](https://zensical.org), which reads `mkdocs.yml`. `.github/docs-requirements.txt` has the exact versions of all tools. After a change in `docs-requirements.in`, create it again:
 
 ```bash
