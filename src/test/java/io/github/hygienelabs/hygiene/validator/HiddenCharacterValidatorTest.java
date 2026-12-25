@@ -74,6 +74,26 @@ class HiddenCharacterValidatorTest {
     }
 
     @Test
+    void folderWithAHiddenCharacterIsReportedOnce() throws Exception {
+        try {
+            write(root, "do\u200Bcs/a.png", "x");
+            write(root, "do\u200Bcs/b.png", "x");
+            write(root, "do\u200Bcs/more/c\u200B.png", "x");
+        } catch (InvalidPathException e) {
+            assumeTrue(false, "the file system of this machine can't store the name");
+        }
+
+        assertThat(run()).hasSize(2).noneSatisfy(f -> assertThat(f.message()).contains("\u200B"))
+                .satisfiesExactly(folder -> {
+                    assertThat(folder.message()).contains("in the name of do<U+200B>cs — U+200B");
+                    assertThat(folder.location()).isEqualTo(FindingLocation.file("do\u200Bcs/a.png"));
+                }, file -> {
+                    assertThat(file.message()).contains("in the name of do<U+200B>cs/more/c<U+200B>.png — U+200B");
+                    assertThat(file.location()).isEqualTo(FindingLocation.file("do\u200Bcs/more/c\u200B.png"));
+                });
+    }
+
+    @Test
     void disguisedTextIsErrorEverywhere() throws Exception {
         write(root, "a.md", "hello" + TAG_A + TAG_A + "\n");
         write(root, "b.txt", "hello" + SELECTOR + SELECTOR + "\n");

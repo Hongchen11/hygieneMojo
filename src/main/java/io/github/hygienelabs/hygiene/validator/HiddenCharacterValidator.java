@@ -7,6 +7,7 @@ import io.github.hygienelabs.hygiene.model.Severity;
 import io.github.hygienelabs.hygiene.model.ValidationContext;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -46,9 +47,10 @@ public final class HiddenCharacterValidator implements HygieneValidator {
         Set<String> text = HygieneConfiguration.merge(
                 TEXT_EXTENSIONS, context.getConfiguration().getAdditionalScannedExtensions());
         List<Finding> findings = new ArrayList<>();
+        Set<String> reported = new HashSet<>();
         for (String path : RepositoryFiles.list(context)) {
             String name = ValidatorFileUtils.fileName(path);
-            checkName(path, findings);
+            checkNames(path, reported, findings);
             boolean strict = ValidatorFileUtils.hasExtension(name, CODE_EXTENSIONS) || name.equals("pom.xml")
                     || name.startsWith("Dockerfile") || CODE_NAMES.contains(name) || isEnvFile(name)
                     || AgentFiles.isInstruction(path) || AgentFiles.isMcpConfig(path);
@@ -62,20 +64,33 @@ public final class HiddenCharacterValidator implements HygieneValidator {
         return name.equals(".env") || name.startsWith(".env.");
     }
 
-    // Pay<U+200B>ment.java next to Payment.java looks like the same file in a review
-    private void checkName(String path, List<Finding> findings) {
-        Hidden hidden = find(path, true, false);
-        if (hidden == null) return;
+    // Pay<U+200B>ment.java next to Payment.java looks like the same file in a review.
+    // a folder is reported once, at the first file in it, because reports and the baseline need a file
+    private void checkNames(String path, Set<String> reported, List<Finding> findings) {
+        for (int end = 0; end < path.length(); end++) {
+            end = path.indexOf('/', end);
+            if (end < 0) end = path.length();
+            String part = path.substring(0, end);
+            Hidden hidden = find(ValidatorFileUtils.fileName(part), true, false);
+            if (hidden == null || !reported.add(part)) continue;
+
+            findings.add(Finding.of(hidden.severity(), getClass().getSimpleName(),
+                    "Hidden characters in the name of " + withCodes(part) + " — " + names(hidden)
+                            + ". The name looks like another one in a review.",
+                    RULE_ID, FindingLocation.file(path)));
+        }
+    }
+
+    // only for a path that has some. the folders above the reported name can have them too
+    private static String withCodes(String path) {
+        Set<Integer> hidden = find(path, true, false).characters();
         StringBuilder shown = new StringBuilder();
         for (int i = 0, c; i < path.length(); i += Character.charCount(c)) {
             c = path.codePointAt(i);
-            if (hidden.characters().contains(c)) shown.append(String.format("<U+%04X>", c));
+            if (hidden.contains(c)) shown.append(String.format("<U+%04X>", c));
             else shown.appendCodePoint(c);
         }
-        findings.add(Finding.of(hidden.severity(), getClass().getSimpleName(),
-                "Hidden characters in the name of " + shown + " — " + names(hidden)
-                        + ". The name looks like another one in a review.",
-                RULE_ID, FindingLocation.file(path)));
+        return shown.toString();
     }
 
     private static String names(Hidden hidden) {
