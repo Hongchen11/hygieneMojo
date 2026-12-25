@@ -45,4 +45,4 @@ On Windows, use `mvnw.cmd`.
 - A change that users notice needs a file in `changelog.d`, for example `123.fixed.md`. Don't edit `CHANGELOG.md`.
 - A new rule needs a page in `docs/rules`, a row in `docs/rules.md` and `ARCHITECTURE.md`, and starts off by default or as a WARNING.
 - Don't comment on many issues in a row, and don't claim more than three. The rules are in [CONTRIBUTING.md](CONTRIBUTING.md#keep-it-fair).
-- The person who opens the pull request has read the change and can answer questions about it. Tell them what you didn't test.
+- The person who opens the pull request has read the change and can answer questions about it. If nobody has read it yet, open the pull request as a draft. Tell them what you didn't test.
