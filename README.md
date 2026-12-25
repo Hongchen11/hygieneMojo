@@ -15,7 +15,7 @@
 
 HygieneMojo is an open-source Maven plugin that statically analyzes the repository itself: the MCP servers, agent instructions, dependency metadata, commits and migrations that compilers, linters and SAST tools don't look at.
 
-[Quick start](#quick-start) · [Rules](docs/rules.md) · [Configuration](docs/configuration.md) · [Contributing](#contributing) · [AI policy](#ai-policy)
+[Website](https://hygienelabs.github.io/hygieneMojo/) · [Quick start](#quick-start) · [Rules](docs/rules.md) · [Configuration](docs/configuration.md) · [Contributing](#contributing) · [AI policy](#ai-policy)
 
 ![A pull request looks fine. mvn verify finds hidden text in AGENTS.md, an MCP server without a version and a password, and the build fails. After the fix, the build succeeds](docs/images/demo.svg)
 
@@ -141,6 +141,8 @@ From 0.9.0 on, the checks also run without a change in the pom, and the findings
 [docs/ci.md](docs/ci.md#github-action) has the whole workflow and all inputs.
 
 ## Documentation
+
+All pages are also on the [website](https://hygienelabs.github.io/hygieneMojo/), with a search.
 
 | Page | Content |
 |------|---------|
