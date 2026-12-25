@@ -2,7 +2,7 @@
 
 **Severity:** ERROR · **Default:** off, turn it on with `-Dhygiene.checkMigrations=true` · **Validator:** `MigrationValidator`
 
-Two migrations in one folder have the same version, or yours has the version of one that was merged to `baselineBranch` (`main`) in the meantime.
+Two migrations below the same `db/migration` have the same version, or yours has the version of one that was merged to `baselineBranch` (`main`) in the meantime.
 
 ## Why it matters
 
@@ -42,7 +42,15 @@ Give the one that isn't merged yet the next free version. Versions with a date a
 
 ## Good to know
 
-`V1.0` and `V1` are the same version for Flyway, and for this rule. Folders are compared separately, so `db/migration/h2` and `db/migration/postgresql` may have the same versions.
+`V1.0` and `V1` are the same version for Flyway, and for this rule. Flyway reads the subfolders too, so `2024/V1__a.sql` and `2025/V1__b.sql` are reported.
+
+These folders may have the same versions:
+
+- folders with the name of a database, such as `db/migration/h2` and `db/migration/postgresql`
+- folders that already share a version on `baselineBranch`, such as `master` and `tenant`. Flyway wouldn't start if it read them together
+- the `db/migration` of another module
+
+If `baselineBranch` can't be read, each folder is compared on its own.
 
 ## Accept a finding or turn the rule off
 
