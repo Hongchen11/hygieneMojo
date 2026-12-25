@@ -57,6 +57,16 @@ class SnapshotDependencyValidatorTest {
     }
 
     @Test
+    void timestampedSnapshotDependencyIsError() {
+        List<Finding> findings = run(dependency("com.example", "lib", "1.0.0-20251225.101112-3"));
+        assertThat(findings).singleElement().satisfies(f -> {
+            assertThat(f.severity()).isEqualTo(Severity.ERROR);
+            assertThat(f.ruleId()).isEqualTo("HM-DEP-001");
+            assertThat(f.message()).contains("com.example:lib:1.0.0-20251225.101112-3");
+        });
+    }
+
+    @Test
     void everySnapshotIsReported() {
         assertThat(run(
                 dependency("com.example", "a", "1.0-SNAPSHOT"),
