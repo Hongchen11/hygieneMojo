@@ -441,6 +441,15 @@ class HardcodedSecretValidatorTest {
                 .satisfies(f -> assertThat(f.location().startLine()).isEqualTo(2));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"app.js", "main.go", "main.tf", "run.ps1", "config.yml"})
+    void tripleQuoteInANonTextBlockLanguageDoesNotHideALaterSecret(String file) throws Exception {
+        write(root, file, "doc = \"\"\"\npassword = \"hunter2hunter2\"\n");
+
+        assertThat(validator.validate(context(root))).singleElement()
+                .satisfies(f -> assertThat(f.location().startLine()).isEqualTo(2));
+    }
+
     @Test
     void singleQuotesStartNoTextBlockInJava() throws Exception {
         write(root, "src/main/java/A.java", "char c = '\\'';\nString password = \"hunter2hunter2\";\n");
