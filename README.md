@@ -128,6 +128,18 @@ mvn verify -Dhygiene.baseline=true -Dhygiene.baselineBranch=main
 
 A [waiver](docs/existing-projects.md#waivers) accepts a single finding until a date.
 
+## GitHub Action
+
+From 0.9.0 on, the checks also run without a change in the pom, and the findings show up in GitHub Code Scanning:
+
+```yaml
+- uses: HygieneLabs/hygieneMojo@v0.9.0
+  with:
+    code-scanning: true
+```
+
+[docs/ci.md](docs/ci.md#github-action) has the whole workflow and all inputs.
+
 ## Documentation
 
 | Page | Content |

@@ -594,10 +594,10 @@ Every parameter has a `hygiene.*` property, so it can be set in the pom or on th
 # Build and Release
 
 * Java 17 baseline (`maven.compiler.release=17`), Maven 3.6.3+ to use the plugin. The Maven wrapper (`mvnw`) has the Maven version that builds it, with a checksum.
-* CI (`.github/workflows/ci.yml`) runs on every pull request and on `main`. It runs `mvn clean verify` on JDK 17, 21 and 25, and on Windows, the integration builds with Maven 3.6.3, the self-check with license validation, an informational vulnerability check, a release build without signing that has to give the same jars twice, the fuzz tests, a commit message check, a check of the changelog entry, a security check of the workflows with zizmor (`.github/zizmor.yml` has the exceptions and their reasons) and a dependency review. The SARIF report goes to Code Scanning. `CI passed` sums up all jobs, so it is the only one the branch ruleset needs to require.
+* CI (`.github/workflows/ci.yml`) runs on every pull request and on `main`. It runs `mvn clean verify` on JDK 17, 21 and 25, and on Windows, the integration builds with Maven 3.6.3, the self-check with license validation, an informational vulnerability check, a release build without signing that has to give the same jars and SBOM twice, the fuzz tests, a commit message check, a check of the changelog entry, a check of the spelling, the links and the website, a security check of the workflows with zizmor (`.github/zizmor.yml` has the exceptions and their reasons) and a dependency review. The SARIF report goes to Code Scanning. `CI passed` sums up all jobs, so it is the only one the branch ruleset needs to require.
 * `mvn verify` fails when line coverage drops below 90%.
 * CodeQL (`.github/workflows/codeql.yml`) scans the Java code and the workflows. Dependabot opens weekly update PRs for Maven dependencies and GitHub Actions.
-* **Real projects** (`.github/workflows/real-projects.yml`) runs the plugin before and after a change on the projects in `.github/real-projects.txt` and shows the difference in the job summary. Started by hand, it compares `main` with the last release.
+* **Real projects** (`.github/workflows/real-projects.yml`) runs the plugin before and after a change on the projects in `.github/real-projects.txt` and shows the difference in the job summary. It also warns when the plugin got much slower. Started by hand, it compares `main` with the last release.
 * Small bots: `claim.yml` assigns an issue to whoever comments `take`, up to three per person (issues with a merged pull request by that person no longer count), and explains that to people who ask in a sentence, `pull-requests.yml` labels pull requests by the type in their title and runs the helper bot (`.github/scripts/helper-bot.py`), which keeps one comment on each pull request of a contributor that says what happens next, `waiting.yml` reminds authors who have to answer (`waiting.py`), and `scorecard.yml` rates how well the repository is protected. None of them runs code from a pull request.
 * The helper bot is the GitHub App `console-mojoAdmin`, so that contributors get all comments of `pull-requests.yml`, `claim.yml`, `forgotten.yml`, `take-back.yml` and `waiting.yml` from the same bot. Without the app, or when it can't sign in, these workflows write as `github-actions[bot]`. The app needs the permission to write issues and pull requests and no webhook, and has to be installed on this repository. Its client ID goes into the variable `MOJO_CLIENT_ID` and its private key into the secret `MOJO_PRIVATE_KEY`.
 * After a review asked for changes, it is the author's turn until they write something or change something of their own. The bot compares the pull request with the version that was reviewed (`pulls.py`), so merging `main` or moving the changelog entry doesn't count.
@@ -606,7 +606,9 @@ Every parameter has a `hygiene.*` property, so it can be set in the pom or on th
 * `forgotten.yml` asks people who took an issue and went quiet after two weeks, and frees the issue when there is no answer for another week. An open pull request that mentions the issue counts as news.
 * `take-back.yml` is a button for maintainers (Actions → Take back issues → Run workflow). It takes a person off all their open issues and writes the reason in a red box on each one. For somebody who has to be blocked, run it before the block, because GitHub removes a blocked person from all issues without a comment.
 * `.bestpractices.json` has the answers for the [OpenSSF Best Practices badge](https://www.bestpractices.dev). The website reads them from there, so change them together with what they describe.
-* Source and javadoc jars, GPG signing and Central publishing are in the `release` profile, so normal builds need no signing key. `project.build.outputTimestamp` makes the jars reproducible, and the release workflow signs a proof of origin. [RELEASING.md](RELEASING.md) describes a release.
+* `action.yml` is the GitHub Action. The self-check uses it, so each pull request tests it. Its default version is set with each release.
+* `website.yml` publishes `docs` as a website, and `links.yml` looks for dead links once a week.
+* Source and javadoc jars, the SBOM, GPG signing and Central publishing are in the `release` profile, so normal builds need no signing key. `project.build.outputTimestamp` makes the jars and the SBOM reproducible, and the release workflow signs a proof of origin. [RELEASING.md](RELEASING.md) describes a release.
 
 ---
 
@@ -621,7 +623,10 @@ hygieneMojo
 │   └── workflows
 ├── changelog.d
 ├── docs
-│   └── images
+│   ├── decisions
+│   ├── images
+│   ├── rules
+│   └── schema
 ├── src
 │   ├── main/java/io/github/hygienelabs/hygiene
 │   │   ├── model
@@ -642,6 +647,9 @@ hygieneMojo
 ├── CODE_OF_CONDUCT.md
 ├── CONTRIBUTING.md
 ├── AI_POLICY.md
+├── AGENTS.md
+├── action.yml
+├── mkdocs.yml
 ├── RELEASING.md
 ├── README.md
 ├── SECURITY.md
