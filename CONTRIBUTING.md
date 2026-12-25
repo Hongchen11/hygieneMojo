@@ -2,6 +2,8 @@
 
 Contributions of all sizes are welcome: bug reports, false-positive reports, new rules, docs fixes.
 
+You usually get an answer within a week, on issues and on pull requests. If you don't, write a short comment as a reminder.
+
 ## Reporting bugs and false positives
 
 [Open an issue](https://github.com/HygieneLabs/hygieneMojo/issues/new/choose) and pick the matching form. Include:
