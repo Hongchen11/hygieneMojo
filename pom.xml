@@ -31,8 +31,8 @@
         <tag>HEAD</tag>
     </scm>
     <properties>
-        <maven.compiler.release>17</maven.compiler.release>        
-        <maven.version>3.9.14</maven.version>
+        <maven.compiler.release>17</maven.compiler.release>
+        <maven.version>3.6.3</maven.version>
         <!-- goes into the jars instead of the current time, so that a second build gives the same files -->
         <project.build.outputTimestamp>2026-12-24T00:00:00Z</project.build.outputTimestamp>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -71,7 +71,7 @@
         <dependency>
             <groupId>org.apache.maven</groupId>
             <artifactId>maven-plugin-api</artifactId>
-            <version>3.6.3</version>
+            <version>${maven.version}</version>
             <scope>provided</scope>
         </dependency>
         <dependency>
@@ -119,6 +119,7 @@
                         <arg>-Xlint:all</arg>
                     </compilerArgs>
                     <failOnWarning>true</failOnWarning>
+                    <proc>none</proc>
                 </configuration>
             </plugin>
             <plugin>
