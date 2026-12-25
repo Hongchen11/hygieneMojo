@@ -92,6 +92,7 @@ nav:
       - Supply chain checks: supply-chain.md
       - Custom rules: custom-rules.md
   - Accuracy: accuracy.md
+  - Contributors: contributors.md
   - Decisions:
       - decisions/index.md
       - decisions/0001-no-runtime-dependencies.md

@@ -1,16 +1,10 @@
 name: Website
 
-# publishes the pages in docs. off until GitHub Pages is on and the variable PUBLISH_WEBSITE is true, see RELEASING.md.
+# publishes the pages in docs, with the people of all merged pull requests. off until GitHub Pages is on and the variable PUBLISH_WEBSITE is true, see RELEASING.md.
 # the job "Docs" in ci.yml finds mistakes before the merge
 on:
   push:
     branches: [ main ]
-    paths:
-      - docs/**
-      - website/**
-      - mkdocs.yml
-      - .github/docs-requirements.txt
-      - .github/workflows/website.yml
   workflow_dispatch:
 
 permissions: {}
@@ -28,10 +22,17 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Contributors
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: python3 .github/scripts/contributors.py
 
       - name: Build the pages
         run: |

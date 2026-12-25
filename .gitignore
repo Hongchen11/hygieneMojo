@@ -22,6 +22,7 @@ application-local.yml
 # the website
 /site/
 .cache/
+/docs/images/contributors.svg
 
 # python, for the scripts in .github
 __pycache__/
