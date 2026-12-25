@@ -140,6 +140,7 @@ A [waiver](docs/existing-projects.md#waivers) accepts a single finding until a d
 | [Reports and CI](docs/ci.md) | SARIF, GitHub Code Scanning, the GitHub Action, pull request checks, multi-module builds |
 | [Custom rules](docs/custom-rules.md) | write your own rule in Java |
 | [Architecture](ARCHITECTURE.md) | the design of the plugin |
+| [Decisions](docs/decisions/index.md) | why some things are the way they are |
 | [Changelog](CHANGELOG.md) | what changed in each release |
 
 ## Contributing

@@ -88,3 +88,12 @@ nav:
   - Supply chain checks: supply-chain.md
   - Custom rules: custom-rules.md
   - Accuracy: accuracy.md
+  - Decisions:
+      - decisions/index.md
+      - decisions/0001-no-runtime-dependencies.md
+      - decisions/0002-read-the-raw-pom.md
+      - decisions/0003-repository-checks-run-once.md
+      - decisions/0004-look-at-what-git-would-commit.md
+      - decisions/0005-waivers-have-an-end.md
+      - decisions/0006-a-guess-never-fails-a-build.md
+      - decisions/0007-one-file-for-each-changelog-entry.md

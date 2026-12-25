@@ -70,6 +70,8 @@ HygieneMojo aims to detect these issues early and provide clear, actionable feed
 * **Local and deterministic by default.** No telemetry, and no network calls unless `checkVulnerabilities` is on. The only external process is `git`: to find out which files are committed or ignored, and for commit validation, baseline mode, the history scan and the migration check.
 * **Never echo secrets.** Secret findings report the file and line, never the value.
 
+[docs/decisions](docs/decisions/index.md) has the reasons for the choices that are hard to change.
+
 ---
 
 # High-Level Architecture
