@@ -1,10 +1,13 @@
 <h1>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg">
-    <img alt="HygieneMojo" src="docs/images/logo-light.svg" width="400">
-  </picture>
+  <a href="https://hygienelabs.github.io/hygieneMojo/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg">
+      <img alt="HygieneMojo" src="docs/images/logo-light.svg" width="400">
+    </picture>
+  </a>
 </h1>
 
+[![Website](https://img.shields.io/badge/Website-hygienelabs.github.io-ff5675)](https://hygienelabs.github.io/hygieneMojo/)
 [![CI](https://github.com/HygieneLabs/hygieneMojo/actions/workflows/ci.yml/badge.svg)](https://github.com/HygieneLabs/hygieneMojo/actions/workflows/ci.yml)
 [![Maven Central](https://img.shields.io/maven-central/v/io.github.hygienelabs/hygiene-maven-plugin)](https://central.sonatype.com/artifact/io.github.hygienelabs/hygiene-maven-plugin)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/HygieneLabs/hygieneMojo/badge)](https://scorecard.dev/viewer/?uri=github.com/HygieneLabs/hygieneMojo)
@@ -15,9 +18,9 @@
 
 HygieneMojo is an open-source Maven plugin that statically analyzes the repository itself: the MCP servers, agent instructions, dependency metadata, commits and migrations that compilers, linters and SAST tools don't look at.
 
-[Website](https://hygienelabs.github.io/hygieneMojo/) · [Quick start](#quick-start) · [Rules](docs/rules.md) · [Configuration](docs/configuration.md) · [Contributing](#contributing) · [AI policy](#ai-policy)
+**[Website](https://hygienelabs.github.io/hygieneMojo/)** · [Quick start](#quick-start) · [Rules](docs/rules.md) · [Configuration](docs/configuration.md) · [Contributing](#contributing) · [AI policy](#ai-policy)
 
-![Files fly through a glowing gate. Two of them are stopped, a hidden AI instruction and a leaked password. After the fix, they pass](docs/images/demo.svg)
+[![Files fly through a glowing gate. Two of them are stopped, a hidden AI instruction and a leaked password. After the fix, they pass](docs/images/demo.svg)](https://hygienelabs.github.io/hygieneMojo/)
 
 ## Features
 
@@ -142,7 +145,7 @@ From 0.9.0 on, the checks also run without a change in the pom, and the findings
 
 ## Documentation
 
-All pages are also on the [website](https://hygienelabs.github.io/hygieneMojo/), with a search.
+The [website](https://hygienelabs.github.io/hygieneMojo/) has all pages, with a search and a menu for the rules. The same pages are here in the repository:
 
 | Page | Content |
 |------|---------|
