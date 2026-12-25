@@ -17,16 +17,14 @@ HygieneMojo is an open-source Maven plugin that statically analyzes the reposito
 
 [Quick start](#quick-start) · [Rules](docs/rules.md) · [Configuration](docs/configuration.md) · [Contributing](#contributing) · [AI policy](#ai-policy)
 
-![mvn verify runs all checks, filters the findings, writes the reports, and then continues or fails the build](docs/images/how-it-works.svg)
-
-All checks run before the build result is decided, so one run shows every problem. The reports are written even when the build fails. [ARCHITECTURE.md](ARCHITECTURE.md) describes the design.
+![A pull request looks fine. mvn verify finds hidden text in AGENTS.md, an MCP server without a version and a password, and the build fails. After the fix, the build succeeds](docs/images/demo.svg)
 
 ## Features
 
 - **AI agent and MCP security:** MCP servers without a pinned version, credentials in MCP configurations, unrestricted shell permissions, and hidden prompt injection (ASCII smuggling, bidirectional overrides) in `AGENTS.md`, `CLAUDE.md`, Cursor rules and Copilot instructions
 - **Software supply chain:** known vulnerabilities and malicious packages from [OSV.dev](https://osv.dev), SPDX license policies, SBOM validation, SNAPSHOT versions, version ranges and unpinned plugins
 - **Secret detection:** provider token signatures, context-aware patterns and Shannon entropy analysis, also for secrets that a later commit removed. Values are never printed
-- **Source and history integrity:** [Trojan Source](https://trojansource.codes) characters, unresolved merge conflicts, edited Flyway migrations, Conventional Commits
+- **Source and history integrity:** [Trojan Source](https://arxiv.org/abs/2111.00169) characters, unresolved merge conflicts, edited Flyway migrations, Conventional Commits
 - **Built for existing codebases:** differential baselines, expiring waivers, policy profiles and a rule SPI
 - **Self-contained:** no runtime dependencies, no account, and no network calls unless you turn on the vulnerability check
 
@@ -76,6 +74,10 @@ Example output:
 ```
 
 ERROR findings fail the build by default. WARNING findings are only reported, unless you set `failOnWarning`.
+
+![mvn verify runs all checks, filters the findings, writes the reports, and then continues or fails the build](docs/images/how-it-works.svg)
+
+All checks run before the build result is decided, so one run shows every problem. The reports are written even when the build fails. [ARCHITECTURE.md](ARCHITECTURE.md) describes the design.
 
 ## What it checks
 
@@ -130,11 +132,12 @@ A [waiver](docs/existing-projects.md#waivers) accepts a single finding until a d
 
 | Page | Content |
 |------|---------|
-| [Rules](docs/rules.md) | all rules, their severity, and how the checks decide |
+| [Rules](docs/rules.md) | all rules, with an example and the fix for each one |
+| [Accuracy](docs/accuracy.md) | how often the rules were right in seven well-known projects |
 | [Configuration](docs/configuration.md) | all settings and the policy profiles |
 | [Supply chain checks](docs/supply-chain.md) | licenses, vulnerabilities, SBOM and the right phase |
 | [Existing projects](docs/existing-projects.md) | baseline mode and waivers |
-| [Reports and CI](docs/ci.md) | SARIF, GitHub Code Scanning, pull request checks, multi-module builds |
+| [Reports and CI](docs/ci.md) | SARIF, GitHub Code Scanning, the GitHub Action, pull request checks, multi-module builds |
 | [Custom rules](docs/custom-rules.md) | write your own rule in Java |
 | [Architecture](ARCHITECTURE.md) | the design of the plugin |
 | [Changelog](CHANGELOG.md) | what changed in each release |

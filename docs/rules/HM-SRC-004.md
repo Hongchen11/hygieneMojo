@@ -4,7 +4,7 @@
 
 Characters that don't show up in an editor or a review, in the text of a file or in its name:
 
-- characters that change the direction of the text, so that code is shown in another order than it runs ([Trojan Source](https://trojansource.codes)). ERROR in code and in files for AI agents, WARNING in other text
+- characters that change the direction of the text, so that code is shown in another order than it runs ([Trojan Source](https://arxiv.org/abs/2111.00169)). ERROR in code and in files for AI agents, WARNING in other text
 - letters disguised as parts of an emoji, which a model can read and you can't. Always an ERROR
 - zero-width spaces and similar blanks. WARNING
 

@@ -10,7 +10,7 @@ Every finding has a rule ID that never changes. Each rule has a page with an exa
 | [`HM-AI-002`](rules/HM-AI-002.md) | AgentConfigValidator | ERROR | no credentials in the MCP configuration |
 | [`HM-AI-003`](rules/HM-AI-003.md) | AgentConfigValidator | WARNING | an AI agent may not run every shell command without asking |
 | [`HM-AI-004`](rules/HM-AI-004.md) | AgentConfigValidator | INFO | AI agent files don't point to one developer's home directory |
-| [`HM-SRC-004`](rules/HM-SRC-004.md) | HiddenCharacterValidator | ERROR / WARNING | no invisible characters: changed text direction ([Trojan Source](https://trojansource.codes)), text disguised as emoji parts, zero-width spaces, also in file names |
+| [`HM-SRC-004`](rules/HM-SRC-004.md) | HiddenCharacterValidator | ERROR / WARNING | no invisible characters: changed text direction ([Trojan Source](https://arxiv.org/abs/2111.00169)), text disguised as emoji parts, zero-width spaces, also in file names |
 | [`HM-SEC-001`](rules/HM-SEC-001.md) | HardcodedSecretValidator | ERROR | passwords, API keys, private keys, and tokens of AWS, GitHub, GitLab, Slack, Stripe, npm and AI providers |
 | [`HM-SEC-002`](rules/HM-SEC-002.md) | HardcodedSecretValidator | WARNING | high-entropy assigned values that look like secrets |
 | [`HM-SEC-003`](rules/HM-SEC-003.md) | SensitiveFileValidator | ERROR | `.env`, SSH keys, keystores, `*.pem` and similar files are not committed and are excluded by `.gitignore` |

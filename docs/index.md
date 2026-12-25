@@ -1,0 +1,44 @@
+# HygieneMojo
+
+HygieneMojo is an open-source Maven plugin that checks the repository itself: the settings of AI agents, dependencies, secrets, commits and migrations. Compilers, linters and most scanners don't look at these.
+
+![A pull request looks fine. mvn verify finds hidden text in AGENTS.md, an MCP server without a version and a password, and the build fails. After the fix, the build succeeds](images/demo.svg)
+
+It needs Java 17 and Maven 3.6.3 or newer. Try it on any project, without changing anything:
+
+```bash
+mvn io.github.hygienelabs:hygiene-maven-plugin:0.8.0:check
+```
+
+To run it in every build, add it to your `pom.xml`:
+
+```xml
+<build>
+    <plugins>
+        <plugin>
+            <groupId>io.github.hygienelabs</groupId>
+            <artifactId>hygiene-maven-plugin</artifactId>
+            <version>0.8.0</version>
+            <executions>
+                <execution>
+                    <goals>
+                        <goal>check</goal>
+                    </goals>
+                </execution>
+            </executions>
+        </plugin>
+    </plugins>
+</build>
+```
+
+## Where to go next
+
+- [Rules](rules.md): what is checked. Each rule has a page with an example and the fix.
+- [Configuration](configuration.md): all settings and the policy profiles.
+- [Existing projects](existing-projects.md): start without cleaning up first.
+- [Reports and CI](ci.md): GitHub Code Scanning, the GitHub Action, pull requests and multi-module builds.
+- [Supply chain checks](supply-chain.md): licenses, vulnerabilities and SBOMs.
+- [Custom rules](custom-rules.md): write your own rule in Java.
+- [How accurate the rules are](accuracy.md): measured in seven well-known projects.
+
+The code is on [GitHub](https://github.com/HygieneLabs/hygieneMojo). Questions and wrong findings are welcome as an [issue](https://github.com/HygieneLabs/hygieneMojo/issues/new/choose).
