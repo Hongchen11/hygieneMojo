@@ -566,7 +566,7 @@ Every parameter has a `hygiene.*` property, so it can be set in the pom or on th
 4. Read the raw model through `PomModels.raw` if the check is about what the user wrote rather than what Maven resolved.
 5. Register it in `HygieneMojo.buildValidators()` and add its rule to the catalog in `SarifReportWriter`.
 6. Add a `*ValidatorTest` and, if it changes build behaviour, assertions in an integration test under `src/it`.
-7. Add it to the tables in [docs/rules.md](docs/rules.md) and this document, and write its page in `docs/rules`. `RulePagesTest` runs both examples of the page, so copy the form of another one.
+7. Add it to the tables in [docs/rules.md](docs/rules.md) and this document, and write its page in `docs/rules`. `RulePagesTest` runs all examples of the page, so copy the form of another one.
 8. Let it start off by default, or as a WARNING, see [When a rule can start to fail your build](docs/rules.md#when-a-rule-can-start-to-fail-your-build).
 
 ---

@@ -50,7 +50,10 @@ class RulePagesTest {
     private static final int NOT_COMMITTED = Integer.MAX_VALUE;
 
     @TempDir
-    Path root;
+    Path folder;
+
+    // the project of the example that runs
+    private Path root;
 
     static Stream<String> ids() throws IOException {
         try (Stream<Path> pages = Files.list(PAGES)) {
@@ -86,24 +89,36 @@ class RulePagesTest {
 
     @ParameterizedTest
     @MethodSource("idsWithExamples")
-    void theFirstExampleIsReported(String id) throws Exception {
+    void theExamplesUnderReportedAreReported(String id) throws Exception {
         String severities = between(page(id), "**Severity:** ", " · ");
 
-        // an INFO that says "could not be checked" doesn't count
-        assertThat(findings(id, "## Reported\n", "## Not reported\n"))
-                .isNotEmpty().allMatch(severity -> List.of(severities.split(" / ")).contains(severity));
+        for (String example : examples(id, "## Reported\n", "## Not reported\n")) {
+            // an INFO that says "could not be checked" doesn't count
+            assertThat(findings(id, example)).as(example)
+                    .isNotEmpty().allMatch(severity -> List.of(severities.split(" / ")).contains(severity));
+        }
     }
 
     @ParameterizedTest
     @MethodSource("idsWithExamples")
-    void theSecondOneIsNot(String id) throws Exception {
-        assertThat(findings(id, "## Not reported\n", "## How to fix it\n")).isEmpty();
+    void theOthersAreNot(String id) throws Exception {
+        for (String example : examples(id, "## Not reported\n", "## How to fix it\n")) {
+            assertThat(findings(id, example)).as(example).isEmpty();
+        }
+    }
+
+    // a section can have more than one, each further one has a heading of its own
+    private static List<String> examples(String id, String from, String to) throws IOException {
+        List<String> examples = List.of(("\n" + between(page(id), from, to)).split("\n### "));
+        assertThat(examples.subList(1, examples.size())).as("examples without a file that the test can read")
+                .allMatch(example -> !files(example).isEmpty() || COMMIT_MESSAGES.matcher(example).find());
+        return examples;
     }
 
     // the severities of what the rule reports in an example
-    private List<String> findings(String id, String from, String to) throws Exception {
+    private List<String> findings(String id, String example) throws Exception {
         String page = page(id);
-        String example = between(page, from, to);
+        root = Files.createTempDirectory(folder, "example");
         create(files(example), example);
 
         MavenProject project = project();
@@ -120,6 +135,9 @@ class RulePagesTest {
     }
 
     private void create(List<ExampleFile> files, String example) throws Exception {
+        assertThat(files.stream().map(file -> file.path() + " " + file.commit()))
+                .as("one file twice, a further example needs a heading with ###").doesNotHaveDuplicates();
+
         Matcher messages = COMMIT_MESSAGES.matcher(example);
         if (messages.find()) {
             TestGit.init(root);

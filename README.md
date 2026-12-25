@@ -167,6 +167,7 @@ Contributions of all sizes are welcome: bug reports, false-positive reports, new
 - To start right away, pick a [free issue](https://github.com/HygieneLabs/hygieneMojo/issues?q=is%3Aissue+is%3Aopen+no%3Aassignee+label%3A%22good+first+issue%22%2C%22help+wanted%22) and comment `take`. It is assigned to you automatically.
 - For any other issue, propose your approach in a comment first. Once a maintainer has approved it, the issue is assigned to you.
 - You can have three open issues and three open pull requests at a time, so that others find something too.
+- You don't need Java for a first change: [add an example to the page of a rule](CONTRIBUTING.md#a-first-change-without-java).
 
 > [!CAUTION]
 > **Please don't claim issues in bulk.** A fourth `take` doesn't reserve the issue. Asking for many issues in a row, or posting comments with a script, leads to a warning, and to a block if it goes on. See [Keep it fair](CONTRIBUTING.md#keep-it-fair).

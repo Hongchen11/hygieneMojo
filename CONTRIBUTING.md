@@ -81,6 +81,28 @@ JAZZER_FUZZ=1 ./mvnw -P fuzz test -Dtest='ScannerFuzzTest#readsAnyGitignore'
 
 When it finds something, it saves the input below `src/test/resources` and repeats it in each run without `JAZZER_FUZZ`. Fix the problem, write a normal unit test for it, and delete the saved input.
 
+## A first change without Java
+
+Each rule has a page with examples, and our tests run every one of them. A new example helps the people who use the rule, and sometimes it finds a bug.
+
+1. Open the page of a rule on the [website](https://hygienelabs.github.io/hygieneMojo/rules/) and press the pencil. GitHub creates the fork and the branch for you.
+2. Go to the end of "Reported" or "Not reported" and add your example with a heading of its own:
+
+   ````markdown
+   ### In a Dockerfile
+
+   `Dockerfile`:
+
+   ```dockerfile
+   FROM eclipse-temurin:21
+   ENV DB_PASSWORD=hunter2hunter2
+   ```
+   ````
+
+3. Write a commit message such as `docs: add a Dockerfile example to HM-SEC-001` and open the pull request.
+
+Only use made-up values. If the test says that the plugin does something else than you expected, tell us in the pull request. That may be a bug.
+
 ## Adding a validator
 
 [ARCHITECTURE.md](ARCHITECTURE.md) explains the design, with a step-by-step checklist. In short:
