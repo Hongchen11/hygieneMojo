@@ -42,7 +42,8 @@ for folder in "$projects"/*/; do
       -Dhygiene.failOnError=false -Dhygiene.checkSystemOut=true -Dhygiene.checkTodos=true) \
       > "$reports/$name.log" 2>&1 || echo "$name: the build failed"
   }
-  TIMEFORMAT=%R
+  # with fewer digits, bash 5.3 writes 1.9996 seconds as "1.:00". older ones write three digits anyway
+  TIMEFORMAT=%6R
   for ((i = 0; i < runs; i++)); do
     { time check >&3; } 3>&1 2>> "$reports/$name.seconds"
   done
