@@ -15,12 +15,25 @@ public final class HygieneReport {
     private final long errorCount;
     private final long warningCount;
     private final long infoCount;
+    private final boolean passed;
 
     public HygieneReport(String projectGroupId,
                          String projectArtifactId,
                          String projectVersion,
                          Instant timestamp,
                          List<Finding> findings) {
+        this(projectGroupId, projectArtifactId, projectVersion, timestamp, findings, false);
+    }
+
+    /**
+     * @param failOnWarning when true, a warning also makes the report not passed, as it fails the build
+     */
+    public HygieneReport(String projectGroupId,
+                         String projectArtifactId,
+                         String projectVersion,
+                         Instant timestamp,
+                         List<Finding> findings,
+                         boolean failOnWarning) {
         this.projectGroupId    = Objects.requireNonNull(projectGroupId);
         this.projectArtifactId = Objects.requireNonNull(projectArtifactId);
         this.projectVersion    = Objects.requireNonNull(projectVersion);
@@ -29,6 +42,7 @@ public final class HygieneReport {
         this.errorCount   = findings.stream().filter(f -> f.severity().name().equals("ERROR")).count();
         this.warningCount = findings.stream().filter(f -> f.severity().name().equals("WARNING")).count();
         this.infoCount    = findings.stream().filter(f -> f.severity().name().equals("INFO")).count();
+        this.passed       = errorCount == 0 && !(failOnWarning && warningCount > 0);
     }
 
     public String getProjectGroupId()    { return projectGroupId; }
@@ -39,5 +53,5 @@ public final class HygieneReport {
     public long getErrorCount()          { return errorCount; }
     public long getWarningCount()        { return warningCount; }
     public long getInfoCount()           { return infoCount; }
-    public boolean isPassed()            { return errorCount == 0; }
+    public boolean isPassed()            { return passed; }
 }

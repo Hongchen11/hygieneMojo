@@ -102,6 +102,19 @@ class HygieneMojoTest {
     }
 
     @Test
+    void jsonReportSaysNotPassedWhenFailOnWarningFailsTheBuild() throws Exception {
+        write(root, "README.md", "# demo");
+        write(root, ".gitignore", GITIGNORE);
+        set("failOnWarning", true);
+
+        assertThatThrownBy(mojo::execute).hasMessageContaining("WARNING-level");
+
+        assertThat(Files.readString(root.resolve("target/hygiene-report.json")))
+                .contains("\"passed\": false")
+                .doesNotContain("\"passed\": true");
+    }
+
+    @Test
     void skipDoesNothing() throws Exception {
         set("skip", true);
         project.getModel().addDependency(dependency("com.example", "lib", "1.0-SNAPSHOT"));
