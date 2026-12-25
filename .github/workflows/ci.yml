@@ -63,13 +63,22 @@ jobs:
           distribution: temurin
           cache: maven
 
+      # maven central sometimes refuses the download, so keep the file
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: oldest
+        with:
+          path: ${{ runner.temp }}/maven.tar.gz
+          key: maven-${{ env.OLDEST }}
+
       - name: Download Maven ${{ env.OLDEST }}
+        if: steps.oldest.outputs.cache-hit != 'true'
         run: |
           curl -fsSL --retry 5 "https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/${OLDEST}/apache-maven-${OLDEST}-bin.tar.gz" -o "$RUNNER_TEMP/maven.tar.gz"
-          tar -xzf "$RUNNER_TEMP/maven.tar.gz" -C "$RUNNER_TEMP"
 
       - name: Run the integration builds with it
-        run: mvn -B -ntp clean verify "-Dinvoker.mavenHome=$RUNNER_TEMP/apache-maven-${OLDEST}"
+        run: |
+          tar -xzf "$RUNNER_TEMP/maven.tar.gz" -C "$RUNNER_TEMP"
+          mvn -B -ntp clean verify "-Dinvoker.mavenHome=$RUNNER_TEMP/apache-maven-${OLDEST}"
 
   self-check:
     name: Self-check
@@ -305,6 +314,13 @@ jobs:
         uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
         with:
           args: --config .github/lychee.toml --offline --no-progress './**/*.md'
+          fail: true
+
+      # the links in the templates of the website
+      - name: Links of the website
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          args: --config .github/lychee.toml --offline --no-progress --root-dir site --index-files index.html --exclude-path site/404.html './site/**/*.html'
           fail: true
 
   # the only check the branch ruleset has to require, so jobs can change without touching the settings
