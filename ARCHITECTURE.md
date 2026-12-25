@@ -372,7 +372,7 @@ The names of all files are checked too, with the rules for code. A folder is rep
 
 ## Database Migrations
 
-`MigrationValidator` compares the versioned Flyway migrations with the merge base, to find edited and deleted ones, and with the tip of the branch, to find a version that somebody else merged in the meantime. Versions are compared per directory, because a project can have the same migrations for several databases. Repeatable (`R__`) and undo (`U1__`) migrations are left out.
+`MigrationValidator` compares the versioned Flyway migrations with the merge base, to find edited and deleted ones, and with the tip of the branch, to find a version that somebody else merged in the meantime. Versions are compared per `db/migration` folder, subfolders included, as Flyway reads them too. A folder named after a database (`h2`, `postgresql`, the names Spring Boot uses for `{vendor}`, and the short names `postgres` and `mssql`) and the `db/migration` of another module keep their own versions, because a project can have the same migrations for several databases. So do folders such as `master/` and `tenant/` that already share a version on the branch: Flyway would not start if it read them together, so they must be run separately. When the branch can't be read, as in a shallow clone, each folder is compared on its own. The message names each file with its subfolder. Repeatable (`R__`) and undo (`U1__`) migrations are left out.
 
 ## SNAPSHOT Dependencies
 
@@ -608,7 +608,7 @@ Every parameter has a `hygiene.*` property, so it can be set in the pom or on th
 * `take-back.yml` is a button for maintainers (Actions → Take back issues → Run workflow). It takes a person off all their open issues and writes the reason in a red box on each one. For somebody who has to be blocked, run it before the block, because GitHub removes a blocked person from all issues without a comment.
 * `.bestpractices.json` has the answers for the [OpenSSF Best Practices badge](https://www.bestpractices.dev). The website reads them from there, so change them together with what they describe.
 * `action.yml` is the GitHub Action. The self-check uses it, so each pull request tests it. Its default version is set with each release.
-* `website.yml` publishes `docs` as a website. `website` has its start page and its look, without any library. `gate.js` there draws the gate with WebGL. `links.yml` looks for dead links once a week.
+* `website.yml` publishes `docs` as a website after each merge. Before that, `contributors.py` writes everyone with a merged pull request on the contributors page and draws the picture for the README. `website` has its start page and its look, without any library. `gate.js` there draws the gate with WebGL. `links.yml` looks for dead links once a week.
 * Source and javadoc jars, the SBOM, GPG signing and Central publishing are in the `release` profile, so normal builds need no signing key. `project.build.outputTimestamp` makes the jars and the SBOM reproducible, and the release workflow signs a proof of origin. [RELEASING.md](RELEASING.md) describes a release.
 
 ---

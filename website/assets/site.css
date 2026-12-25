@@ -113,6 +113,20 @@ body::after {
 .md-typeset .stopped > code, .md-typeset .stopped pre > code { border-color: rgb(255 69 96 / .5); box-shadow: 0 0 34px -8px rgb(255 69 96 / .55); }
 .md-typeset .passed > code, .md-typeset .passed pre > code { border-color: rgb(255 184 77 / .4); box-shadow: 0 0 34px -10px rgb(255 150 60 / .5); }
 
+/* the people on the contributors page */
+.md-typeset ul.people:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: .8rem; margin: 1.6rem 0; padding: 0; }
+.md-typeset ul.people li { display: flex; flex-direction: column; align-items: center; gap: .3rem; margin: 0; padding: 1.2rem .6rem 1rem; border: 1px solid var(--line); border-radius: .9rem; background: rgb(20 12 22 / .6); font-size: .7rem; text-align: center; list-style: none; transition: border-color .25s, box-shadow .25s; }
+.md-typeset .people li:hover { border-color: var(--orange); box-shadow: 0 0 34px -8px rgb(255 110 60 / .6); }
+.md-typeset .people a:not(.headerlink) { color: var(--md-default-fg-color--light); text-decoration: none; }
+.md-typeset .people a:hover { color: var(--amber); }
+.md-typeset .people img { display: block; width: 4rem; height: 4rem; margin: 0 auto .6rem; padding: 2px; border-radius: 50%; background: var(--glow); }
+.md-typeset .people strong { color: #fff; font-size: .8rem; font-weight: 600; overflow-wrap: anywhere; }
+.md-typeset ul.people--leading:not([hidden]) { grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
+.md-typeset ul.people--leading li { padding: 1.6rem 1rem 1.3rem; background: radial-gradient(18rem 10rem at 100% 0, rgb(190 50 40 / .4), transparent), rgb(20 12 22 / .8); }
+.md-typeset .people--leading img { width: 5.4rem; height: 5.4rem; padding: 3px; box-shadow: 0 0 34px -4px rgb(255 110 60 / .7); }
+.md-typeset .people--leading strong { font-family: var(--display); font-size: 1.05rem; font-weight: 750; }
+.people .tag { padding: .1rem .7rem; border-radius: 99px; background: var(--glow); color: #1c0b0c; font-weight: 650; }
+
 /* the end of a page */
 .foot { position: relative; margin-top: 4rem; border-top: 1px solid var(--line); background: rgb(9 6 11 / .75); font-size: 15px; color: var(--md-default-fg-color--light); }
 .foot__pages, .foot__links { max-width: 61rem; margin: auto; padding: 28px 24px; display: flex; flex-wrap: wrap; gap: 16px; }

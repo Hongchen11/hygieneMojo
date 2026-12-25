@@ -174,6 +174,12 @@ Contributions of all sizes are welcome: bug reports, false-positive reports, new
 
 Everyone who takes part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
+### Contributors
+
+Thank you to everyone whose work is in HygieneMojo. The [contributors page](https://hygienelabs.github.io/hygieneMojo/contributors/) shows who they are, and after your first merged pull request you are on it too.
+
+[![The pictures of the maintainer and the contributors](https://hygienelabs.github.io/hygieneMojo/images/contributors.svg)](https://hygienelabs.github.io/hygieneMojo/contributors/)
+
 ## AI policy
 
 Contributions made with AI tools are welcome, and you don't have to disclose that you used one. The same standards apply to every contribution: you have read the change, you have seen it work, and you can answer questions about it. The full policy is in [AI_POLICY.md](AI_POLICY.md).
