@@ -12,6 +12,7 @@ import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -27,6 +28,10 @@ public final class MigrationValidator implements HygieneValidator {
     static final String OUT_OF_ORDER = "HM-DB-003";
 
     // V1__init.sql, V2.1__x.sql, V2_1__x.sql. repeatable (R__) and undo (U1__) migrations may change
+    // the names Spring Boot puts in place of {vendor} (DatabaseDriver ids); a folder with one of them is a set of its own
+    private static final Set<String> VENDORS = Set.of("clickhouse", "db2", "db2_as400", "derby", "firebird", "h2",
+            "hana", "hsqldb", "informix", "jtds", "mariadb", "mysql", "oracle", "postgresql", "redshift", "sqlite",
+            "sqlserver", "teradata", "testcontainers");
     private static final Pattern VERSIONED = Pattern.compile("V(\\d+(?:[._]\\d+)*)__.*\\.sql");
 
     record Version(List<BigInteger> parts) implements Comparable<Version> {
@@ -68,7 +73,7 @@ public final class MigrationValidator implements HygieneValidator {
 
         Set<String> current = migrations(RepositoryFiles.list(context), cfg);
         List<Finding> findings = new ArrayList<>();
-        findDuplicates(current, findings);
+        findDuplicates(current, cfg, findings);
         try {
             compare(context.getProjectRoot(), current, cfg, findings);
         } catch (InterruptedException e) {
@@ -91,11 +96,12 @@ public final class MigrationValidator implements HygieneValidator {
         return result;
     }
 
-    // per directory, db/migration/h2 and db/migration/postgresql have the same versions on purpose
-    private void findDuplicates(Set<String> current, List<Finding> findings) {
+    // per set: Flyway reads the subfolders too, but db/migration/h2 and db/migration/postgresql
+    // have the same versions on purpose, and every module has its own db/migration
+    private void findDuplicates(Set<String> current, HygieneConfiguration cfg, List<Finding> findings) {
         Map<String, Map<Version, List<String>>> byDirectory = new LinkedHashMap<>();
         for (String path : current) {
-            byDirectory.computeIfAbsent(directory(path), d -> new TreeMap<>())
+            byDirectory.computeIfAbsent(migrationSet(path, cfg), d -> new TreeMap<>())
                     .computeIfAbsent(Version.of(path), v -> new ArrayList<>()).add(path);
         }
         byDirectory.forEach((directory, versions) -> versions.values().forEach(paths -> {
@@ -139,15 +145,18 @@ public final class MigrationValidator implements HygieneValidator {
             if (tree != null) onBranch.addAll(migrations(List.of(tree.split("\0")), cfg));
         }
         for (String path : current) {
-            if (!onBranch.contains(path)) checkNew(path, current, onBranch, cfg.getBaselineBranch(), findings);
+            if (!onBranch.contains(path)) checkNew(path, current, onBranch, cfg, findings);
         }
     }
 
-    private void checkNew(String path, Set<String> current, Set<String> onBranch, String branch, List<Finding> findings) {
+    private void checkNew(String path, Set<String> current, Set<String> onBranch, HygieneConfiguration cfg,
+                          List<Finding> findings) {
+        String branch = cfg.getBaselineBranch();
         Version version = Version.of(path);
+        String set = migrationSet(path, cfg);
         String newer = null;
         for (String other : onBranch) {
-            if (!directory(other).equals(directory(path))) continue;
+            if (!migrationSet(other, cfg).equals(set)) continue;
             int order = Version.of(other).compareTo(version);
             if (order == 0 && !current.contains(other)) {
                 findings.add(finding(Severity.ERROR, DUPLICATE, path, "New migration " + path
@@ -164,8 +173,17 @@ public final class MigrationValidator implements HygieneValidator {
         }
     }
 
-    private static String directory(String path) {
-        return path.substring(0, path.lastIndexOf('/'));
+    // the db/migration folder the file is in, with the vendor folder below it if there is one
+    static String migrationSet(String path, HygieneConfiguration cfg) {
+        String marker = "/" + cfg.getMigrationPath() + "/";
+        int end = ("/" + path).indexOf(marker) + marker.length() - 1; // index in path just after the marker
+        String folder = path.substring(0, end - 1);
+        String rest = path.substring(end);
+        int slash = rest.indexOf('/');
+        if (slash > 0 && VENDORS.contains(rest.substring(0, slash).toLowerCase(Locale.ROOT))) {
+            return folder + "/" + rest.substring(0, slash);
+        }
+        return folder;
     }
 
     private Finding finding(Severity severity, String ruleId, String path, String message) {
