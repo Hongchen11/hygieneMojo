@@ -107,6 +107,56 @@ class MigrationValidatorTest {
     }
 
     @Test
+    void sameVersionInTwoSubfoldersIsError() throws Exception {
+        write(root, DIR + "2024/V7__customers.sql", "x\n");
+        write(root, DIR + "2025/V7__orders.sql", "x\n");
+
+        assertThat(run()).singleElement().satisfies(f -> {
+            assertThat(f.ruleId()).isEqualTo("HM-DB-002");
+            assertThat(f.message()).contains("V7__customers.sql", "V7__orders.sql", "src/main/resources/db/migration:");
+        });
+    }
+
+    @Test
+    void vendorFoldersAndModulesKeepTheirOwnVersions() throws Exception {
+        write(root, DIR + "h2/V7__a.sql", "x\n");
+        write(root, DIR + "postgresql/2024/V7__a.sql", "x\n");
+        write(root, "orders/src/main/resources/db/migration/V7__a.sql", "x\n");
+        assertThat(run()).isEmpty();
+
+        write(root, DIR + "postgresql/2025/V7__b.sql", "x\n");
+        assertThat(run()).singleElement().satisfies(f -> {
+            assertThat(f.ruleId()).isEqualTo("HM-DB-002");
+            assertThat(f.message()).contains("db/migration/postgresql:", "V7__a.sql", "V7__b.sql");
+        });
+    }
+
+    @Test
+    void versionThatTheBranchGotInAnotherSubfolderIsError() throws Exception {
+        write(root, DIR + "2025/V4__mine.sql", "x\n");
+        TestGit.commitAll(root);
+        TestGit.git(root, "switch", "-q", "main");
+        write(root, DIR + "2024/V4__theirs.sql", "x\n");
+        TestGit.commitAll(root);
+        TestGit.git(root, "switch", "-q", "feature");
+
+        assertThat(run()).singleElement().satisfies(f -> {
+            assertThat(f.ruleId()).isEqualTo("HM-DB-002");
+            assertThat(f.message()).contains("V4__mine.sql has the same version", "V4__theirs.sql on main");
+        });
+    }
+
+    @Test
+    void lowerVersionInASubfolderIsWarning() throws Exception {
+        write(root, DIR + "2025/V2__late.sql", "x\n");
+
+        assertThat(run()).singleElement().satisfies(f -> {
+            assertThat(f.ruleId()).isEqualTo("HM-DB-003");
+            assertThat(f.message()).contains("V2__late.sql has a lower version", "V3__more.sql");
+        });
+    }
+
+    @Test
     void versionThatTheBranchGotInTheMeantimeIsError() throws Exception {
         write(root, DIR + "V4__mine.sql", "x\n");
         TestGit.commitAll(root);
