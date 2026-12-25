@@ -8,7 +8,7 @@ These points apply to every contribution, with or without AI:
 
 | Principle | What it means |
 |-----------|---------------|
-| **Ownership** | You are the author. You have read the change and can answer questions about it. |
+| **Ownership** | You are the author. You have read the change and can answer questions about it. If nobody has read the change yet, open the pull request as a draft. |
 | **Verification** | You have seen it work. A change in behaviour comes with a test. |
 | **Focus** | One change per pull request, without unrelated edits that a tool added. |
 | **Accuracy** | A bug report describes something you have seen happen with the plugin. |
