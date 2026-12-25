@@ -107,4 +107,30 @@ class FileExistenceValidatorTest {
 
         assertThat(validator.validate(context(root))).hasSize(1);
     }
+
+    @Test
+    void readmeNameIsMatchedIgnoringCase() throws Exception {
+        write(root, "Readme.md", "# demo");
+        write(root, "license.txt", "MIT");
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @Test
+    void licenseNameIsMatchedIgnoringCase() throws Exception {
+        write(root, "README.md", "# demo");
+        write(root, "Copying", "GPL");
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @Test
+    void readmeCandidateGivenAsPathIsStillFound() throws Exception {
+        write(root, "docs/README.md", "# demo");
+        write(root, "LICENSE", "MIT");
+        HygieneConfiguration cfg = new HygieneConfiguration();
+        cfg.setReadmeCandidates(List.of("docs/README.md"));
+
+        assertThat(validator.validate(context(root, cfg))).isEmpty();
+    }
 }
