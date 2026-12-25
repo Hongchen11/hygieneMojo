@@ -1,0 +1,244 @@
+project,rule,severity,file,line,verdict,reason
+commons-lang,HM-GOV-003,WARNING,.gitignore,,harmless,"*.class is missing, but the build only writes them to target, which is ignored"
+commons-lang,HM-GOV-003,WARNING,.gitignore,,right,.env files would be committed
+commons-lang,HM-GOV-003,INFO,.gitignore,,right,keys would be committed
+commons-lang,HM-GOV-003,INFO,.gitignore,,harmless,the project has no Spring configuration
+commons-lang,HM-SEC-002,WARNING,src/main/java/org/apache/commons/lang3/StringUtils.java,4238,wrong,a number in a comment
+commons-lang,HM-SRC-003,WARNING,,,right,"113 lines, 12 of them are headings and settings and no open work"
+commons-lang,HM-SRC-004,WARNING,src/changes/changes.xml,132,right,zero-width characters that came with a copied text
+commons-lang,HM-SRC-004,WARNING,src/changes/changes.xml,148,right,zero-width characters that came with a copied text
+commons-lang,HM-SRC-004,WARNING,src/changes/changes.xml,151,right,zero-width characters that came with a copied text
+commons-lang,HM-SRC-004,WARNING,src/changes/changes.xml,560,right,zero-width characters that came with a copied text
+gson,HM-GOV-003,WARNING,.gitignore,,harmless,"*.class is missing, but the build only writes them to target, which is ignored"
+gson,HM-GOV-003,WARNING,.gitignore,,right,.env files would be committed
+gson,HM-GOV-003,INFO,.gitignore,,right,keys would be committed
+gson,HM-GOV-003,WARNING,.gitignore,,right,log files would be committed
+gson,HM-GOV-003,INFO,.gitignore,,harmless,the project has no Spring configuration
+gson,HM-SRC-002,WARNING,extras/src/main/java/com/google/gson/extras/examples/rawcollections/RawCollectionsExample.java,49,harmless,example program
+gson,HM-SRC-002,WARNING,extras/src/main/java/com/google/gson/extras/examples/rawcollections/RawCollectionsExample.java,54,harmless,example program
+gson,HM-SRC-003,INFO,,,right,18 lines
+guava,HM-BLD-001,INFO,pom.xml,,wrong,"the version is set in the compiler plugin, see issue 65"
+guava,HM-GOV-003,WARNING,.gitignore,,harmless,"*.class is missing, but the build only writes them to target, which is ignored"
+guava,HM-GOV-003,WARNING,.gitignore,,right,.env files would be committed
+guava,HM-GOV-003,INFO,.gitignore,,right,keys would be committed
+guava,HM-GOV-003,WARNING,.gitignore,,right,log files would be committed
+guava,HM-GOV-003,INFO,.gitignore,,harmless,the project has no Spring configuration
+guava,HM-SEC-002,WARNING,android/guava-tests/test/com/google/common/hash/MacHashFunctionTest.java,183,wrong,"test data, in a test folder with another name than src/test"
+guava,HM-SEC-002,WARNING,android/guava-tests/test/com/google/common/hash/MacHashFunctionTest.java,192,wrong,"test data, in a test folder with another name than src/test"
+guava,HM-SEC-002,WARNING,android/guava-tests/test/com/google/common/hash/MacHashFunctionTest.java,201,wrong,"test data, in a test folder with another name than src/test"
+guava,HM-SEC-002,WARNING,android/guava-tests/test/com/google/common/hash/MacHashFunctionTest.java,215,wrong,"test data, in a test folder with another name than src/test"
+guava,HM-SEC-002,WARNING,android/guava-tests/test/com/google/common/hash/MacHashFunctionTest.java,311,wrong,"test data, in a test folder with another name than src/test"
+guava,HM-SEC-002,WARNING,android/guava-tests/test/com/google/common/hash/MacHashFunctionTest.java,360,wrong,"test data, in a test folder with another name than src/test"
+guava,HM-SEC-002,WARNING,guava-gwt/src/com/google/common/annotations/Annotations.gwt.xml,14,wrong,address of a web page
+guava,HM-SEC-002,WARNING,guava-gwt/src/com/google/common/base/Base.gwt.xml,14,wrong,address of a web page
+guava,HM-SEC-002,WARNING,guava-gwt/src/com/google/common/cache/Cache.gwt.xml,14,wrong,address of a web page
+guava,HM-SEC-002,WARNING,guava-gwt/src/com/google/common/collect/Collect.gwt.xml,14,wrong,address of a web page
+guava,HM-SEC-002,WARNING,guava-gwt/src/com/google/common/escape/Escape.gwt.xml,14,wrong,address of a web page
+guava,HM-SEC-002,WARNING,guava-gwt/src/com/google/common/html/Html.gwt.xml,14,wrong,address of a web page
+guava,HM-SEC-002,WARNING,guava-gwt/src/com/google/common/io/Io.gwt.xml,14,wrong,address of a web page
+guava,HM-SEC-002,WARNING,guava-gwt/src/com/google/common/math/Math.gwt.xml,14,wrong,address of a web page
+guava,HM-SEC-002,WARNING,guava-gwt/src/com/google/common/net/Net.gwt.xml,14,wrong,address of a web page
+guava,HM-SEC-002,WARNING,guava-gwt/src/com/google/common/primitives/Primitives.gwt.xml,14,wrong,address of a web page
+guava,HM-SEC-002,WARNING,guava-gwt/src/com/google/common/util/concurrent/Concurrent.gwt.xml,14,wrong,address of a web page
+guava,HM-SEC-002,WARNING,guava-gwt/src/com/google/common/xml/Xml.gwt.xml,14,wrong,address of a web page
+guava,HM-SEC-002,WARNING,guava-gwt/src/com/google/thirdparty/publicsuffix/PublicSuffixPatterns.gwt.xml,14,wrong,address of a web page
+guava,HM-SEC-002,WARNING,guava-gwt/src/com/google/thirdparty/publicsuffix/PublicSuffixType.gwt.xml,14,wrong,address of a web page
+guava,HM-SEC-002,WARNING,guava-gwt/test/com/google/common/collect/testing/Testing.gwt.xml,14,wrong,address of a web page
+guava,HM-SEC-002,WARNING,guava-gwt/test/com/google/common/collect/testing/google/Google.gwt.xml,14,wrong,address of a web page
+guava,HM-SEC-002,WARNING,guava-gwt/test/com/google/common/escape/testing/Testing.gwt.xml,14,wrong,address of a web page
+guava,HM-SEC-002,WARNING,guava-gwt/test/com/google/common/testing/Testing.gwt.xml,14,wrong,address of a web page
+guava,HM-SEC-002,WARNING,guava-tests/test/com/google/common/hash/MacHashFunctionTest.java,183,wrong,"test data, in a test folder with another name than src/test"
+guava,HM-SEC-002,WARNING,guava-tests/test/com/google/common/hash/MacHashFunctionTest.java,192,wrong,"test data, in a test folder with another name than src/test"
+guava,HM-SEC-002,WARNING,guava-tests/test/com/google/common/hash/MacHashFunctionTest.java,201,wrong,"test data, in a test folder with another name than src/test"
+guava,HM-SEC-002,WARNING,guava-tests/test/com/google/common/hash/MacHashFunctionTest.java,215,wrong,"test data, in a test folder with another name than src/test"
+guava,HM-SEC-002,WARNING,guava-tests/test/com/google/common/hash/MacHashFunctionTest.java,311,wrong,"test data, in a test folder with another name than src/test"
+guava,HM-SEC-002,WARNING,guava-tests/test/com/google/common/hash/MacHashFunctionTest.java,360,wrong,"test data, in a test folder with another name than src/test"
+guava,HM-SRC-002,WARNING,android/guava-tests/test/com/google/common/reflect/InvokableTest.java,552,wrong,"test code, in a test folder with another name than src/test"
+guava,HM-SRC-002,WARNING,android/guava-tests/test/com/google/common/reflect/InvokableTest.java,575,wrong,"test code, in a test folder with another name than src/test"
+guava,HM-SRC-002,WARNING,android/guava-tests/test/com/google/common/reflect/InvokableTest.java,593,wrong,"test code, in a test folder with another name than src/test"
+guava,HM-SRC-002,WARNING,android/guava-tests/test/com/google/common/reflect/InvokableTest.java,612,wrong,"test code, in a test folder with another name than src/test"
+guava,HM-SRC-002,WARNING,android/guava-tests/test/com/google/common/reflect/InvokableTest.java,671,wrong,"test code, in a test folder with another name than src/test"
+guava,HM-SRC-002,WARNING,android/guava-tests/test/com/google/common/util/concurrent/JSR166TestCase.java,121,wrong,"test code, in a test folder with another name than src/test"
+guava,HM-SRC-002,WARNING,android/guava/src/com/google/common/util/concurrent/UncaughtExceptionHandlers.java,83,harmless,"on purpose, because logging has just failed"
+guava,HM-SRC-002,WARNING,android/guava/src/com/google/common/util/concurrent/UncaughtExceptionHandlers.java,84,harmless,"on purpose, because logging has just failed"
+guava,HM-SRC-002,WARNING,guava-tests/test/com/google/common/reflect/InvokableTest.java,552,wrong,"test code, in a test folder with another name than src/test"
+guava,HM-SRC-002,WARNING,guava-tests/test/com/google/common/reflect/InvokableTest.java,575,wrong,"test code, in a test folder with another name than src/test"
+guava,HM-SRC-002,WARNING,guava-tests/test/com/google/common/reflect/InvokableTest.java,593,wrong,"test code, in a test folder with another name than src/test"
+guava,HM-SRC-002,WARNING,guava-tests/test/com/google/common/reflect/InvokableTest.java,612,wrong,"test code, in a test folder with another name than src/test"
+guava,HM-SRC-002,WARNING,guava-tests/test/com/google/common/reflect/InvokableTest.java,671,wrong,"test code, in a test folder with another name than src/test"
+guava,HM-SRC-002,WARNING,guava-tests/test/com/google/common/util/concurrent/JSR166TestCase.java,121,wrong,"test code, in a test folder with another name than src/test"
+guava,HM-SRC-002,WARNING,guava/src/com/google/common/util/concurrent/UncaughtExceptionHandlers.java,83,harmless,"on purpose, because logging has just failed"
+guava,HM-SRC-002,WARNING,guava/src/com/google/common/util/concurrent/UncaughtExceptionHandlers.java,84,harmless,"on purpose, because logging has just failed"
+guava,HM-SRC-003,WARNING,,,right,1670 lines
+jsoup,HM-BLD-001,INFO,pom.xml,,wrong,"the version is set in the compiler plugin, see issue 65"
+jsoup,HM-GOV-003,WARNING,.gitignore,,harmless,"*.class is missing, but the build only writes them to target, which is ignored"
+jsoup,HM-GOV-003,WARNING,.gitignore,,harmless,"*.iml is missing, but the one file of this project is ignored by its name"
+jsoup,HM-GOV-003,WARNING,.gitignore,,right,.env files would be committed
+jsoup,HM-GOV-003,INFO,.gitignore,,right,keys would be committed
+jsoup,HM-GOV-003,WARNING,.gitignore,,right,log files would be committed
+jsoup,HM-GOV-003,INFO,.gitignore,,harmless,the project has no Spring configuration
+jsoup,HM-SRC-002,WARNING,src/main/java/org/jsoup/examples/HtmlToPlainText.java,49,harmless,example program
+jsoup,HM-SRC-002,WARNING,src/main/java/org/jsoup/examples/HtmlToPlainText.java,53,harmless,example program
+jsoup,HM-SRC-002,WARNING,src/main/java/org/jsoup/examples/ListLinks.java,51,harmless,example program
+jsoup,HM-SRC-002,WARNING,src/main/java/org/jsoup/examples/Wikipedia.java,28,harmless,example program
+jsoup,HM-SRC-002,WARNING,src/main/java/org/jsoup/helper/Regex.java,89,right,a library prints a warning that nobody can turn off
+jsoup,HM-SRC-002,WARNING,src/main/java/org/jsoup/parser/Tag.java,57,wrong,example in a Javadoc comment whose lines have no *
+jsoup,HM-SRC-002,WARNING,src/main/java/org/jsoup/parser/Tag.java,58,wrong,example in a Javadoc comment whose lines have no *
+jsoup,HM-SRC-002,WARNING,src/main/java/org/jsoup/select/QueryCompat.java,91,right,a library prints a warning that nobody can turn off
+jsoup,HM-SRC-003,INFO,,,wrong,all 3 are texts that contain the word TODO
+mall,HM-GOV-003,WARNING,.gitignore,,harmless,"*.class is missing, but the build only writes them to target, which is ignored"
+mall,HM-GOV-003,WARNING,.gitignore,,right,.env files would be committed
+mall,HM-GOV-003,INFO,.gitignore,,right,a local configuration would be committed
+mall,HM-GOV-003,INFO,.gitignore,,right,keys would be committed
+mall,HM-GOV-003,WARNING,.gitignore,,right,log files would be committed
+mall,HM-SEC-001,ERROR,document/docker/docker-compose-env.yml,96,right,default password of a server
+mall,HM-SEC-001,ERROR,document/postman/mall-admin.postman_collection.json,89,harmless,"a real token, but it expired years ago"
+mall,HM-SEC-001,ERROR,document/postman/mall-admin.postman_collection.json,106,harmless,"a real token, but it expired years ago"
+mall,HM-SEC-001,ERROR,document/postman/mall-admin.postman_collection.json,144,harmless,"a real token, but it expired years ago"
+mall,HM-SEC-001,ERROR,document/postman/mall-admin.postman_collection.json,161,harmless,"a real token, but it expired years ago"
+mall,HM-SEC-001,ERROR,document/postman/mall-admin.postman_collection.json,178,harmless,"a real token, but it expired years ago"
+mall,HM-SEC-001,ERROR,mall-admin/src/main/resources/application-prod.yml,5,right,password in the production configuration
+mall,HM-SEC-001,ERROR,mall-admin/src/main/resources/application.yml,21,right,key that signs the login tokens
+mall,HM-SEC-001,ERROR,mall-portal/src/main/resources/application-prod.yml,8,right,password in the production configuration
+mall,HM-SEC-001,ERROR,mall-portal/src/main/resources/application.yml,17,right,key that signs the login tokens
+mall,HM-SEC-001,ERROR,mall-search/src/main/resources/application-prod.yml,5,right,password in the production configuration
+mall,HM-SRC-002,WARNING,mall-admin/src/main/java/com/macro/mall/controller/MinioController.java,81,right,an error is printed and not logged
+mall,HM-SRC-002,WARNING,mall-admin/src/main/java/com/macro/mall/controller/MinioController.java,114,right,an error is printed and not logged
+mall,HM-SRC-002,WARNING,mall-admin/src/main/java/com/macro/mall/service/impl/SmsHomeAdvertiseServiceImpl.java,78,right,an error is printed and not logged
+mall,HM-SRC-002,WARNING,mall-admin/src/main/java/com/macro/mall/service/impl/SmsHomeAdvertiseServiceImpl.java,84,right,an error is printed and not logged
+mall,HM-SRC-002,WARNING,mall-common/src/main/java/com/macro/mall/common/util/RequestUtil.java,33,right,an error is printed and not logged
+mall,HM-SRC-002,WARNING,mall-mbg/src/main/java/com/macro/mall/Generator.java,35,harmless,command line tool
+mall,HM-SRC-002,WARNING,mall-portal/src/main/java/com/macro/mall/portal/service/impl/AlipayServiceImpl.java,75,right,an error is printed and not logged
+mall,HM-SRC-002,WARNING,mall-portal/src/main/java/com/macro/mall/portal/service/impl/AlipayServiceImpl.java,89,right,an error is printed and not logged
+mall,HM-SRC-002,WARNING,mall-portal/src/main/java/com/macro/mall/portal/service/impl/AlipayServiceImpl.java,173,right,an error is printed and not logged
+mall,HM-SRC-003,INFO,,,right,2 lines
+nacos,HM-GOV-003,WARNING,.gitignore,,harmless,"*.class is missing, but the build only writes them to target, which is ignored"
+nacos,HM-GOV-003,WARNING,.gitignore,,right,.env files would be committed
+nacos,HM-GOV-003,INFO,.gitignore,,right,a local configuration would be committed
+nacos,HM-GOV-003,INFO,.gitignore,,right,keys would be committed
+nacos,HM-SEC-002,WARNING,.github/workflows/it-new.yml,297,wrong,a long path
+nacos,HM-SEC-002,WARNING,.github/workflows/migration-it.yml,255,wrong,a long path
+nacos,HM-SEC-002,WARNING,native/src/main/resources/META-INF/native-image/com.alibaba.nacos/nacos-console/resource-config.json,28,wrong,a long path
+nacos,HM-SEC-002,WARNING,native/src/main/resources/META-INF/native-image/com.alibaba.nacos/nacos-console/resource-config.json,1656,wrong,a long path
+nacos,HM-SEC-002,WARNING,native/src/main/resources/META-INF/native-image/com.alibaba.nacos/nacos-console/resource-config.json,1830,wrong,a long path
+nacos,HM-SEC-002,WARNING,native/src/main/resources/META-INF/native-image/com.alibaba.nacos/nacos-console/resource-config.json,2042,wrong,a long path
+nacos,HM-SEC-002,WARNING,native/src/main/resources/META-INF/native-image/com.alibaba.nacos/nacos-console/resource-config.json,2044,wrong,a long path
+nacos,HM-SEC-002,WARNING,native/src/main/resources/META-INF/native-image/com.alibaba.nacos/nacos-console/resource-config.json,2578,wrong,a long path
+nacos,HM-SEC-002,WARNING,native/src/main/resources/META-INF/native-image/io.grpc/grpc-netty-shaded/1.81.0/reachability-metadata.json,50,wrong,a long path
+nacos,HM-SRC-002,WARNING,api/src/main/java/com/alibaba/nacos/api/ability/constant/AbilityKey.java,239,right,an error is printed and not logged
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/AgentSpecExample.java,55,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/AgentSpecExample.java,56,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/AgentSpecExample.java,57,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/AgentSpecExample.java,58,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/AgentSpecExample.java,59,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/AgentSpecExample.java,60,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/AgentSpecExample.java,70,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/AgentSpecExample.java,72,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/AgentSpecExample.java,73,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/AgentSpecExample.java,76,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/AgentSpecExample.java,85,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/AgentSpecExample.java,86,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/AgentSpecExample.java,87,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/AgentSpecExample.java,90,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/AgentSpecExample.java,91,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/AgentSpecExample.java,93,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/AgentSpecExample.java,96,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/AgentSpecExample.java,103,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/AgentSpecExample.java,105,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/AgentSpecExample.java,106,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/AgentSpecExample.java,107,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/AgentSpecExample.java,108,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/AgentSpecExample.java,110,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/AgentSpecExample.java,113,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/AgentSpecExample.java,115,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/AgentSpecExample.java,118,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/AgentSpecExample.java,119,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/AgentSpecExample.java,120,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/AgentSpecExample.java,121,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/AgentSpecExample.java,122,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/AgentSpecExample.java,126,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/AgentSpecExample.java,129,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/AgentSpecExample.java,132,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/AgentSpecExample.java,134,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/AgentSpecExample.java,135,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/AgentSpecExample.java,141,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/AgentSpecExample.java,142,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/AgentSpecExample.java,145,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/AgentSpecExample.java,147,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/AgentSpecExample.java,148,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/AgentSpecExample.java,149,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/AgentSpecExample.java,150,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/AgentSpecExample.java,151,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/App.java,40,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/App.java,44,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/ConfigExample.java,42,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/ConfigExample.java,47,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/ConfigExample.java,57,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/ConfigExample.java,61,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/ConfigExample.java,64,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/ConfigExample.java,68,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/ConfigFuzzyWatchExample.java,67,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/ConfigFuzzyWatchExample.java,75,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/ConfigFuzzyWatchExample.java,81,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/ConfigFuzzyWatchExample.java,87,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/ConfigFuzzyWatchExample.java,91,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/ConfigFuzzyWatchExample.java,94,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/ConfigFuzzyWatchExample.java,98,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/NamingExample.java,79,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/NamingExample.java,97,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/NamingFuzzyWatchExample.java,57,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/NamingFuzzyWatchExample.java,78,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/NamingFuzzyWatchExample.java,82,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/NamingFuzzyWatchExample.java,95,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/NamingFuzzyWatchExample.java,99,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/SkillExample.java,57,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/SkillExample.java,58,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/SkillExample.java,59,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/SkillExample.java,60,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/SkillExample.java,61,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/SkillExample.java,62,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/SkillExample.java,63,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/SkillExample.java,73,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/SkillExample.java,75,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/SkillExample.java,76,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/SkillExample.java,79,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/SkillExample.java,87,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/SkillExample.java,88,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/SkillExample.java,89,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/SkillExample.java,90,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/SkillExample.java,91,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/SkillExample.java,93,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/SkillExample.java,98,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/SkillExample.java,103,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/SkillExample.java,105,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/SkillExample.java,108,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/SkillExample.java,109,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/SkillExample.java,110,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/SkillExample.java,111,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/SkillExample.java,112,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/SkillExample.java,115,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/SkillExample.java,118,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/SkillExample.java,121,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/SkillExample.java,123,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/SkillExample.java,124,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/SkillExample.java,130,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/SkillExample.java,131,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/SkillExample.java,134,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/SkillExample.java,136,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/SkillExample.java,137,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/SkillExample.java,138,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/SkillExample.java,139,harmless,example program
+nacos,HM-SRC-002,WARNING,example/src/main/java/com/alibaba/nacos/example/SkillExample.java,140,harmless,example program
+nacos,HM-SRC-003,WARNING,,,right,119 lines
+nacos,HM-SRC-004,WARNING,address/src/main/java/com/alibaba/nacos/address/constant/AddressServerConstants.java,22,right,zero-width characters that came with a copied text
+nacos,HM-SRC-004,ERROR,console/src/main/resources/static/console-ui/assets/css.worker-DBVD8oXr.js,33,harmless,"the same invisible character three times after an emoji, in the bundled code of an editor"
+nacos,HM-SRC-004,ERROR,console/src/main/resources/static/next/assets/css.worker-CpZjGOnK.js,33,harmless,"the same invisible character three times after an emoji, in the bundled code of an editor"
+spring-petclinic,HM-GOV-003,WARNING,.gitignore,,harmless,"*.class is missing, but the build only writes them to target, which is ignored"
+spring-petclinic,HM-GOV-003,WARNING,.gitignore,,right,.env files would be committed
+spring-petclinic,HM-GOV-003,INFO,.gitignore,,right,a local configuration would be committed
+spring-petclinic,HM-GOV-003,INFO,.gitignore,,right,keys would be committed
+spring-petclinic,HM-GOV-003,WARNING,.gitignore,,right,log files would be committed
+spring-petclinic,HM-SEC-001,ERROR,docker-compose.yml,10,harmless,password of a local demo database
+spring-petclinic,HM-SEC-001,ERROR,docker-compose.yml,19,harmless,password of a local demo database
+spring-petclinic,HM-SEC-001,ERROR,src/main/resources/application-mysql.properties,5,harmless,password of a local demo database
+spring-petclinic,HM-SEC-001,ERROR,src/main/resources/application-postgres.properties,5,harmless,password of a local demo database
