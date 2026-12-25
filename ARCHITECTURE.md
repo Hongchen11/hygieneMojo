@@ -360,7 +360,7 @@ Regex matches are high-confidence and fail the build. Entropy is probabilistic (
 `HiddenCharacterValidator` looks for three groups:
 
 * Characters that change the text direction. They are an ERROR in code and in files for AI agents. In other text files they are a WARNING, because Arabic and Hebrew texts can need them.
-* Tag characters and rows of variation selectors. They can carry a whole hidden text, so they are an ERROR everywhere. One variation selector belongs to an emoji, and the flags of England, Scotland and Wales are spelled with tag characters. Both are fine.
+* Tag characters and rows of variation selectors. They can carry a whole hidden text, so they are an ERROR everywhere. One variation selector belongs to an emoji, and the flags of England, Scotland and Wales are spelled with tag characters. Both are fine. A row of one and the same selector says nothing, so it is only a WARNING, except for the rare ones from U+E0100 on.
 * Zero-width and blank characters, a WARNING, because they often come from copy and paste. Joiners are left out, since emoji and several languages need them.
 
 The names of all files are checked too, with the rules for code. A folder is reported once and not for every file in it.

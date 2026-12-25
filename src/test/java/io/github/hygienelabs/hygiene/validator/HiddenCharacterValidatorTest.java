@@ -102,6 +102,24 @@ class HiddenCharacterValidatorTest {
     }
 
     @Test
+    void sameSelectorRepeatedIsOnlyAWarning() throws Exception {
+        write(root, "README.md", "I \u2764\uFE0F\uFE0F\uFE0F Java\n");
+        write(root, "A.java", "// \u2764\uFE0F\uFE0F\uFE0F\n");
+        write(root, "bundle.js", "f();".repeat(200) + "\u2764\uFE0F\uFE0F\uFE0F\n");
+
+        assertThat(run()).hasSize(2).allSatisfy(f -> assertThat(f.severity()).isEqualTo(Severity.WARNING));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"\uFE0F\uFE0F\uFE00", "\uFE00\uFE0F\uFE0F", "\uFE0F\uFE0F\uFE0F\uFE00"})
+    void differentSelectorsInARowAreError(String selectors) throws Exception {
+        write(root, "README.md", "hello" + selectors + "\n");
+        write(root, "bundle.js", "f();".repeat(200) + selectors + "\n");
+
+        assertThat(run()).hasSize(2).allSatisfy(f -> assertThat(f.severity()).isEqualTo(Severity.ERROR));
+    }
+
+    @Test
     void bundledScriptsAreSearchedForDisguisedTextOnly() throws Exception {
         String padding = "f();".repeat(200);
         write(root, "bundle.js", padding + "/[" + OVERRIDE + "\u200B]/\n");
