@@ -1,5 +1,8 @@
 package io.github.hygienelabs.hygiene.model;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -9,6 +12,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -53,6 +57,32 @@ class WaiverTest {
     })
     void mistakesAreExplained(String json, String message) {
         assertThatThrownBy(() -> read(json)).isInstanceOf(IllegalArgumentException.class).hasMessageContaining(message);
+    }
+
+    // an editor that knows the schema must accept what the plugin accepts
+    @Test
+    void theSchemaHasTheSameKeys() throws Exception {
+        ObjectMapper mapper = new ObjectMapper();
+        JsonNode schema = mapper.readTree(Path.of("docs", "schema", "hygiene-waivers.json").toFile());
+        JsonNode waiver = schema.at("/properties/waivers/items");
+        assertThat(waiver.get("properties").fieldNames()).toIterable().containsExactlyInAnyOrderElementsOf(Waiver.KEYS);
+        assertThat(waiver.get("additionalProperties").asBoolean()).isFalse();
+
+        List<String> required = new ArrayList<>();
+        for (String missing : Waiver.KEYS) {
+            ObjectNode root = mapper.createObjectNode().put("$schema", schema.get("$id").asText());
+            ObjectNode entry = root.putArray("waivers").addObject();
+            Waiver.KEYS.forEach(key -> entry.put(key, "2027-03-31"));
+            assertThat(read(root.toString())).hasSize(1);
+
+            entry.remove(missing);
+            try {
+                read(root.toString());
+            } catch (IllegalArgumentException e) {
+                required.add(missing);
+            }
+        }
+        assertThat(waiver.get("required")).extracting(JsonNode::asText).containsExactlyInAnyOrderElementsOf(required);
     }
 
     @Test

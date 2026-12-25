@@ -20,6 +20,7 @@ A waiver accepts a finding until a date. Put a `hygiene-waivers.json` in the dir
 
 ```json
 {
+  "$schema": "https://raw.githubusercontent.com/HygieneLabs/hygieneMojo/main/docs/schema/hygiene-waivers.json",
   "waivers": [
     {
       "ruleId": "HM-VLN-001",
@@ -43,5 +44,7 @@ A waiver accepts a finding until a date. Put a `hygiene-waivers.json` in the dir
 | `owner`, `ticket` | no | for your team, the plugin doesn't use them |
 
 After that day the finding is back and says which waiver ended. Waived findings are listed in the log but not in the reports. A mistake in the file stops the build, so a typo can't hide anything.
+
+The line with `$schema` is optional. With it, editors such as VS Code and IntelliJ IDEA suggest the keys and mark mistakes while you type.
 
 To turn a rule off for good, use [`disabledRules`](configuration.md).
