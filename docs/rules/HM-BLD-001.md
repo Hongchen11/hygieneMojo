@@ -2,7 +2,7 @@
 
 **Severity:** WARNING / INFO · **Default:** on · **Validator:** `JavaVersionConsistencyValidator`
 
-`maven.compiler.source`, `maven.compiler.target`, `maven.compiler.release` and `java.version` in the pom don't agree. When none of them is set, you get an INFO.
+`maven.compiler.source`, `maven.compiler.target`, `maven.compiler.release` and `java.version` in the pom don't agree. Compiler plugin configuration also counts. When no version is set, you get an INFO.
 
 ## Why it matters
 
@@ -35,7 +35,7 @@ Set only `maven.compiler.release`. With Spring Boot's parent, set only `java.ver
 
 ## Good to know
 
-The rule doesn't see a version that is only in the configuration of the compiler plugin, see [issue 65](https://github.com/HygieneLabs/hygieneMojo/issues/65).
+The rule reads `source`, `target` and `release` from the effective `maven-compiler-plugin` configuration. A value there overrides the corresponding property. Execution-specific configuration is ignored, since an execution may intentionally use a different Java version.
 
 ## Accept a finding or turn the rule off
 
