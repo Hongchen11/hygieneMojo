@@ -15,7 +15,7 @@ FIELDS = """number title isDraft mergeable reviewDecision authorAssociation merg
   comments(last: 100) { nodes { databaseId body createdAt author { login __typename } } }
   reviews(last: 50) { nodes { state submittedAt commit { oid } author { login __typename } } }
   commits(last: 1) { nodes { commit { committedDate statusCheckRollup { contexts(first: 100) { nodes {
-    ... on CheckRun { name status conclusion detailsUrl checkSuite { workflowRun { workflow { name } } } } } } } } } }"""
+    ... on CheckRun { databaseId name status conclusion detailsUrl checkSuite { workflowRun { workflow { name } } } } } } } } } }"""
 QUERY = """query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) {
   open: pullRequests(states: OPEN, last: 50) { nodes { %s } }
   merged: pullRequests(states: MERGED, first: 20, orderBy: {field: UPDATED_AT, direction: DESC}) { nodes { %s } }

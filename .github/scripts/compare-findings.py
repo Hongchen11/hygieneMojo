@@ -46,7 +46,7 @@ def show(title, changed):
 
 before, after = Path(sys.argv[1]), Path(sys.argv[2])
 broken = False
-rows, details, slower = [], [], []
+rows, details, slower, counts = [], [], [], []
 for name in sorted({log.stem for folder in (before, after) for log in folder.glob("*.log")}):
     old, new = before / f"{name}.json", after / f"{name}.json"
     crashed = crashes(after / f"{name}.log") > crashes(before / f"{name}.log")
@@ -58,6 +58,7 @@ for name in sorted({log.stem for folder in (before, after) for log in folder.glo
     was, now = seconds(before, name), seconds(after, name)
     times = " | ".join("" if t is None else f"{t:.1f} s" for t in (was, now))
     rows.append(f"| {name} | {a.total()} | {b.total()} | {(b - a).total()} | {(a - b).total()} | {times} |")
+    counts.append(f"{name}: {(b - a).total()} new, {(a - b).total()} gone")
     if was and now and now > was * SLOWER and now - was > SLOWER_SECONDS:
         slower.append(f"{name} takes {now:.1f} seconds instead of {was:.1f}")
     if a != b:
@@ -77,6 +78,9 @@ if slower:
     print("\n**Slower than before:** " + ", ".join(slower) + ". Please look whether it has to be.")
     # github shows it on the pull request
     print("::warning title=Slower than before::" + ", ".join(slower), file=sys.stderr)
+
+# the helper bot reads this one, see impact() there
+print("::notice title=Findings in real projects::" + "; ".join(counts), file=sys.stderr)
 
 # a difference is for a person to judge, a crash is not
 sys.exit(1 if broken else 0)
