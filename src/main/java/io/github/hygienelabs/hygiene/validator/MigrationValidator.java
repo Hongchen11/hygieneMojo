@@ -27,11 +27,12 @@ public final class MigrationValidator implements HygieneValidator {
     static final String DUPLICATE = "HM-DB-002";
     static final String OUT_OF_ORDER = "HM-DB-003";
 
-    // V1__init.sql, V2.1__x.sql, V2_1__x.sql. repeatable (R__) and undo (U1__) migrations may change
-    // the names Spring Boot puts in place of {vendor} (DatabaseDriver ids); a folder with one of them is a set of its own
+    // the names Spring Boot puts in place of {vendor} (DatabaseDriver ids), and the short names people often use
+    // instead; a folder with one of them is a set of its own
     private static final Set<String> VENDORS = Set.of("clickhouse", "db2", "db2_as400", "derby", "firebird", "h2",
-            "hana", "hsqldb", "informix", "jtds", "mariadb", "mysql", "oracle", "postgresql", "redshift", "sqlite",
-            "sqlserver", "teradata", "testcontainers");
+            "hana", "hsqldb", "informix", "jtds", "mariadb", "mssql", "mysql", "oracle", "postgres", "postgresql",
+            "redshift", "sqlite", "sqlserver", "teradata", "testcontainers");
+    // V1__init.sql, V2.1__x.sql, V2_1__x.sql. repeatable (R__) and undo (U1__) migrations may change
     private static final Pattern VERSIONED = Pattern.compile("V(\\d+(?:[._]\\d+)*)__.*\\.sql");
 
     record Version(List<BigInteger> parts) implements Comparable<Version> {
@@ -72,16 +73,19 @@ public final class MigrationValidator implements HygieneValidator {
         if (!cfg.isCheckMigrations()) return List.of();
 
         Set<String> current = migrations(RepositoryFiles.list(context), cfg);
-        List<Finding> findings = new ArrayList<>();
-        findDuplicates(current, cfg, findings);
+        List<Finding> compared = new ArrayList<>();
+        Set<String> separate = Set.of();
         try {
-            compare(context.getProjectRoot(), current, cfg, findings);
+            separate = compare(context.getProjectRoot(), current, cfg, compared);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            findings.add(notCompared(cfg.getBaselineBranch()));
+            compared.add(notCompared(cfg.getBaselineBranch()));
         } catch (IOException e) {
-            findings.add(notCompared(cfg.getBaselineBranch()));
+            compared.add(notCompared(cfg.getBaselineBranch()));
         }
+        List<Finding> findings = new ArrayList<>();
+        findDuplicates(current, cfg, separate, findings);
+        findings.addAll(compared);
         return List.copyOf(findings);
     }
 
@@ -98,22 +102,25 @@ public final class MigrationValidator implements HygieneValidator {
 
     // per set: Flyway reads the subfolders too, but db/migration/h2 and db/migration/postgresql
     // have the same versions on purpose, and every module has its own db/migration
-    private void findDuplicates(Set<String> current, HygieneConfiguration cfg, List<Finding> findings) {
+    private void findDuplicates(Set<String> current, HygieneConfiguration cfg, Set<String> separate,
+                                List<Finding> findings) {
         Map<String, Map<Version, List<String>>> byDirectory = new LinkedHashMap<>();
         for (String path : current) {
-            byDirectory.computeIfAbsent(migrationSet(path, cfg), d -> new TreeMap<>())
+            byDirectory.computeIfAbsent(migrationSet(path, cfg, separate), d -> new TreeMap<>())
                     .computeIfAbsent(Version.of(path), v -> new ArrayList<>()).add(path);
         }
         byDirectory.forEach((directory, versions) -> versions.values().forEach(paths -> {
             if (paths.size() < 2) return;
-            String names = String.join(", ", paths.stream().map(ValidatorFileUtils::fileName).toList());
+            // with the subfolder, so that two files named V1__init.sql can be told apart
+            String names = String.join(", ", paths.stream().map(p -> p.substring(directory.length() + 1)).toList());
             findings.add(finding(Severity.ERROR, DUPLICATE, paths.get(paths.size() - 1),
                     "Migrations with the same version in " + directory + ": " + names
                             + " — Flyway refuses to start. Give one of them a new version."));
         }));
     }
 
-    private void compare(File root, Set<String> current, HygieneConfiguration cfg, List<Finding> findings)
+    // returns the folders that are sets of their own, see separateFolders
+    private Set<String> compare(File root, Set<String> current, HygieneConfiguration cfg, List<Finding> findings)
             throws IOException, InterruptedException {
         String base = GitDiff.mergeBase(root, cfg.getBaselineBranch());
         String known = base == null ? null : Commands.gitOutput(root, "ls-tree", "-r", "--name-only", "-z", base);
@@ -121,7 +128,7 @@ public final class MigrationValidator implements HygieneValidator {
                 "diff", "--name-only", "-z", "--no-renames", "--diff-filter=M", "--relative", base);
         if (known == null || modified == null) {
             findings.add(notCompared(cfg.getBaselineBranch()));
-            return;
+            return Set.of();
         }
 
         Set<String> before = migrations(List.of(known.split("\0")), cfg);
@@ -144,19 +151,43 @@ public final class MigrationValidator implements HygieneValidator {
             String tree = Commands.gitOutput(root, "ls-tree", "-r", "--name-only", "-z", ref);
             if (tree != null) onBranch.addAll(migrations(List.of(tree.split("\0")), cfg));
         }
+        Set<String> separate = separateFolders(onBranch, cfg);
         for (String path : current) {
-            if (!onBranch.contains(path)) checkNew(path, current, onBranch, cfg, findings);
+            if (!onBranch.contains(path)) checkNew(path, current, onBranch, cfg, separate, findings);
         }
+        return separate;
+    }
+
+    // Folders such as master/ and tenant/ that already share a version on the branch: Flyway would not start
+    // if it read them together, so they are run separately and each is a set of its own.
+    static Set<String> separateFolders(Set<String> onBranch, HygieneConfiguration cfg) {
+        Map<String, Map<Version, Set<String>>> folders = new LinkedHashMap<>();
+        for (String path : onBranch) {
+            String set = migrationSet(path, cfg);
+            String rest = path.substring(set.length() + 1);
+            int slash = rest.indexOf('/');
+            String folder = slash < 0 ? "" : rest.substring(0, slash);
+            folders.computeIfAbsent(set, s -> new TreeMap<>())
+                    .computeIfAbsent(Version.of(path), v -> new TreeSet<>()).add(folder);
+        }
+        Set<String> result = new TreeSet<>();
+        folders.forEach((set, versions) -> versions.values().forEach(names -> {
+            if (names.size() < 2) return;
+            for (String name : names) {
+                if (!name.isEmpty()) result.add(set + "/" + name);
+            }
+        }));
+        return result;
     }
 
     private void checkNew(String path, Set<String> current, Set<String> onBranch, HygieneConfiguration cfg,
-                          List<Finding> findings) {
+                          Set<String> separate, List<Finding> findings) {
         String branch = cfg.getBaselineBranch();
         Version version = Version.of(path);
-        String set = migrationSet(path, cfg);
+        String set = migrationSet(path, cfg, separate);
         String newer = null;
         for (String other : onBranch) {
-            if (!migrationSet(other, cfg).equals(set)) continue;
+            if (!migrationSet(other, cfg, separate).equals(set)) continue;
             int order = Version.of(other).compareTo(version);
             if (order == 0 && !current.contains(other)) {
                 findings.add(finding(Severity.ERROR, DUPLICATE, path, "New migration " + path
@@ -184,6 +215,17 @@ public final class MigrationValidator implements HygieneValidator {
             return folder + "/" + rest.substring(0, slash);
         }
         return folder;
+    }
+
+    // the same, and one more folder down when that folder is one of the separate ones
+    static String migrationSet(String path, HygieneConfiguration cfg, Set<String> separate) {
+        String set = migrationSet(path, cfg);
+        String rest = path.substring(set.length() + 1);
+        int slash = rest.indexOf('/');
+        if (slash > 0 && separate.contains(set + "/" + rest.substring(0, slash))) {
+            return set + "/" + rest.substring(0, slash);
+        }
+        return set;
     }
 
     private Finding finding(Severity severity, String ruleId, String path, String message) {
