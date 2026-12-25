@@ -53,7 +53,9 @@ Harassment, harmful code and advertising lead to a block right away, see the [Co
 
 ## Development setup
 
-You only need JDK 17 or newer. `./mvnw` downloads the right Maven version at the first start. On Windows, use `mvnw.cmd` instead.
+The quickest way is [GitHub Codespaces](https://codespaces.new/HygieneLabs/hygieneMojo): an editor in your browser with everything installed. With your first commit, GitHub creates the fork for you. A personal account has free hours for it each month.
+
+On your own machine, you only need JDK 17 or newer. `./mvnw` downloads the right Maven version at the first start. On Windows, use `mvnw.cmd` instead.
 
 ```bash
 git clone https://github.com/HygieneLabs/hygieneMojo.git

@@ -162,7 +162,7 @@ The [website](https://hygienelabs.github.io/hygieneMojo/) has all pages, with a 
 
 ## Contributing
 
-Contributions of all sizes are welcome: bug reports, false-positive reports, new rules and documentation. [CONTRIBUTING.md](CONTRIBUTING.md) covers the setup and the checks a pull request has to pass.
+Contributions of all sizes are welcome: bug reports, false-positive reports, new rules and documentation. [CONTRIBUTING.md](CONTRIBUTING.md) covers the setup and the checks a pull request has to pass. You can also work in your browser with [GitHub Codespaces](https://codespaces.new/HygieneLabs/hygieneMojo), without installing anything.
 
 - To start right away, pick a [free issue](https://github.com/HygieneLabs/hygieneMojo/issues?q=is%3Aissue+is%3Aopen+no%3Aassignee+label%3A%22good+first+issue%22%2C%22help+wanted%22) and comment `take`. It is assigned to you automatically.
 - For any other issue, propose your approach in a comment first. Once a maintainer has approved it, the issue is assigned to you.
