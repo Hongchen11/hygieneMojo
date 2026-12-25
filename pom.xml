@@ -77,7 +77,8 @@
         <dependency>
             <groupId>org.apache.maven</groupId>
             <artifactId>maven-core</artifactId>
-            <version>${maven.version}</version>
+            <!-- newer than maven.version on purpose, 3.6.3 has a known vulnerability -->
+            <version>3.9.14</version>
             <scope>provided</scope>
         </dependency>
         <dependency>
