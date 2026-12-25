@@ -32,6 +32,43 @@ steps:
 
 File paths in the SARIF report are relative to the directory Maven was started from, so run Maven from the repository root. In a multi-module build, the SARIF file there has the findings of all modules, so it is the only one you need to upload.
 
+## GitHub Action
+
+The action runs the checks without a change in your `pom.xml`. It is in 0.9.0 and newer:
+
+```yaml
+name: Hygiene
+
+on: [ push, pull_request ]
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  hygiene:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: HygieneLabs/hygieneMojo@v0.9.0
+        with:
+          code-scanning: true
+          arguments: |
+            -Dhygiene.profile=STRICT
+            -Dhygiene.validateLicenses=true
+```
+
+| Input | Default | Meaning |
+|-------|---------|---------|
+| `version` | the version of the action | version of the plugin |
+| `arguments` | | more arguments for Maven, one per line, for example a [setting](configuration.md) |
+| `working-directory` | `.` | directory of the `pom.xml`. Code Scanning only finds the files when it is the root of the repository |
+| `code-scanning` | `false` | upload the findings, which needs the permission `security-events: write` |
+
+The output `sarif-file` has the path of the report, for a later step.
+
+It needs Java 17 or newer and Maven, which GitHub's own runners have. Settings from the `<configuration>` of the plugin in your `pom.xml` are used too. Maven runs code from the project, so don't use the action with `pull_request_target`.
+
 ## Pull request checks
 
 Two checks compare your branch with `baselineBranch`. Both are off by default.

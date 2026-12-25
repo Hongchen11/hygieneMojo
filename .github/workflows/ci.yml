@@ -100,27 +100,41 @@ jobs:
         run: |
           mvn -B -ntp clean install -DskipTests -Dinvoker.skip=true
           VERSION=$(mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout)
-          echo "PLUGIN=io.github.hygienelabs:hygiene-maven-plugin:${VERSION}" >> "$GITHUB_ENV"
+          echo "VERSION=${VERSION}" >> "$GITHUB_ENV"
 
-      # run the plugin that was just built against this repo
+      # run the plugin that was just built against this repo, with the action that others use
       - name: Self-check
-        run: mvn -B -ntp "${PLUGIN}:check" -Dhygiene.validateLicenses=true
+        uses: $/
+        with:
+          version: ${{ env.VERSION }}
+          arguments: -Dhygiene.validateLicenses=true
+          code-scanning: true
+
+      # an action that hides a problem would be worse than none
+      - name: Create a project with a problem
+        run: |
+          mkdir -p target/broken
+          echo '<project><modelVersion>4.0.0</modelVersion><groupId>a</groupId><artifactId>a</artifactId><version>1</version></project>' > target/broken/pom.xml
+          printf '%s\n' '<<<<<<< HEAD' 'a=1' '=======' 'a=2' '>>>>>>> main' > target/broken/application.properties
+
+      - name: Check it
+        id: broken
+        uses: $/
+        continue-on-error: true
+        with:
+          version: ${{ env.VERSION }}
+          working-directory: target/broken
+
+      - name: The action has to fail there
+        if: steps.broken.outcome != 'failure' || steps.broken.outputs.sarif-file != 'target/broken/target/hygiene-report.sarif'
+        run: exit 1
 
       # informational, a newly published advisory should not block an unrelated pr
       - name: Vulnerability check
         run: |
-          mvn -B -ntp "${PLUGIN}:check" \
+          mvn -B -ntp "io.github.hygienelabs:hygiene-maven-plugin:${VERSION}:check" \
             -Dhygiene.profile=SECURITY_ONLY -Dhygiene.checkVulnerabilities=true \
             -Dhygiene.generateReport=false -Dhygiene.generateSarif=false
-        continue-on-error: true
-
-      # fork prs get a read-only token, so don't fail the build over this
-      - name: Upload SARIF
-        if: always() && hashFiles('target/hygiene-report.sarif') != ''
-        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
-        with:
-          sarif_file: target/hygiene-report.sarif
-          category: hygiene-mojo
         continue-on-error: true
 
   # sources, javadoc and the sbom are only built for a release, so find out here that they still work

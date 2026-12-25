@@ -21,6 +21,9 @@ print(e.parse('pom.xml').getroot().find('{http://maven.apache.org/POM/4.0.0}$1')
 
 [ "$(pom version)" = "$version" ] || problem "pom.xml has the version $(pom version), not $version"
 
+[ "$(sed -n '/^  version:/,/default:/s/.*default: //p' action.yml)" = "$version" ] ||
+  problem "The default version in action.yml is not $version"
+
 grep -qE "^## \[${version//./\\.}\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$" CHANGELOG.md ||
   problem "CHANGELOG.md has no section \"## [$version] - <date>\""
 
