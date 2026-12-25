@@ -16,6 +16,14 @@ Commit messages:
 Fixed the login
 ```
 
+### Unknown commit type
+
+Commit messages:
+
+```text
+update: login page
+```
+
 ## Not reported
 
 Commit messages:
@@ -23,6 +31,15 @@ Commit messages:
 ```text
 fix(login): accept passwords with spaces
 feat: export orders as CSV
+```
+
+### Breaking change and merge commit
+
+Commit messages:
+
+```text
+feat!: drop support for Java 11
+Merge branch 'main' into feat/login
 ```
 
 ## How to fix it
