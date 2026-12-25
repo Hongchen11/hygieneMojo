@@ -132,6 +132,44 @@ class MigrationValidatorTest {
     }
 
     @Test
+    void postgresAndMssqlFoldersKeepTheirOwnVersions() throws Exception {
+        write(root, DIR + "postgres/V7__a.sql", "x\n");
+        write(root, DIR + "mssql/V7__a.sql", "x\n");
+        write(root, DIR + "MSSQL/2024/V8__a.sql", "x\n");
+        write(root, DIR + "postgres/2024/V8__a.sql", "x\n");
+
+        assertThat(run()).isEmpty();
+    }
+
+    @Test
+    void foldersThatShareAVersionOnTheBranchKeepTheirOwnVersions() throws Exception {
+        TestGit.git(root, "switch", "-q", "main");
+        write(root, DIR + "master/V1__init.sql", "x\n");
+        write(root, DIR + "tenant/V1__init.sql", "x\n");
+        TestGit.commitAll(root);
+        TestGit.git(root, "switch", "-q", "feature");
+        TestGit.git(root, "merge", "-q", "main");
+        write(root, DIR + "master/V5__users.sql", "x\n");
+        write(root, DIR + "tenant/V5__orders.sql", "x\n");
+        assertThat(run()).isEmpty();
+
+        write(root, DIR + "tenant/2025/V5__more.sql", "x\n");
+        assertThat(run()).singleElement().satisfies(f -> {
+            assertThat(f.ruleId()).isEqualTo("HM-DB-002");
+            assertThat(f.message()).contains("db/migration/tenant:", "V5__orders.sql", "2025/V5__more.sql");
+        });
+    }
+
+    @Test
+    void duplicateMessageNamesTheSubfolders() throws Exception {
+        write(root, DIR + "2024/V9__init.sql", "x\n");
+        write(root, DIR + "2025/V9__init.sql", "x\n");
+
+        assertThat(run()).singleElement().satisfies(f ->
+                assertThat(f.message()).contains("2024/V9__init.sql, 2025/V9__init.sql"));
+    }
+
+    @Test
     void versionThatTheBranchGotInAnotherSubfolderIsError() throws Exception {
         write(root, DIR + "2025/V4__mine.sql", "x\n");
         TestGit.commitAll(root);
