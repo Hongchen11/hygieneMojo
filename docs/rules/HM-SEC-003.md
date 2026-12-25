@@ -2,7 +2,7 @@
 
 **Severity:** ERROR · **Default:** on · **Validator:** `SensitiveFileValidator`
 
-A file that usually holds credentials is committed, or it is in the project and `.gitignore` doesn't cover it: `.env`, SSH keys, keystores, `*.pem`, `credentials.json`, `terraform.tfstate` and similar ones.
+A file that usually holds credentials is committed, or it is in the project and `.gitignore` doesn't cover it: `.env` and `.env.*` settings files (templates such as `.env.example` are fine), SSH keys, keystores, `*.pem`, `*.p8`, `*.ppk`, `*.kdbx`, `credentials.json`, `*.tfstate` and similar ones.
 
 ## Why it matters
 
