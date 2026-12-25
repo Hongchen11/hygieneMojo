@@ -4,6 +4,7 @@ import io.github.hygienelabs.hygiene.model.Finding;
 import io.github.hygienelabs.hygiene.model.Severity;
 import io.github.hygienelabs.hygiene.model.ValidationContext;
 import org.apache.maven.model.Plugin;
+import org.apache.maven.model.PluginManagement;
 import org.codehaus.plexus.util.xml.Xpp3Dom;
 
 import java.util.ArrayList;
@@ -33,6 +34,11 @@ public final class JavaVersionConsistencyValidator implements HygieneValidator {
         List<Finding> findings = new ArrayList<>();
 
         if (source == null && target == null && release == null && java == null) {
+            PluginManagement management = context.getProject().getPluginManagement();
+            Plugin managed = management == null ? null : management.getPluginsAsMap().get(COMPILER_PLUGIN);
+            if (hasVersion(compiler) || hasVersion(managed)) {
+                return List.of();
+            }
             findings.add(Finding.of(
                     Severity.INFO,
                     getClass().getSimpleName(),
@@ -107,14 +113,29 @@ public final class JavaVersionConsistencyValidator implements HygieneValidator {
     }
 
     private static CompilerVersion compilerVersion(Xpp3Dom config, Properties props, String name) {
-        Xpp3Dom parameter = config == null ? null : config.getChild(name);
-        String value = normalize(parameter == null ? null : parameter.getValue());
+        String value = configuredVersion(config, name);
         if (value != null) {
             return new CompilerVersion("maven-compiler-plugin." + name, value);
         }
         String property = "maven.compiler." + name;
         value = normalize(props.getProperty(property));
         return value == null ? null : new CompilerVersion(property, value);
+    }
+
+    private static String configuredVersion(Object config, String name) {
+        Xpp3Dom parameter = config instanceof Xpp3Dom dom ? dom.getChild(name) : null;
+        return normalize(parameter == null ? null : parameter.getValue());
+    }
+
+    private static boolean hasVersion(Plugin plugin) {
+        return plugin != null && (hasVersion(plugin.getConfiguration())
+                || plugin.getExecutions().stream().anyMatch(execution -> hasVersion(execution.getConfiguration())));
+    }
+
+    private static boolean hasVersion(Object config) {
+        return configuredVersion(config, "release") != null
+                || configuredVersion(config, "source") != null
+                || configuredVersion(config, "target") != null;
     }
 
     private record CompilerVersion(String origin, String value) {
