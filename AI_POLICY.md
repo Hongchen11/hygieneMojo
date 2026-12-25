@@ -14,6 +14,8 @@ These points apply to every contribution, with or without AI:
 | **Accuracy** | A bug report describes something you have seen happen with the plugin. |
 | **Confidentiality** | No real passwords, tokens or private code. Use made-up values such as `hunter2hunter2`. |
 
+[AGENTS.md](AGENTS.md) has the commands and conventions of this repository for AI tools. Most of them read it by themselves.
+
 ## Before you open a pull request
 
 ![Pick an issue, make the change with or without AI, and open the pull request once you can explain what it does and have seen it work](docs/images/before-a-pull-request.svg)

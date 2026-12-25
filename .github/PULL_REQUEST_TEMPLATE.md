@@ -15,4 +15,4 @@
 - [ ] `./mvnw verify` passes
 - [ ] Behaviour changes have tests
 - [ ] User-facing changes have a file in `changelog.d`, and are in README.md or `docs` if they affect usage
-- [ ] New rules are in the tables in docs/rules.md and ARCHITECTURE.md
+- [ ] New rules have a page in docs/rules and are in the tables in docs/rules.md and ARCHITECTURE.md

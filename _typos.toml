@@ -1,0 +1,18 @@
+# the spelling check in CI. to run it: uvx typos
+[files]
+extend-exclude = [
+    # names and texts that are wrong on purpose
+    "src/test/",
+    "src/fuzz/",
+    "src/it/",
+    "publickey.asc",
+    "*.svg",
+    "*.excalidraw",
+]
+
+# words it doesn't know. "word" = "word" means that it is right
+[default.extend-words]
+intoto = "intoto"
+testng = "testng"
+# Pay<U+200B>ment
+ment = "ment"

@@ -6,12 +6,12 @@ This page is for maintainers. Users get new versions from Maven Central, so noth
 
 ## Make a release
 
-1. Open a pull request that sets the new version in `pom.xml`, [README.md](README.md), [docs/custom-rules.md](docs/custom-rules.md), [CONTRIBUTING.md](CONTRIBUTING.md) and the issue forms. Run `python3 .github/scripts/changelog.py release X.Y.Z`, which moves the entries from [changelog.d](changelog.d/README.md) to [CHANGELOG.md](CHANGELOG.md). Set `project.build.outputTimestamp` in `pom.xml` to the date it wrote there. Merge it.
+1. Open a pull request that sets the new version in `pom.xml`, [README.md](README.md), [docs/index.md](docs/index.md), [docs/custom-rules.md](docs/custom-rules.md), [docs/ci.md](docs/ci.md), [CONTRIBUTING.md](CONTRIBUTING.md), [action.yml](action.yml) and the issue forms. Run `python3 .github/scripts/changelog.py release X.Y.Z`, which moves the entries from [changelog.d](changelog.d/README.md) to [CHANGELOG.md](CHANGELOG.md). Set `project.build.outputTimestamp` in `pom.xml` to the date it wrote there. Merge it.
 2. Optional: start the workflow **Real projects** on `main`. It compares the findings with the last release.
 3. When CI on `main` is green, open **Actions → Release → Run workflow** and enter the version.
 4. Approve the job **Publish to Maven Central**. This can't be undone, a published version can't be changed or deleted.
 
-The tag and the GitHub release are created after Maven Central has the version. The text comes from the changelog, and GitHub adds the merged pull requests and new contributors. The jars, their signatures and the proof of origin are attached to it.
+The tag and the GitHub release are created after Maven Central has the version. The text comes from the changelog, and GitHub adds the merged pull requests and new contributors. The jars, the SBOM, their signatures and the proof of origin are attached to it.
 
 At the end, the helper bot tells everybody whose work is in the release, with one comment per person. Who reported a bug that somebody else fixed gets a comment on the issue. To see the comments before, run `GH_REPO=<owner>/<repo> python3 .github/scripts/release-thanks.py X.Y.Z --dry-run` after the tag exists, or for an older version.
 
@@ -44,15 +44,17 @@ Anybody can check where a jar comes from:
     --bundle hygiene-maven-plugin-0.7.3.intoto.jsonl
   ```
 
-- **Reproducible build.** Versions after 0.7.2 can be built again from their tag, and the jars are the same byte for byte. Use the Java version of the [workflow](.github/workflows/release.yml). The javadoc jar is only the same with exactly the same update of Java, for example 21.0.13:
+- **SBOM.** Versions after 0.8.0 have a list of all components in the [CycloneDX](https://cyclonedx.org) format, `hygiene-maven-plugin-X.Y.Z-cyclonedx.json`, on Maven Central and in the GitHub release. The plugin has no dependencies of its own, so everything in it comes from Maven. The scope there is `provided`. The proof of origin covers this file too.
+
+- **Reproducible build.** Versions after 0.7.2 can be built again from their tag, and the jars are the same byte for byte. After 0.8.0, so is the SBOM. Use the Java version of the [workflow](.github/workflows/release.yml). The javadoc jar is only the same with exactly the same update of Java, for example 21.0.13:
 
   ```bash
   git checkout vX.Y.Z
   ./mvnw -P release clean package -DskipTests
-  shasum -a 256 target/*.jar
+  shasum -a 256 target/*.jar target/*-cyclonedx.json
   ```
 
-  CI builds the jars twice for each pull request and compares them.
+  CI builds the files twice for each pull request and compares them.
 
 ## Set it up once
 
@@ -66,6 +68,20 @@ gpg --armor --export-secret-keys <key id> | gh secret set MAVEN_GPG_KEY --env ma
 ```
 
 Store the values as they are. GitHub hides a secret in the log only in the form it was saved in, so a decoded or shortened copy would be readable.
+
+## Website
+
+The workflow **Website** publishes the pages in `docs` after each change on `main`. This is off by default. To turn it on:
+
+1. Open **Settings → Pages** and choose **GitHub Actions** as the source.
+2. Run `gh variable set PUBLISH_WEBSITE --body true`.
+3. Start the workflow once: **Actions → Website → Run workflow**.
+
+It uses [Zensical](https://zensical.org), which reads `mkdocs.yml`. `.github/docs-requirements.txt` has the exact versions of all tools. After a change in `docs-requirements.in`, create it again:
+
+```bash
+uv pip compile --generate-hashes --universal --python-version 3.12 --no-header .github/docs-requirements.in -o .github/docs-requirements.txt
+```
 
 ## Snapshots
 

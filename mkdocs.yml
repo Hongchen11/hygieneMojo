@@ -1,0 +1,99 @@
+# the website, made from the pages in docs. to see it: uvx zensical serve
+site_name: HygieneMojo
+site_description: Maven plugin that checks AI agent settings, dependencies, secrets and Git history
+site_url: https://hygienelabs.github.io/hygieneMojo/
+repo_url: https://github.com/HygieneLabs/hygieneMojo
+repo_name: HygieneLabs/hygieneMojo
+edit_uri: edit/main/docs/
+
+theme:
+  name: material
+  features:
+    - content.action.edit
+    - content.code.copy
+    - navigation.indexes
+    - navigation.top
+    - search.highlight
+  palette:
+    - media: (prefers-color-scheme)
+      toggle:
+        icon: material/brightness-auto
+        name: Use the light theme
+    - media: '(prefers-color-scheme: light)'
+      scheme: default
+      toggle:
+        icon: material/brightness-7
+        name: Use the dark theme
+    - media: '(prefers-color-scheme: dark)'
+      scheme: slate
+      toggle:
+        icon: material/brightness-4
+        name: Use the theme of the system
+
+markdown_extensions:
+  - admonition
+  - md_in_html
+  - pymdownx.highlight
+  - pymdownx.superfences
+  - tables
+  - toc:
+      permalink: true
+
+nav:
+  - Home: index.md
+  - Rules:
+      - rules.md
+      - AI agents:
+          - rules/HM-AI-001.md
+          - rules/HM-AI-002.md
+          - rules/HM-AI-003.md
+          - rules/HM-AI-004.md
+      - Secrets:
+          - rules/HM-SEC-001.md
+          - rules/HM-SEC-002.md
+          - rules/HM-SEC-003.md
+          - rules/HM-SEC-004.md
+      - Dependencies:
+          - rules/HM-DEP-001.md
+          - rules/HM-DEP-002.md
+          - rules/HM-DEP-003.md
+          - rules/HM-DEP-004.md
+          - rules/HM-DEP-005.md
+          - rules/HM-VLN-001.md
+          - rules/HM-VLN-002.md
+          - rules/HM-LIC-001.md
+          - rules/HM-LIC-002.md
+          - rules/HM-LIC-003.md
+      - Source files:
+          - rules/HM-SRC-001.md
+          - rules/HM-SRC-002.md
+          - rules/HM-SRC-003.md
+          - rules/HM-SRC-004.md
+      - Repository and build:
+          - rules/HM-GOV-001.md
+          - rules/HM-GOV-002.md
+          - rules/HM-GOV-003.md
+          - rules/HM-GOV-004.md
+          - rules/HM-GOV-005.md
+          - rules/HM-BLD-001.md
+          - rules/HM-BLD-002.md
+          - rules/HM-SCM-001.md
+      - Database migrations:
+          - rules/HM-DB-001.md
+          - rules/HM-DB-002.md
+          - rules/HM-DB-003.md
+  - Configuration: configuration.md
+  - Existing projects: existing-projects.md
+  - Reports and CI: ci.md
+  - Supply chain checks: supply-chain.md
+  - Custom rules: custom-rules.md
+  - Accuracy: accuracy.md
+  - Decisions:
+      - decisions/index.md
+      - decisions/0001-no-runtime-dependencies.md
+      - decisions/0002-read-the-raw-pom.md
+      - decisions/0003-repository-checks-run-once.md
+      - decisions/0004-look-at-what-git-would-commit.md
+      - decisions/0005-waivers-have-an-end.md
+      - decisions/0006-a-guess-never-fails-a-build.md
+      - decisions/0007-one-file-for-each-changelog-entry.md

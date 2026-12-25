@@ -47,35 +47,11 @@ class HygieneMojoTest {
     void setUp() throws Exception {
         project = project(root);
         project.getProperties().setProperty("maven.compiler.release", "17");
-        mojo = new HygieneMojo();
-        // mirror the @Parameter defaults maven would inject
-        set("project", project);
-        set("buildDirectory", root.resolve("target").toFile());
-        set("maxFileSizeMb", 10);
-        set("failOnError", true);
-        set("generateReport", true);
-        set("generateSarif", true);
-        set("todoThreshold", 20);
-        set("commitCheckCount", 20);
-        set("entropyDetection", true);
-        set("entropyThreshold", 4.5);
-        set("osvApiUrl", "https://api.osv.dev");
-        set("osvTimeoutSeconds", 30);
-        set("baselineBranch", "main");
-        set("waiverFile", "hygiene-waivers.json");
-        set("migrationPath", "db/migration");
-        for (String list : new String[]{"additionalScannedExtensions", "additionalSensitiveFilenames",
-                "additionalSensitiveExtensions", "readmeCandidates", "licenseCandidates",
-                "additionalSkipDirectories", "additionalRequiredGitignorePatterns", "allowedCommitTypes",
-                "allowedLicenses", "deniedLicenses", "disabledRules"}) {
-            set(list, new ArrayList<String>());
-        }
+        mojo = TestMojo.create(project, root);
     }
 
     private void set(String name, Object value) throws Exception {
-        Field f = HygieneMojo.class.getDeclaredField(name);
-        f.setAccessible(true);
-        f.set(mojo, value);
+        TestMojo.set(mojo, name, value);
     }
 
     private void cleanProject() throws Exception {

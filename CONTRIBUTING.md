@@ -86,7 +86,7 @@ When it finds something, it saves the input below `src/test/resources` and repea
 1. Implement `HygieneValidator` in the `validator` package and give every finding a rule ID and, where possible, a file location.
 2. Register it in `HygieneMojo.buildValidators()` and add its rule to the catalog in `SarifReportWriter`.
 3. Add a unit test next to the existing `*ValidatorTest` classes.
-4. Add the rule to the tables in [docs/rules.md](docs/rules.md) and ARCHITECTURE.md. A new area also gets a line under "What it checks" in [README.md](README.md).
+4. Add the rule to the tables in [docs/rules.md](docs/rules.md) and ARCHITECTURE.md, and write its page in [docs/rules](docs/rules). The tests run the examples on it. A new area also gets a line under "What it checks" in [README.md](README.md).
 
 ## Pull requests
 
@@ -112,16 +112,19 @@ All of these have to pass:
 | Build | unit tests, integration builds and the coverage minimum on JDK 17, 21 and 25, and on Windows | `./mvnw verify` |
 | Integration builds | the plugin works on Maven 3.6.3, the oldest supported version | `./mvnw verify -Dinvoker.mavenHome=<path to Maven 3.6.3>` |
 | Self-check | runs the plugin you changed against this repository | `./mvnw install`, then the `check` goal as above |
-| Release build | builds the source and javadoc jars twice, so broken javadoc or a build that isn't reproducible fails here and not during a release | `./mvnw -P release package` |
+| Release build | builds the source and javadoc jars and the SBOM twice, so broken javadoc or a build that isn't reproducible fails here and not during a release | `./mvnw -P release package` |
 | Fuzz tests | the tests in `src/fuzz` still work, each one runs only once | `./mvnw -P fuzz test` |
 | Commit messages | every commit follows Conventional Commits | `git log --oneline` |
 | Changelog | the entry is in `changelog.d` and has the right name | `python3 .github/scripts/changelog.py check` |
 | Workflows | the files in `.github/workflows` have no known security mistakes | `uvx zizmor --offline .github` |
+| Docs | the spelling, the links between the pages and the website | `uvx typos` and `uvx zensical build --strict` |
 | Dependency review | the PR adds no dependency with a known high or critical vulnerability | |
+
+To see the website while you write, run `uvx zensical serve`. `uvx` belongs to [uv](https://docs.astral.sh/uv/).
 
 CodeQL also scans the code and the workflows for security problems.
 
-When you change the plugin itself, **Real projects** runs it on some well-known projects and shows which findings appear or disappear. Open the summary of the job to see them. A difference doesn't fail the check, but please say in the pull request why it is right.
+When you change the plugin itself, **Real projects** runs it on some well-known projects and shows which findings appear or disappear. Open the summary of the job to see them. A difference doesn't fail the check, but please say in the pull request why it is right. It also measures the time and warns when the plugin gets much slower.
 
 A pull request that waits for changes from you gets a reminder after two weeks without news. It is closed 30 days later and can be reopened at any time.
 
