@@ -2,7 +2,7 @@
 
 **Severity:** ERROR / WARNING · **Default:** on · **Validator:** `SnapshotDependencyValidator`
 
-A dependency, a plugin or the parent has a version that ends with `-SNAPSHOT`. Modules of the same build are fine. For a managed dependency that nothing uses, it is a WARNING.
+A dependency, a plugin or the parent has a version that ends with `-SNAPSHOT`, or with the date and time of one SNAPSHOT, such as `1.0.0-20251225.101112-3`. Modules of the same build are fine. For a managed dependency that nothing uses, it is a WARNING.
 
 ## Why it matters
 

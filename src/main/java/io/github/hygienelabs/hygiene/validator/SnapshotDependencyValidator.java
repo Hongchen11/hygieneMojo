@@ -43,6 +43,7 @@ public final class SnapshotDependencyValidator implements HygieneValidator {
     }
 
     private static boolean isSnapshot(String version) {
-        return version != null && (version.endsWith(SNAPSHOT_SUFFIX)                || TIMESTAMPED_SNAPSHOT.matcher(version).matches());
+        return version != null
+                && (version.endsWith(SNAPSHOT_SUFFIX) || TIMESTAMPED_SNAPSHOT.matcher(version).matches());
     }
 }
