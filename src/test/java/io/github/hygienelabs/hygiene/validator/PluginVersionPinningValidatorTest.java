@@ -4,11 +4,15 @@ import io.github.hygienelabs.hygiene.model.Finding;
 import io.github.hygienelabs.hygiene.model.FindingLocation;
 import io.github.hygienelabs.hygiene.model.Severity;
 import org.apache.maven.model.Build;
+import org.apache.maven.model.BuildBase;
 import org.apache.maven.model.InputLocation;
 import org.apache.maven.model.InputSource;
 import org.apache.maven.model.Model;
 import org.apache.maven.model.Plugin;
 import org.apache.maven.model.PluginManagement;
+import org.apache.maven.model.Profile;
+import org.apache.maven.model.ReportPlugin;
+import org.apache.maven.model.Reporting;
 import org.apache.maven.project.MavenProject;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -181,5 +185,244 @@ class PluginVersionPinningValidatorTest {
 
         assertThat(run(p)).singleElement()
                 .satisfies(f -> assertThat(f.location()).isEqualTo(FindingLocation.at("pom.xml", 88)));
+    }
+
+    private static ReportPlugin reportPlugin(String groupId, String artifactId, String version) {
+        ReportPlugin p = new ReportPlugin();
+        p.setGroupId(groupId);
+        p.setArtifactId(artifactId);
+        p.setVersion(version);
+        return p;
+    }
+
+    @Test
+    void reportingPluginWithoutVersionIsWarning() {
+        raw.setBuild(null);
+        Reporting reporting = new Reporting();
+        ReportPlugin javadoc = reportPlugin("org.apache.maven.plugins", "maven-javadoc-plugin", null);
+        javadoc.setLocation("", locationIn(root.resolve("pom.xml"), 42));
+        reporting.addPlugin(javadoc);
+        raw.setReporting(reporting);
+
+        assertThat(validator.validate(context(project))).singleElement().satisfies(f -> {
+            assertThat(f.severity()).isEqualTo(Severity.WARNING);
+            assertThat(f.ruleId()).isEqualTo("HM-DEP-005");
+            assertThat(f.message()).contains("org.apache.maven.plugins:maven-javadoc-plugin").contains("<reporting>");
+            assertThat(f.location()).isEqualTo(FindingLocation.at("pom.xml", 42));
+        });
+    }
+
+    @Test
+    void reportingPluginWithExplicitOrManagedVersionPasses() {
+        manage(plugin("org.apache.maven.plugins", "maven-javadoc-plugin", "3.12.0"));
+        Reporting reporting = new Reporting();
+        reporting.addPlugin(reportPlugin("org.apache.maven.plugins", "maven-javadoc-plugin", null));
+        reporting.addPlugin(reportPlugin("org.apache.maven.plugins", "maven-project-info-reports-plugin", "3.9.0"));
+        raw.setReporting(reporting);
+
+        assertThat(validator.validate(context(project))).isEmpty();
+    }
+
+    @Test
+    void profilePluginWithoutVersionNamesProfile() {
+        raw.setBuild(null);
+        Profile release = new Profile();
+        release.setId("release");
+        BuildBase build = new BuildBase();
+        Plugin gpg = plugin("org.apache.maven.plugins", "maven-gpg-plugin", null);
+        gpg.setLocation("", locationIn(root.resolve("pom.xml"), 120));
+        build.addPlugin(gpg);
+        release.setBuild(build);
+        raw.addProfile(release);
+
+        assertThat(validator.validate(context(project))).singleElement().satisfies(f -> {
+            assertThat(f.severity()).isEqualTo(Severity.WARNING);
+            assertThat(f.ruleId()).isEqualTo("HM-DEP-005");
+            assertThat(f.message()).contains("org.apache.maven.plugins:maven-gpg-plugin").contains("profile 'release'");
+            assertThat(f.location()).isEqualTo(FindingLocation.at("pom.xml", 120));
+        });
+    }
+
+    @Test
+    void profilePluginManagedInMainBuildOrProfileItselfPasses() {
+        manage(plugin("org.apache.maven.plugins", "maven-gpg-plugin", "3.2.8"));
+        raw.getBuild().addPlugin(plugin("org.apache.maven.plugins", "maven-surefire-plugin", "3.7.0"));
+
+        Profile release = new Profile();
+        release.setId("release");
+        BuildBase build = new BuildBase();
+        PluginManagement profilePm = new PluginManagement();
+        profilePm.addPlugin(plugin("org.apache.maven.plugins", "maven-source-plugin", "3.5.0"));
+        build.setPluginManagement(profilePm);
+        build.addPlugin(plugin("org.apache.maven.plugins", "maven-gpg-plugin", null));
+        build.addPlugin(plugin("org.apache.maven.plugins", "maven-source-plugin", null));
+        build.addPlugin(plugin("org.apache.maven.plugins", "maven-surefire-plugin", null));
+        release.setBuild(build);
+        raw.addProfile(release);
+
+        assertThat(validator.validate(context(project))).isEmpty();
+    }
+
+    @Test
+    void profilePluginManagementDoesNotCoverOtherProfilesOrMainBuild() {
+        Profile release = new Profile();
+        release.setId("release");
+        BuildBase build = new BuildBase();
+        PluginManagement profilePm = new PluginManagement();
+        profilePm.addPlugin(plugin("org.apache.maven.plugins", "maven-gpg-plugin", "3.2.8"));
+        build.setPluginManagement(profilePm);
+        release.setBuild(build);
+        raw.addProfile(release);
+
+        assertThat(run(plugin("org.apache.maven.plugins", "maven-gpg-plugin", null)))
+                .extracting(Finding::severity)
+                .containsExactly(Severity.WARNING);
+    }
+
+    @Test
+    void profileReportingPluginWithoutVersionNamesProfile() {
+        Profile site = new Profile();
+        site.setId("site");
+        Reporting reporting = new Reporting();
+        reporting.addPlugin(reportPlugin(null, "maven-javadoc-plugin", null));
+        site.setReporting(reporting);
+        raw.addProfile(site);
+
+        assertThat(validator.validate(context(project))).singleElement().satisfies(f -> {
+            assertThat(f.severity()).isEqualTo(Severity.WARNING);
+            assertThat(f.message())
+                    .contains("org.apache.maven.plugins:maven-javadoc-plugin")
+                    .contains("profile 'site'")
+                    .contains("<reporting>");
+        });
+    }
+
+    @Test
+    void reportingPluginVersionInheritedFromParentPasses() {
+        Reporting effectiveReporting = new Reporting();
+        ReportPlugin fromParent = reportPlugin("org.apache.maven.plugins", "maven-javadoc-plugin", "3.12.0");
+        fromParent.setLocation("version", versionIn("com.example:parent:1.0"));
+        effectiveReporting.addPlugin(fromParent);
+        project.getModel().setReporting(effectiveReporting);
+
+        Reporting rawReporting = new Reporting();
+        rawReporting.addPlugin(reportPlugin("org.apache.maven.plugins", "maven-javadoc-plugin", null));
+        raw.setReporting(rawReporting);
+
+        assertThat(validator.validate(context(project))).isEmpty();
+    }
+
+    @Test
+    void reportingPluginVersionFromMainBuildPasses() {
+        raw.getBuild().addPlugin(plugin(null, "maven-javadoc-plugin", "3.12.0"));
+        Reporting reporting = new Reporting();
+        reporting.addPlugin(reportPlugin(null, "maven-javadoc-plugin", null));
+        raw.setReporting(reporting);
+
+        assertThat(validator.validate(context(project))).isEmpty();
+    }
+
+    @Test
+    void profileReportingPluginVersionFromMainBuildPasses() {
+        raw.getBuild().addPlugin(plugin(null, "maven-javadoc-plugin", "3.12.0"));
+
+        Profile site = new Profile();
+        site.setId("site");
+        Reporting reporting = new Reporting();
+        reporting.addPlugin(reportPlugin(null, "maven-javadoc-plugin", null));
+        site.setReporting(reporting);
+        raw.addProfile(site);
+
+        assertThat(validator.validate(context(project))).isEmpty();
+    }
+
+    @Test
+    void profileReportingPluginVersionFromSameProfileBuildPasses() {
+        raw.setBuild(null);
+
+        Profile site = new Profile();
+        site.setId("site");
+        BuildBase build = new BuildBase();
+        build.addPlugin(plugin(null, "maven-javadoc-plugin", "3.12.0"));
+        site.setBuild(build);
+        Reporting reporting = new Reporting();
+        reporting.addPlugin(reportPlugin(null, "maven-javadoc-plugin", null));
+        site.setReporting(reporting);
+        raw.addProfile(site);
+
+        assertThat(validator.validate(context(project))).isEmpty();
+    }
+
+    @Test
+    void profileReportingPluginFindsVersionInMainBuildWhenProfileBuildHasNoVersion() {
+        raw.getBuild().addPlugin(plugin(null, "maven-javadoc-plugin", "3.12.0"));
+
+        Profile site = new Profile();
+        site.setId("site");
+        BuildBase build = new BuildBase();
+        build.addPlugin(plugin(null, "maven-javadoc-plugin", null));
+        site.setBuild(build);
+        Reporting reporting = new Reporting();
+        reporting.addPlugin(reportPlugin(null, "maven-javadoc-plugin", null));
+        site.setReporting(reporting);
+        raw.addProfile(site);
+
+        assertThat(validator.validate(context(project))).isEmpty();
+    }
+
+    @Test
+    void profileBuildPluginDoesNotCoverOtherProfilesOrMainReporting() {
+        raw.setBuild(null);
+
+        Profile release = new Profile();
+        release.setId("release");
+        BuildBase releaseBuild = new BuildBase();
+        releaseBuild.addPlugin(plugin(null, "maven-javadoc-plugin", "3.12.0"));
+        release.setBuild(releaseBuild);
+        raw.addProfile(release);
+
+        Reporting mainReporting = new Reporting();
+        mainReporting.addPlugin(reportPlugin(null, "maven-javadoc-plugin", null));
+        raw.setReporting(mainReporting);
+
+        Profile site = new Profile();
+        site.setId("site");
+        Reporting siteReporting = new Reporting();
+        siteReporting.addPlugin(reportPlugin(null, "maven-javadoc-plugin", null));
+        site.setReporting(siteReporting);
+        raw.addProfile(site);
+
+        assertThat(validator.validate(context(project)))
+                .hasSize(2)
+                .allSatisfy(f -> assertThat(f.severity()).isEqualTo(Severity.WARNING));
+    }
+
+    @Test
+    void reportingPluginVersionFromParentBuildPasses() {
+        Plugin fromParent = plugin("org.apache.maven.plugins", "maven-javadoc-plugin", "3.12.0");
+        fromParent.setLocation("version", versionIn("com.example:parent:1.0"));
+        project.getBuild().addPlugin(fromParent);
+
+        Reporting reporting = new Reporting();
+        reporting.addPlugin(reportPlugin(null, "maven-javadoc-plugin", null));
+        raw.setReporting(reporting);
+
+        assertThat(validator.validate(context(project))).isEmpty();
+    }
+
+    @Test
+    void profileReportingPluginVersionFromMainReportingPasses() {
+        Reporting mainReporting = new Reporting();
+        mainReporting.addPlugin(reportPlugin(null, "maven-javadoc-plugin", "3.12.0"));
+        raw.setReporting(mainReporting);
+
+        Profile site = new Profile();
+        site.setId("site");
+        Reporting siteReporting = new Reporting();
+        siteReporting.addPlugin(reportPlugin(null, "maven-javadoc-plugin", null));
+        site.setReporting(siteReporting);
+        raw.addProfile(site);
+
+        assertThat(validator.validate(context(project))).isEmpty();
     }
 }
