@@ -93,6 +93,34 @@ class GitignoreValidatorTest {
     }
 
     @Test
+    void configuredPatternWithALeadingSlashMatchesTheEntry() throws Exception {
+        write(root, ".gitignore", COMPLETE + "\n/build/\n");
+        HygieneConfiguration cfg = new HygieneConfiguration();
+        cfg.setAdditionalRequiredGitignorePatterns(List.of("/build/"));
+
+        assertThat(validator.validate(context(root, cfg))).isEmpty();
+    }
+
+    @Test
+    void configuredPatternWithALeadingSlashMatchesTheEntryWithoutIt() throws Exception {
+        write(root, ".gitignore", COMPLETE + "\nbuild/\n");
+        HygieneConfiguration cfg = new HygieneConfiguration();
+        cfg.setAdditionalRequiredGitignorePatterns(List.of("/build/"));
+
+        assertThat(validator.validate(context(root, cfg))).isEmpty();
+    }
+
+    @Test
+    void missingConfiguredPatternIsReportedAsItWasWritten() throws Exception {
+        write(root, ".gitignore", COMPLETE);
+        HygieneConfiguration cfg = new HygieneConfiguration();
+        cfg.setAdditionalRequiredGitignorePatterns(List.of("/build/"));
+
+        assertThat(validator.validate(context(root, cfg))).singleElement()
+                .satisfies(f -> assertThat(f.message()).contains("'/build/'"));
+    }
+
+    @Test
     void customRequiredPatternIsChecked() throws Exception {
         write(root, ".gitignore", COMPLETE);
         HygieneConfiguration cfg = new HygieneConfiguration();
@@ -102,5 +130,69 @@ class GitignoreValidatorTest {
             assertThat(f.severity()).isEqualTo(Severity.WARNING);
             assertThat(f.message()).contains("*.tfstate");
         });
+    }
+
+    @Test
+    void githubMavenTemplateOnlyWarnsOnMissingEnv() throws Exception {
+        String githubMavenTemplate = String.join("\n",
+                "target/",
+                "pom.xml.tag",
+                "pom.xml.releaseBackup",
+                "pom.xml.versionsBackup",
+                "pom.xml.next",
+                "release.properties",
+                "dependency-reduced-pom.xml",
+                "buildNumber.properties",
+                ".mvn/timing.properties",
+                ".mvn/wrapper/maven-wrapper.jar");
+        write(root, ".gitignore", githubMavenTemplate);
+
+        List<Finding> findings = validator.validate(context(root));
+
+        assertThat(findings)
+                .filteredOn(f -> f.severity() == Severity.WARNING)
+                .singleElement()
+                .satisfies(f -> assertThat(f.message()).contains(".env files"));
+        assertThat(findings)
+                .extracting(Finding::message)
+                .noneMatch(msg -> msg.contains("*.class"));
+        assertThat(findings)
+                .filteredOn(f -> f.severity() == Severity.INFO)
+                .isNotEmpty();
+    }
+
+    @Test
+    void classFilesAreCoveredWhenTargetIsIgnored() throws Exception {
+        write(root, ".gitignore", COMPLETE.replace("*.class\n", ""));
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @Test
+    void classFilesAreInfoWhenNeitherTargetNorClassIsIgnored() throws Exception {
+        write(root, ".gitignore", COMPLETE.replace("target/\n", "").replace("*.class\n", ""));
+
+        List<Finding> findings = validator.validate(context(root));
+
+        assertThat(findings)
+                .filteredOn(f -> f.severity() == Severity.WARNING)
+                .singleElement()
+                .satisfies(f -> assertThat(f.message()).contains("target"));
+        assertThat(findings)
+                .filteredOn(f -> f.severity() == Severity.INFO)
+                .singleElement()
+                .satisfies(f -> assertThat(f.message()).contains("*.class"));
+    }
+
+    @Test
+    void logAndIntellijPatternsAreInfoOnly() throws Exception {
+        write(root, ".gitignore", COMPLETE
+                .replace("*.log\n", "")
+                .replace("*.iml\n", "")
+                .replace(".idea/\n", ""));
+
+        assertThat(validator.validate(context(root)))
+                .hasSize(3)
+                .allSatisfy(f -> assertThat(f.severity()).isEqualTo(Severity.INFO));
     }
 }

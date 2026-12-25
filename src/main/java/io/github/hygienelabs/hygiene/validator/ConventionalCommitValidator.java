@@ -36,7 +36,10 @@ public final class ConventionalCommitValidator implements HygieneValidator {
         HygieneConfiguration cfg = context.getConfiguration();
         if (!cfg.isValidateCommits()) return List.of();
 
-        List<String> subjects = recentSubjects(context.getProjectRoot(), cfg.getCommitCheckCount());
+        List<String> subjects = recentSubjects(
+                context.getProjectRoot(),
+                cfg.getCommitCheckCount(),
+                cfg.isBaseline() ? cfg.getBaselineBranch() : null);
         if (subjects == null) {
             return List.of(Finding.of(Severity.INFO, getClass().getSimpleName(),
                     "Not a Git repository (or git is not on the PATH) — skipping commit message validation.",
@@ -58,7 +61,7 @@ public final class ConventionalCommitValidator implements HygieneValidator {
             Matcher m = CONVENTIONAL.matcher(subject);
             if (!m.matches()) {
                 findings.add(Finding.of(Severity.WARNING, getClass().getSimpleName(),
-                        "Non-conventional commit: \"" + truncate(subject)
+                        "Non-conventional commit: \"" + Texts.truncate(subject, MAX_SUBJECT)
                                 + "\" — expected format: type(scope): description",
                         RULE_ID));
                 continue;
@@ -67,7 +70,7 @@ public final class ConventionalCommitValidator implements HygieneValidator {
             String type = m.group(1).toLowerCase(Locale.ROOT);
             if (!allowedTypes.contains(type)) {
                 findings.add(Finding.of(Severity.WARNING, getClass().getSimpleName(),
-                        "Unknown commit type '" + m.group(1) + "' in \"" + truncate(subject)
+                        "Unknown commit type '" + m.group(1) + "' in \"" + Texts.truncate(subject, MAX_SUBJECT)
                                 + "\" — allowed types: " + allowedTypes,
                         RULE_ID));
             }
@@ -82,10 +85,23 @@ public final class ConventionalCommitValidator implements HygieneValidator {
 
     // null means git is unavailable or this is not a work tree
     static List<String> recentSubjects(File dir, int count) {
+        return recentSubjects(dir, count, null);
+    }
+
+    /**
+     * Reads the newest commit subjects, or in baseline mode only the ones the baseline branch does
+     * not have yet. When the branch cannot be found, for example in a shallow clone, every commit
+     * is read as before.
+     */
+    static List<String> recentSubjects(File dir, int count, String baselineBranch) {
         try {
-            ProcessBuilder git = Commands.git(dir,
-                            List.of("log", "--no-merges", "--format=%s", "-n", String.valueOf(count)))
-                    .redirectErrorStream(true);
+            List<String> args = new ArrayList<>(
+                    List.of("log", "--no-merges", "--format=%s", "-n", String.valueOf(count)));
+            String base = baselineBranch == null ? null : mergeBaseQuietly(dir, baselineBranch);
+            if (base != null) {
+                args.add(base + "..HEAD");
+            }
+            ProcessBuilder git = Commands.git(dir, args).redirectErrorStream(true);
             // git translates its messages, keep them in english so the check below works
             git.environment().put("LC_ALL", "C");
             Commands.Result result = Commands.run(git, Commands.TIMEOUT).orElse(null);
@@ -103,7 +119,15 @@ public final class ConventionalCommitValidator implements HygieneValidator {
         }
     }
 
-    private static String truncate(String s) {
-        return s.length() <= MAX_SUBJECT ? s : s.substring(0, MAX_SUBJECT - 3) + "...";
+    private static String mergeBaseQuietly(File dir, String branch) {
+        try {
+            String base = GitDiff.mergeBase(dir, branch);
+            return base == null || base.isBlank() ? null : base;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return null;
+        } catch (Exception e) {
+            return null;
+        }
     }
 }

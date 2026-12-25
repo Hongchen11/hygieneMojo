@@ -32,12 +32,19 @@ public final class ValidatorFileUtils {
     private ValidatorFileUtils() {}
 
     static boolean shouldSkipDirectory(File dir, ValidationContext context) {
+        if (isOtherRepository(dir)) return true;
         List<String> additional = context.getConfiguration().getAdditionalSkipDirectories();
         if (dir.getName().equals(BUILD_DIRECTORY)
                 && isPackageNamedTarget(context.getProjectRoot(), relativePath(context.getProjectRoot(), dir))) {
             return additional != null && additional.contains(BUILD_DIRECTORY);
         }
         return shouldSkipDirectory(dir.getName(), additional);
+    }
+
+    // a folder below the project root with its own .git is another repository: a submodule, where .git is a file,
+    // or a clone, where it is a folder. Its files belong to that repository, which has its own .gitignore
+    static boolean isOtherRepository(File dir) {
+        return new File(dir, ".git").exists();
     }
 
     // com/acme/target below src/main/java is a package. elsewhere in src it can be a build folder,

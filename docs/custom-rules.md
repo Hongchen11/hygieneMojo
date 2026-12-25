@@ -44,7 +44,7 @@ public class ArtifactIdRule extends AbstractHygieneRule {
 </plugin>
 ```
 
-Findings appear under the rule's `displayName()` in the log and in both reports. Rules run in every module. Override `scope()` to return `ROOT_ONLY` for repository-wide rules. `spi.FileUtils` has helpers for scanning files. If a rule throws, the error is logged and the build continues. [src/it/custom-rule](../src/it/custom-rule) is a complete example.
+Findings appear under the rule's `displayName()` in the log and in both reports. Rules run in every module. Override `scope()` to return `ROOT_ONLY` for repository-wide rules. `spi.FileUtils` has helpers for scanning files. If a rule throws, the error is logged and the build continues. [src/it/custom-rule](https://github.com/HygieneLabs/hygieneMojo/tree/main/src/it/custom-rule) is a complete example.
 
 ## Rules built before 0.8.0
 

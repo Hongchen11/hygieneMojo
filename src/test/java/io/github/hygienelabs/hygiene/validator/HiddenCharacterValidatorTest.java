@@ -9,12 +9,14 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.List;
 
 import static io.github.hygienelabs.hygiene.TestProjects.context;
 import static io.github.hygienelabs.hygiene.TestProjects.write;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 // the characters are written as escapes, so that this file does not contain them
 class HiddenCharacterValidatorTest {
@@ -46,7 +48,8 @@ class HiddenCharacterValidatorTest {
     @ParameterizedTest
     @CsvSource({"messages_ar.properties, WARNING", "README.md, WARNING", "AGENTS.md, ERROR", "pom.xml, ERROR",
             ".cursor/rules/java.mdc, ERROR", ".github/copilot-instructions.md, ERROR", ".mcp.json, ERROR",
-            ".github/workflows/ci.yml, ERROR", "Dockerfile, ERROR"})
+            ".github/workflows/ci.yml, ERROR", "Dockerfile, ERROR", "Jenkinsfile, ERROR", "Makefile, ERROR",
+            "src/App.vue, ERROR", "src/style.css, ERROR", ".env, ERROR", ".env.dev, ERROR"})
     void directionOverrideCanBelongToTextButNotToInstructions(String file, Severity expected) throws Exception {
         write(root, file, "text " + OVERRIDE + "\n");
 
@@ -54,9 +57,64 @@ class HiddenCharacterValidatorTest {
     }
 
     @Test
+    void hiddenCharacterInAFileNameIsShownAsItsCode() throws Exception {
+        write(root, "src/main/java/Payment.java", "class Payment {}\n");
+        try {
+            write(root, "src/main/java/Pay\u200Bment.java", "class Payment2 {}\n");
+        } catch (InvalidPathException e) {
+            assumeTrue(false, "the file system of this machine can't store the name");
+        }
+
+        assertThat(run()).singleElement().satisfies(f -> {
+            assertThat(f.severity()).isEqualTo(Severity.WARNING);
+            assertThat(f.message()).contains("src/main/java/Pay<U+200B>ment.java", "U+200B ZERO WIDTH SPACE")
+                    .doesNotContain("\u200B");
+            assertThat(f.location()).isEqualTo(FindingLocation.file("src/main/java/Pay\u200Bment.java"));
+        });
+    }
+
+    @Test
+    void folderWithAHiddenCharacterIsReportedOnce() throws Exception {
+        try {
+            write(root, "do\u200Bcs/a.png", "x");
+            write(root, "do\u200Bcs/b.png", "x");
+            write(root, "do\u200Bcs/more/c\u200B.png", "x");
+        } catch (InvalidPathException e) {
+            assumeTrue(false, "the file system of this machine can't store the name");
+        }
+
+        assertThat(run()).hasSize(2).noneSatisfy(f -> assertThat(f.message()).contains("\u200B"))
+                .satisfiesExactly(folder -> {
+                    assertThat(folder.message()).contains("in the name of do<U+200B>cs — U+200B");
+                    assertThat(folder.location()).isEqualTo(FindingLocation.file("do\u200Bcs/a.png"));
+                }, file -> {
+                    assertThat(file.message()).contains("in the name of do<U+200B>cs/more/c<U+200B>.png — U+200B");
+                    assertThat(file.location()).isEqualTo(FindingLocation.file("do\u200Bcs/more/c\u200B.png"));
+                });
+    }
+
+    @Test
     void disguisedTextIsErrorEverywhere() throws Exception {
         write(root, "a.md", "hello" + TAG_A + TAG_A + "\n");
         write(root, "b.txt", "hello" + SELECTOR + SELECTOR + "\n");
+
+        assertThat(run()).hasSize(2).allSatisfy(f -> assertThat(f.severity()).isEqualTo(Severity.ERROR));
+    }
+
+    @Test
+    void sameSelectorRepeatedIsOnlyAWarning() throws Exception {
+        write(root, "README.md", "I \u2764\uFE0F\uFE0F\uFE0F Java\n");
+        write(root, "A.java", "// \u2764\uFE0F\uFE0F\uFE0F\n");
+        write(root, "bundle.js", "f();".repeat(200) + "\u2764\uFE0F\uFE0F\uFE0F\n");
+
+        assertThat(run()).hasSize(2).allSatisfy(f -> assertThat(f.severity()).isEqualTo(Severity.WARNING));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"\uFE0F\uFE0F\uFE00", "\uFE00\uFE0F\uFE0F", "\uFE0F\uFE0F\uFE0F\uFE00"})
+    void differentSelectorsInARowAreError(String selectors) throws Exception {
+        write(root, "README.md", "hello" + selectors + "\n");
+        write(root, "bundle.js", "f();".repeat(200) + selectors + "\n");
 
         assertThat(run()).hasSize(2).allSatisfy(f -> assertThat(f.severity()).isEqualTo(Severity.ERROR));
     }

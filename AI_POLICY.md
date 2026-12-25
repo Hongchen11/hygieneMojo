@@ -8,11 +8,14 @@ These points apply to every contribution, with or without AI:
 
 | Principle | What it means |
 |-----------|---------------|
-| **Ownership** | You are the author. You have read the change and can answer questions about it. |
+| **Ownership** | You are the author. You have read the change and can answer questions about it. If nobody has read the change yet, open the pull request as a draft. |
 | **Verification** | You have seen it work. A change in behaviour comes with a test. |
 | **Focus** | One change per pull request, without unrelated edits that a tool added. |
 | **Accuracy** | A bug report describes something you have seen happen with the plugin. |
 | **Confidentiality** | No real passwords, tokens or private code. Use made-up values such as `hunter2hunter2`. |
+| **No advertising** | Commit messages and pull requests say what changed and why. Leave out lines that promote a tool, such as "Made by X" or "Generated with X". We merge a pull request only when they are gone. |
+
+[AGENTS.md](AGENTS.md) has the commands and conventions of this repository for AI tools. Most of them read it by themselves.
 
 ## Before you open a pull request
 

@@ -3,6 +3,8 @@ package io.github.hygienelabs.hygiene.validator;
 import io.github.hygienelabs.hygiene.model.Finding;
 import io.github.hygienelabs.hygiene.model.Severity;
 import io.github.hygienelabs.hygiene.model.ValidationContext;
+import org.apache.maven.model.Plugin;
+import org.codehaus.plexus.util.xml.Xpp3Dom;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -11,10 +13,8 @@ import java.util.Properties;
 public final class JavaVersionConsistencyValidator implements HygieneValidator {
 
     private static final String RULE_ID = "HM-BLD-001";
-    private static final String PROP_SOURCE  = "maven.compiler.source";
-    private static final String PROP_TARGET  = "maven.compiler.target";
-    private static final String PROP_RELEASE = "maven.compiler.release";
-    private static final String PROP_JAVA    = "java.version";
+    private static final String COMPILER_PLUGIN = "org.apache.maven.plugins:maven-compiler-plugin";
+    private static final String PROP_JAVA = "java.version";
 
     @Override
     public List<Finding> validate(ValidationContext context) {
@@ -23,9 +23,11 @@ public final class JavaVersionConsistencyValidator implements HygieneValidator {
             return List.of();
         }
 
-        String source  = normalize(props.getProperty(PROP_SOURCE));
-        String target  = normalize(props.getProperty(PROP_TARGET));
-        String release = normalize(props.getProperty(PROP_RELEASE));
+        Plugin compiler = context.getProject().getPlugin(COMPILER_PLUGIN);
+        Xpp3Dom config = compiler != null && compiler.getConfiguration() instanceof Xpp3Dom dom ? dom : null;
+        CompilerVersion source  = compilerVersion(config, props, "source");
+        CompilerVersion target  = compilerVersion(config, props, "target");
+        CompilerVersion release = compilerVersion(config, props, "release");
         String java    = normalize(props.getProperty(PROP_JAVA));
 
         List<Finding> findings = new ArrayList<>();
@@ -34,7 +36,7 @@ public final class JavaVersionConsistencyValidator implements HygieneValidator {
             findings.add(Finding.of(
                     Severity.INFO,
                     getClass().getSimpleName(),
-                    "No Java version properties found in pom.xml."
+                    "No Java version properties or compiler plugin versions found in pom.xml."
                             + " Consider declaring <maven.compiler.release>21</maven.compiler.release>"
                             + " (or source/target) to ensure consistent bytecode across environments.",
                     RULE_ID, PomLocations.pom(context)
@@ -42,34 +44,34 @@ public final class JavaVersionConsistencyValidator implements HygieneValidator {
             return List.copyOf(findings);
         }
 
-        if (source != null && target != null && !source.equals(target)) {
+        if (source != null && target != null && !source.value().equals(target.value())) {
             findings.add(Finding.of(
                     Severity.WARNING,
                     getClass().getSimpleName(),
-                    "Java version mismatch: maven.compiler.source=" + source
-                            + " but maven.compiler.target=" + target
+                    "Java version mismatch: " + source.description()
+                            + " but " + target.description()
                             + " — these must match to produce consistent bytecode.",
                     RULE_ID, PomLocations.pom(context)
             ));
         }
 
         if (java != null) {
-            if (source != null && !java.equals(source)) {
+            if (source != null && !java.equals(source.value())) {
                 findings.add(Finding.of(
                         Severity.WARNING,
                         getClass().getSimpleName(),
                         "Java version mismatch: java.version=" + java
-                                + " but maven.compiler.source=" + source
+                                + " but " + source.description()
                                 + " — align these to avoid unexpected bytecode version.",
                     RULE_ID, PomLocations.pom(context)
                 ));
             }
-            if (target != null && !java.equals(target)) {
+            if (target != null && !java.equals(target.value())) {
                 findings.add(Finding.of(
                         Severity.WARNING,
                         getClass().getSimpleName(),
                         "Java version mismatch: java.version=" + java
-                                + " but maven.compiler.target=" + target
+                                + " but " + target.description()
                                 + " — align these to avoid unexpected bytecode version.",
                     RULE_ID, PomLocations.pom(context)
                 ));
@@ -77,23 +79,23 @@ public final class JavaVersionConsistencyValidator implements HygieneValidator {
         }
 
         if (release != null) {
-            if (source != null && !release.equals(source)) {
+            if (source != null && !release.value().equals(source.value())) {
                 findings.add(Finding.of(
                         Severity.WARNING,
                         getClass().getSimpleName(),
-                        "Java version mismatch: maven.compiler.release=" + release
-                                + " but maven.compiler.source=" + source
+                        "Java version mismatch: " + release.description()
+                                + " but " + source.description()
                                 + " — when using 'release', source and target are redundant."
                                 + " Remove them or align values.",
                     RULE_ID, PomLocations.pom(context)
                 ));
             }
-            if (target != null && !release.equals(target)) {
+            if (target != null && !release.value().equals(target.value())) {
                 findings.add(Finding.of(
                         Severity.WARNING,
                         getClass().getSimpleName(),
-                        "Java version mismatch: maven.compiler.release=" + release
-                                + " but maven.compiler.target=" + target
+                        "Java version mismatch: " + release.description()
+                                + " but " + target.description()
                                 + " — when using 'release', source and target are redundant."
                                 + " Remove them or align values.",
                     RULE_ID, PomLocations.pom(context)
@@ -102,6 +104,23 @@ public final class JavaVersionConsistencyValidator implements HygieneValidator {
         }
 
         return List.copyOf(findings);
+    }
+
+    private static CompilerVersion compilerVersion(Xpp3Dom config, Properties props, String name) {
+        Xpp3Dom parameter = config == null ? null : config.getChild(name);
+        String value = normalize(parameter == null ? null : parameter.getValue());
+        if (value != null) {
+            return new CompilerVersion("maven-compiler-plugin." + name, value);
+        }
+        String property = "maven.compiler." + name;
+        value = normalize(props.getProperty(property));
+        return value == null ? null : new CompilerVersion(property, value);
+    }
+
+    private record CompilerVersion(String origin, String value) {
+        String description() {
+            return origin + "=" + value;
+        }
     }
 
     private static String normalize(String raw) {

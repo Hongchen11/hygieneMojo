@@ -63,13 +63,22 @@ jobs:
           distribution: temurin
           cache: maven
 
+      # maven central sometimes refuses the download, so keep the file
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: oldest
+        with:
+          path: ${{ runner.temp }}/maven.tar.gz
+          key: maven-${{ env.OLDEST }}
+
       - name: Download Maven ${{ env.OLDEST }}
+        if: steps.oldest.outputs.cache-hit != 'true'
         run: |
-          curl -fsSL "https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/${OLDEST}/apache-maven-${OLDEST}-bin.tar.gz" -o "$RUNNER_TEMP/maven.tar.gz"
-          tar -xzf "$RUNNER_TEMP/maven.tar.gz" -C "$RUNNER_TEMP"
+          curl -fsSL --retry 5 "https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/${OLDEST}/apache-maven-${OLDEST}-bin.tar.gz" -o "$RUNNER_TEMP/maven.tar.gz"
 
       - name: Run the integration builds with it
-        run: mvn -B -ntp clean verify "-Dinvoker.mavenHome=$RUNNER_TEMP/apache-maven-${OLDEST}"
+        run: |
+          tar -xzf "$RUNNER_TEMP/maven.tar.gz" -C "$RUNNER_TEMP"
+          mvn -B -ntp clean verify "-Dinvoker.mavenHome=$RUNNER_TEMP/apache-maven-${OLDEST}"
 
   self-check:
     name: Self-check
@@ -100,30 +109,44 @@ jobs:
         run: |
           mvn -B -ntp clean install -DskipTests -Dinvoker.skip=true
           VERSION=$(mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout)
-          echo "PLUGIN=io.github.hygienelabs:hygiene-maven-plugin:${VERSION}" >> "$GITHUB_ENV"
+          echo "VERSION=${VERSION}" >> "$GITHUB_ENV"
 
-      # run the plugin that was just built against this repo
+      # run the plugin that was just built against this repo, with the action that others use
       - name: Self-check
-        run: mvn -B -ntp "${PLUGIN}:check" -Dhygiene.validateLicenses=true
+        uses: $/
+        with:
+          version: ${{ env.VERSION }}
+          arguments: -Dhygiene.validateLicenses=true
+          code-scanning: true
+
+      # an action that hides a problem would be worse than none
+      - name: Create a project with a problem
+        run: |
+          mkdir -p target/broken
+          echo '<project><modelVersion>4.0.0</modelVersion><groupId>a</groupId><artifactId>a</artifactId><version>1</version></project>' > target/broken/pom.xml
+          printf '%s\n' '<<<<<<< HEAD' 'a=1' '=======' 'a=2' '>>>>>>> main' > target/broken/application.properties
+
+      - name: Check it
+        id: broken
+        uses: $/
+        continue-on-error: true
+        with:
+          version: ${{ env.VERSION }}
+          working-directory: target/broken
+
+      - name: The action has to fail there
+        if: steps.broken.outcome != 'failure' || steps.broken.outputs.sarif-file != 'target/broken/target/hygiene-report.sarif'
+        run: exit 1
 
       # informational, a newly published advisory should not block an unrelated pr
       - name: Vulnerability check
         run: |
-          mvn -B -ntp "${PLUGIN}:check" \
+          mvn -B -ntp "io.github.hygienelabs:hygiene-maven-plugin:${VERSION}:check" \
             -Dhygiene.profile=SECURITY_ONLY -Dhygiene.checkVulnerabilities=true \
             -Dhygiene.generateReport=false -Dhygiene.generateSarif=false
         continue-on-error: true
 
-      # fork prs get a read-only token, so don't fail the build over this
-      - name: Upload SARIF
-        if: always() && hashFiles('target/hygiene-report.sarif') != ''
-        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
-        with:
-          sarif_file: target/hygiene-report.sarif
-          category: hygiene-mojo
-        continue-on-error: true
-
-  # sources and javadoc are only built for a release, so find out here that they still work
+  # sources, javadoc and the sbom are only built for a release, so find out here that they still work
   release-build:
     name: Release build
     runs-on: ubuntu-latest
@@ -144,13 +167,19 @@ jobs:
           path: ~/.m2/repository
           key: maven-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
 
-      - name: Package with sources and javadoc
+      # the maven that mvnw would download from maven central every time
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/wrapper/dists
+          key: maven-wrapper-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
+
+      - name: Package with sources, javadoc and SBOM
         run: ./mvnw -B -ntp -P release package -DskipTests
 
       # otherwise nobody could check that a release was built from this code
-      - name: Build again and compare the jars
+      - name: Build again and compare the files
         run: |
-          sha256sum target/*.jar | tee "$RUNNER_TEMP/first-build"
+          sha256sum target/*.jar target/*-cyclonedx.json | tee "$RUNNER_TEMP/first-build"
           ./mvnw -B -ntp -P release clean package -DskipTests
           sha256sum --check "$RUNNER_TEMP/first-build"
 
@@ -174,6 +203,12 @@ jobs:
         with:
           path: ~/.m2/repository
           key: maven-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
+
+      # the maven that mvnw would download from maven central every time
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/wrapper/dists
+          key: maven-wrapper-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
 
       - name: Run each one once
         run: ./mvnw -B -ntp -P fuzz test
@@ -249,11 +284,50 @@ jobs:
           annotations: true
           online-audits: false
 
+  docs:
+    name: Docs
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the tools
+        run: |
+          python3 -m venv "$RUNNER_TEMP/tools"
+          "$RUNNER_TEMP/tools/bin/pip" install -q --require-hashes -r .github/docs-requirements.txt
+
+      - name: Spelling
+        run: |
+          "$RUNNER_TEMP/tools/bin/typos" ||
+            { echo "::error::Please fix the words above. If one of them is right, add it to _typos.toml"; exit 1; }
+
+      - name: Numbers on the accuracy page
+        run: python3 .github/scripts/accuracy.py check
+
+      - name: Website
+        run: '"$RUNNER_TEMP/tools/bin/zensical" build --strict'
+
+      # only between our own pages, links.yml looks at other websites once a week
+      - name: Links
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          args: --config .github/lychee.toml --offline --no-progress './**/*.md'
+          fail: true
+
+      # the links in the templates of the website
+      - name: Links of the website
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          args: --config .github/lychee.toml --offline --no-progress --root-dir site --index-files index.html --exclude-path site/404.html './site/**/*.html'
+          fail: true
+
   # the only check the branch ruleset has to require, so jobs can change without touching the settings
   ci-passed:
     name: CI passed
     if: always()
-    needs: [ build, oldest-maven, self-check, release-build, fuzz-tests, commits, changelog, dependency-review, workflows ]
+    needs: [ build, oldest-maven, self-check, release-build, fuzz-tests, commits, changelog, dependency-review, workflows, docs ]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

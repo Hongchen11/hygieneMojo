@@ -1,15 +1,26 @@
 package io.github.hygienelabs.hygiene.validator;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.hygienelabs.hygiene.model.Finding;
 import io.github.hygienelabs.hygiene.model.HygieneConfiguration;
 import io.github.hygienelabs.hygiene.model.Severity;
+import io.github.hygienelabs.hygiene.report.HygieneReport;
+import io.github.hygienelabs.hygiene.report.HygieneReportWriter;
+import io.github.hygienelabs.hygiene.report.SarifReportWriter;
+import org.apache.maven.plugin.logging.SystemStreamLog;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.io.File;
 import java.io.IOException;
+import java.nio.CharBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -91,6 +102,41 @@ class ConventionalCommitValidatorTest {
     }
 
     @Test
+    void truncatingALongSubjectKeepsAnEmojiWhole() {
+        String subject = "x".repeat(68) + "\uD83D\uDE80" + " tail";
+
+        assertThat(check(subject)).singleElement().satisfies(f -> {
+            assertThat(f.message()).contains("...");
+            assertThat(isUtf8(f.message())).isTrue();
+        });
+    }
+
+    @Test
+    void reportsWithAShortenedEmojiCanBeRead() throws Exception {
+        List<Finding> findings = check("x".repeat(68) + "\uD83D\uDE80" + " tail");
+        File target = root.toFile();
+
+        HygieneReportWriter.write(new HygieneReport("com.example", "demo", "1.0.0", Instant.now(), findings),
+                target, new SystemStreamLog());
+        SarifReportWriter.write(findings, "1.0.0", target, target, target, new SystemStreamLog());
+
+        for (String name : List.of(HygieneReportWriter.REPORT_FILENAME, SarifReportWriter.REPORT_FILENAME)) {
+            String report = Files.readString(root.resolve(name));
+            assertThat(new ObjectMapper().readTree(report)).isNotEmpty();
+            assertThat(report).contains("\uD83D\uDE80...");
+        }
+    }
+
+    private static boolean isUtf8(String text) {
+        try {
+            StandardCharsets.UTF_8.newEncoder().encode(CharBuffer.wrap(text));
+            return true;
+        } catch (CharacterCodingException e) {
+            return false;
+        }
+    }
+
+    @Test
     void notARepositoryIsInfo() {
         assertThat(validator.validate(context(root, enabled()))).singleElement().satisfies(f -> {
             assertThat(f.severity()).isEqualTo(Severity.INFO);
@@ -112,6 +158,37 @@ class ConventionalCommitValidatorTest {
 
         cfg.setCommitCheckCount(1);
         assertThat(validator.validate(context(root, cfg))).isEmpty();
+    }
+
+    @Test
+    void baselineModeOnlyReadsTheCommitsTheBranchAdds() throws Exception {
+        assumeTrue(git("--version"), "git not available");
+        assumeTrue(git("init", "-q"));
+        assumeTrue(git("checkout", "-q", "-b", "main"));
+        commit("old commit without a type");
+
+        assumeTrue(git("checkout", "-q", "-b", "feature"));
+        commit("docs: change");
+
+        HygieneConfiguration cfg = enabled();
+        cfg.setBaseline(true);
+        cfg.setBaselineBranch("main");
+
+        assertThat(validator.validate(context(root, cfg))).isEmpty();
+    }
+
+    @Test
+    void baselineModeWithoutTheBranchReadsEveryCommit() throws Exception {
+        assumeTrue(git("--version"), "git not available");
+        assumeTrue(git("init", "-q"));
+        commit("old commit without a type");
+
+        HygieneConfiguration cfg = enabled();
+        cfg.setBaseline(true);
+        cfg.setBaselineBranch("not-there");
+
+        assertThat(validator.validate(context(root, cfg))).singleElement()
+                .satisfies(f -> assertThat(f.message()).contains("old commit without a type"));
     }
 
     @Test

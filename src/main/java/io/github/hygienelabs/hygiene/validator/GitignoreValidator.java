@@ -23,14 +23,15 @@ public final class GitignoreValidator implements HygieneValidator {
                     List.of("target/", "target"), List.of("target/any.file"), Severity.WARNING),
             new PatternGroup(".env files",
                     List.of(".env"), List.of(".env"), Severity.WARNING),
+            // Maven compiles classes into target/, so ignoring target/ already covers them
             new PatternGroup("Compiled class files (*.class)",
-                    List.of("*.class"), List.of("any/Name.class"), Severity.WARNING),
+                    List.of("*.class"), List.of("any/Name.class", "target/classes/Name.class"), Severity.INFO),
             new PatternGroup("Log files (*.log)",
-                    List.of("*.log"), List.of("any-name.log"), Severity.WARNING),
+                    List.of("*.log"), List.of("any-name.log"), Severity.INFO),
             new PatternGroup("IntelliJ module files (*.iml)",
-                    List.of("*.iml"), List.of("any-name.iml"), Severity.WARNING),
+                    List.of("*.iml"), List.of("any-name.iml"), Severity.INFO),
             new PatternGroup("IntelliJ workspace (.idea)",
-                    List.of(".idea/", ".idea"), List.of(".idea/workspace.xml"), Severity.WARNING),
+                    List.of(".idea/", ".idea"), List.of(".idea/workspace.xml"), Severity.INFO),
             new PatternGroup("Private key files (*.pem, *.key)",
                     List.of("*.pem", "*.key"), List.of("any-name.pem", "any-name.key"), Severity.INFO),
             new PatternGroup("Local config overrides",
@@ -80,7 +81,7 @@ public final class GitignoreValidator implements HygieneValidator {
 
         for (String pattern : context.getConfiguration()
                 .getAdditionalRequiredGitignorePatterns()) {
-            if (!activeEntries.contains(pattern)) {
+            if (!activeEntries.contains(normalizeEntry(pattern))) {
                 findings.add(Finding.of(
                         Severity.WARNING,
                         getClass().getSimpleName(),
@@ -98,10 +99,20 @@ public final class GitignoreValidator implements HygieneValidator {
         for (String raw : lines) {
             String trimmed = raw.trim();
             if (trimmed.isEmpty() || trimmed.startsWith("#")) continue;
-            if (trimmed.startsWith("./")) trimmed = trimmed.substring(2);
-            if (trimmed.startsWith("/"))  trimmed = trimmed.substring(1);
-            entries.add(trimmed);
+            entries.add(normalizeEntry(trimmed));
         }
         return entries;
+    }
+
+    /**
+     * Removes the {@code ./} and the leading {@code /} that git accepts in front of a pattern, so that a configured
+     * {@code /build/} matches a line of {@code /build/} or {@code build/} in the .gitignore. The message still shows
+     * the pattern as it was configured.
+     */
+    private static String normalizeEntry(String pattern) {
+        String trimmed = pattern.trim();
+        if (trimmed.startsWith("./")) trimmed = trimmed.substring(2);
+        if (trimmed.startsWith("/"))  trimmed = trimmed.substring(1);
+        return trimmed;
     }
 }

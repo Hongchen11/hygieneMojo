@@ -13,6 +13,16 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class JsonReaderTest {
 
     @Test
+    void skipsAByteOrderMarkAtTheStart() {
+        assertThat(JsonReader.parseObject("\uFEFF{\"waivers\":[]}")).containsEntry("waivers", List.of());
+    }
+
+    @Test
+    void stillRejectsAByteOrderMarkInsideTheText() {
+        assertThatThrownBy(() -> JsonReader.parse("{\"a\":\uFEFF1}")).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
     void readsScalars() {
         assertThat(JsonReader.parse(" \"a\" ")).isEqualTo("a");
         assertThat(JsonReader.parse("true")).isEqualTo(true);

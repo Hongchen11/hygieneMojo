@@ -14,7 +14,7 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from pulls import NEWCOMERS, failed, gh, pull_requests, state
+from pulls import NEWCOMERS, checks, failed, gh, pull_requests, state
 from restart import restart_refused
 
 MAINTAINERS = {"OWNER", "MEMBER", "COLLABORATOR"}
@@ -72,6 +72,35 @@ def next_issues(login, repo):
     return "\n\nIf you want to do another one, these are free:\n\n" + "\n".join(lines) if lines else ""
 
 
+def impact(pr, repo):
+    """What the change does in real projects. The numbers come from compare-findings.py."""
+    # that job runs the code of the pull request, so only numbers for projects that we know are taken from it
+    listed = [line.split()[0] for line in Path(".github/real-projects.txt").read_text(encoding="utf-8").splitlines()
+              if line and line[0] != "#"]
+    known = {project.split("/")[1]: project for project in listed}
+    counts = {}
+    for check in checks(pr):
+        if check["name"] != "Compare the findings" or check["conclusion"] != "SUCCESS":
+            continue
+        for note in gh(f"repos/{repo}/check-runs/{check['databaseId']}/annotations"):
+            if note["title"] == "Findings in real projects":
+                counts = {known[name]: (int(new), int(gone)) for name, new, gone
+                          in re.findall(r"([\w.-]+): (\d{1,6}) new, (\d{1,6}) gone", note["message"], re.ASCII) if name in known}
+    if not counts:
+        return ""
+
+    def total(kind, one, many):
+        projects = [project for project, count in counts.items() if count[kind]]
+        number = sum(count[kind] for count in counts.values())
+        return f"{number} {one if number == 1 else many} in {', '.join(projects)}" if number else ""
+
+    changes = [text for text in (total(1, "finding less", "findings less"), total(0, "new one", "new ones")) if text]
+    text = f"\n\nI tried your change on {len(counts)} real projects. "
+    if not changes:
+        return text + "It causes no new false alarms there."
+    return text + f"It makes a difference: {' and '.join(changes)}."
+
+
 def merged(pr, repo):
     login = pr["author"]["login"]
     count = gh("graphql", "-f", "query=query($q: String!) { search(type: ISSUE, query: $q) { issueCount } }",
@@ -81,6 +110,11 @@ def merged(pr, repo):
         text += f" You have {count} merged pull requests here now."
     else:
         text += " This is your first merged pull request here, congratulations!"
+    try:
+        text += impact(pr, repo)
+    except subprocess.CalledProcessError as error:
+        # the thanks are more important
+        print(f"::warning::#{pr['number']}: {error}")
     return text + next_issues(login, repo)
 
 

@@ -83,14 +83,16 @@ jobs:
           ./mvnw -B -ntp -P release clean deploy -DskipTests -Dinvoker.skip=true
           -Dgpg.signer=bc -DwaitUntil=published -DwaitMaxTime=3600
 
-      # says which commit and workflow built the jars. the version is already published here,
+      # says which commit and workflow built the files. the version is already published here,
       # so a problem must not stop the github release
       - name: Sign the proof of origin
         id: proof
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         continue-on-error: true
         with:
-          subject-path: target/*.jar
+          subject-path: |
+            target/*.jar
+            target/*-cyclonedx.json
 
       - name: Collect the files for the github release
         continue-on-error: true
@@ -99,7 +101,7 @@ jobs:
           VERSION: ${{ inputs.version }}
         run: |
           mkdir target/release
-          cp target/*.jar target/*.jar.asc target/release
+          cp target/*.jar target/*.jar.asc target/*-cyclonedx.json target/*-cyclonedx.json.asc target/release
           if [ -n "$PROOF" ]; then
             cp "$PROOF" "target/release/hygiene-maven-plugin-$VERSION.intoto.jsonl"
           fi
