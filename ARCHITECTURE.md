@@ -177,6 +177,7 @@ io.github.hygienelabs.hygiene
     ├── AgentFiles                  which files are read by AI agents
     ├── McpServer                   finds the package an MCP server command downloads
     ├── JsonComments                removes comments and trailing commas from JSON
+    ├── Texts                       shortens long texts for a message
     └── EntropyUtils                Shannon entropy for secret detection
 ```
 
