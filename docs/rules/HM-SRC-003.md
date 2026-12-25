@@ -2,7 +2,7 @@
 
 **Severity:** INFO / WARNING · **Default:** off, turn it on with `-Dhygiene.checkTodos=true` · **Validator:** `TodoCommentValidator`
 
-How many lines contain `TODO`, `FIXME`, `HACK`, `XXX`, `NOSONAR` or `BUG`. It is one finding for the whole project, with the folders that have the most. Above `todoThreshold` (20) it is a WARNING.
+How many comments contain `TODO`, `FIXME`, `HACK`, `XXX`, `NOSONAR` or `BUG`. Only comments are searched, not code or strings; in Markdown files only HTML comments (`<!-- ... -->`) count, not plain text. It is one finding for the whole project, naming the files and lines that have the most. Above `todoThreshold` (20) it is a WARNING.
 
 ## Why it matters
 

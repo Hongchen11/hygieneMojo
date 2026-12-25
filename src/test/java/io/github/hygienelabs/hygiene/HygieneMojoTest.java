@@ -382,6 +382,27 @@ class HygieneMojoTest {
         assertThat(mojo.applyBaseline(List.of(snapshot), baselineContext(project))).containsExactly(snapshot);
     }
 
+    @Test
+    void baselineKeepsTodoSummaryWhenMostTodosAreInUnchangedFile() throws Exception {
+        cleanProject();
+        write(root, "src/main/java/A.java", "class A {\n  // TODO first\n  // TODO second\n}\n");
+        write(root, "pom.xml", "<project/>");
+        TestGit.init(root);
+        TestGit.commitAll(root);
+        TestGit.git(root, "switch", "-q", "-c", "feature");
+        write(root, "src/main/java/B.java", "class B {\n  // TODO added on branch\n}\n");
+        set("baseline", true);
+        set("checkTodos", true);
+
+        mojo.execute();
+
+        assertThat(report())
+                .contains("HM-SRC-003")
+                .contains("3 TODO/FIXME/HACK comments found")
+                .contains("src/main/java/A.java: 2 (lines 2, 3)")
+                .contains("src/main/java/B.java: 1 (line 2)");
+    }
+
     private static final String WAIVER = "{\"waivers\": [{\"ruleId\": \"HM-DEP-001\", \"file\": \"pom.xml\","
             + " \"match\": \"com.example:lib\", \"reason\": \"release is late\", \"expires\": \"%s\"}]}";
 
