@@ -26,6 +26,18 @@ class RepositoryFilesTest {
     }
 
     @Test
+    void filesOfASubmoduleOrACloneInsideTheProjectAreNotListed() throws Exception {
+        write(root, "app.properties", "x=1\n");
+        write(root, "vendor/lib/.git", "gitdir: ../../.git/modules/lib\n");
+        write(root, "vendor/lib/config/app.properties", "db.password=hunter2hunter2\n");
+        write(root, "tools/clone/.git/HEAD", "ref: refs/heads/main\n");
+        write(root, "tools/clone/app.properties", "db.password=hunter2hunter2\n");
+        write(root, "tools/own.properties", "x=1\n");
+
+        assertThat(RepositoryFiles.list(context(root))).containsExactly("app.properties", "tools/own.properties");
+    }
+
+    @Test
     void textBehindALinkIsNotRead() throws Exception {
         write(root, "app.properties", "x=1\n");
         link(root.resolve("copy.properties"), root.resolve("app.properties"));

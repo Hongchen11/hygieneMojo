@@ -39,7 +39,8 @@ final class RepositoryFiles {
             // for git a link is one entry, also when it points to a directory
             if (!entry.isDirectory() || ValidatorFileUtils.isLink(entry)) {
                 if (!ignored.test(path)) files.add(path);
-            } else if (!isSkippedDirectory(path, context) && !ignored.test(path + "/")) {
+            } else if (!isSkippedDirectory(path, context) && !ignored.test(path + "/")
+                    && !ValidatorFileUtils.isOtherRepository(entry)) {
                 walk(context, entry, path + "/", ignored, files);
             }
         }
