@@ -14,7 +14,7 @@ Many credentials have no known form: keys of internal services, tokens of small 
 
 ```yaml
 webhook:
-  signature: "Zk3vQ9xLr7TbWm2sHd8YpNc5Jf6GaUe4"
+  signature: "Zk3vQ9xLr7TbWm2sHd8YpNc5Jf6Gaq41"
 ```
 
 ## Not reported

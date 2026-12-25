@@ -69,6 +69,20 @@ gpg --armor --export-secret-keys <key id> | gh secret set MAVEN_GPG_KEY --env ma
 
 Store the values as they are. GitHub hides a secret in the log only in the form it was saved in, so a decoded or shortened copy would be readable.
 
+## Website
+
+The workflow **Website** publishes the pages in `docs` after each change on `main`. This is off by default. To turn it on:
+
+1. Open **Settings → Pages** and choose **GitHub Actions** as the source.
+2. Run `gh variable set PUBLISH_WEBSITE --body true`.
+3. Start the workflow once: **Actions → Website → Run workflow**.
+
+It uses [Zensical](https://zensical.org), which reads `mkdocs.yml`. `.github/docs-requirements.txt` has the exact versions of all tools. After a change in `docs-requirements.in`, create it again:
+
+```bash
+uv pip compile --generate-hashes --universal --python-version 3.12 --no-header .github/docs-requirements.in -o .github/docs-requirements.txt
+```
+
 ## Snapshots
 
 Each change on `main` can be published as a `-SNAPSHOT`, so that people can try a fix before the release. This is off by default. To turn it on:
