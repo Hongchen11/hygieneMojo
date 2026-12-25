@@ -11,7 +11,7 @@ This page is for maintainers. Users get new versions from Maven Central, so noth
 3. When CI on `main` is green, open **Actions → Release → Run workflow** and enter the version.
 4. Approve the job **Publish to Maven Central**. This can't be undone, a published version can't be changed or deleted.
 
-The tag and the GitHub release are created after Maven Central has the version. The text comes from the changelog, and GitHub adds the merged pull requests and new contributors. The jars, their signatures and the proof of origin are attached to it.
+The tag and the GitHub release are created after Maven Central has the version. The text comes from the changelog, and GitHub adds the merged pull requests and new contributors. The jars, the SBOM, their signatures and the proof of origin are attached to it.
 
 At the end, the helper bot tells everybody whose work is in the release, with one comment per person. Who reported a bug that somebody else fixed gets a comment on the issue. To see the comments before, run `GH_REPO=<owner>/<repo> python3 .github/scripts/release-thanks.py X.Y.Z --dry-run` after the tag exists, or for an older version.
 
@@ -44,15 +44,17 @@ Anybody can check where a jar comes from:
     --bundle hygiene-maven-plugin-0.7.3.intoto.jsonl
   ```
 
-- **Reproducible build.** Versions after 0.7.2 can be built again from their tag, and the jars are the same byte for byte. Use the Java version of the [workflow](.github/workflows/release.yml). The javadoc jar is only the same with exactly the same update of Java, for example 21.0.13:
+- **SBOM.** Versions after 0.8.0 have a list of all components in the [CycloneDX](https://cyclonedx.org) format, `hygiene-maven-plugin-X.Y.Z-cyclonedx.json`, on Maven Central and in the GitHub release. The plugin has no dependencies of its own, so everything in it comes from Maven. The scope there is `provided`. The proof of origin covers this file too.
+
+- **Reproducible build.** Versions after 0.7.2 can be built again from their tag, and the jars are the same byte for byte. After 0.8.0, so is the SBOM. Use the Java version of the [workflow](.github/workflows/release.yml). The javadoc jar is only the same with exactly the same update of Java, for example 21.0.13:
 
   ```bash
   git checkout vX.Y.Z
   ./mvnw -P release clean package -DskipTests
-  shasum -a 256 target/*.jar
+  shasum -a 256 target/*.jar target/*-cyclonedx.json
   ```
 
-  CI builds the jars twice for each pull request and compares them.
+  CI builds the files twice for each pull request and compares them.
 
 ## Set it up once
 

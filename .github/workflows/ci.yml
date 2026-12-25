@@ -123,7 +123,7 @@ jobs:
           category: hygiene-mojo
         continue-on-error: true
 
-  # sources and javadoc are only built for a release, so find out here that they still work
+  # sources, javadoc and the sbom are only built for a release, so find out here that they still work
   release-build:
     name: Release build
     runs-on: ubuntu-latest
@@ -150,13 +150,13 @@ jobs:
           path: ~/.m2/wrapper/dists
           key: maven-wrapper-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
 
-      - name: Package with sources and javadoc
+      - name: Package with sources, javadoc and SBOM
         run: ./mvnw -B -ntp -P release package -DskipTests
 
       # otherwise nobody could check that a release was built from this code
-      - name: Build again and compare the jars
+      - name: Build again and compare the files
         run: |
-          sha256sum target/*.jar | tee "$RUNNER_TEMP/first-build"
+          sha256sum target/*.jar target/*-cyclonedx.json | tee "$RUNNER_TEMP/first-build"
           ./mvnw -B -ntp -P release clean package -DskipTests
           sha256sum --check "$RUNNER_TEMP/first-build"
 

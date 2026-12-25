@@ -112,7 +112,7 @@ All of these have to pass:
 | Build | unit tests, integration builds and the coverage minimum on JDK 17, 21 and 25, and on Windows | `./mvnw verify` |
 | Integration builds | the plugin works on Maven 3.6.3, the oldest supported version | `./mvnw verify -Dinvoker.mavenHome=<path to Maven 3.6.3>` |
 | Self-check | runs the plugin you changed against this repository | `./mvnw install`, then the `check` goal as above |
-| Release build | builds the source and javadoc jars twice, so broken javadoc or a build that isn't reproducible fails here and not during a release | `./mvnw -P release package` |
+| Release build | builds the source and javadoc jars and the SBOM twice, so broken javadoc or a build that isn't reproducible fails here and not during a release | `./mvnw -P release package` |
 | Fuzz tests | the tests in `src/fuzz` still work, each one runs only once | `./mvnw -P fuzz test` |
 | Commit messages | every commit follows Conventional Commits | `git log --oneline` |
 | Changelog | the entry is in `changelog.d` and has the right name | `python3 .github/scripts/changelog.py check` |
