@@ -32,6 +32,46 @@ public final class PluginVersionPinningValidator implements HygieneValidator {
             "maven-ear-plugin", "maven-ejb-plugin", "maven-rar-plugin", "maven-plugin-plugin"
     );
 
+    private record VersionSources(
+            PluginManagement profileManaged,
+            PluginManagement rawManaged,
+            PluginManagement effectiveManaged,
+            List<Plugin> buildPlugins,
+            List<Plugin> inheritedBuild,
+            List<ReportPlugin> reportingPlugins,
+            List<ReportPlugin> inheritedReporting
+    ) {
+        static VersionSources forMainBuild(PluginManagement rawManaged, PluginManagement effectiveManaged,
+                                           List<Plugin> inheritedBuild) {
+            return new VersionSources(null, rawManaged, effectiveManaged, null, inheritedBuild, null, null);
+        }
+
+        VersionSources forReporting(List<Plugin> mainBuildPlugins, List<ReportPlugin> inheritedReporting) {
+            return new VersionSources(profileManaged, rawManaged, effectiveManaged,
+                    mainBuildPlugins, inheritedBuild, reportingPlugins, inheritedReporting);
+        }
+
+        VersionSources inProfile(PluginManagement profileManaged, List<Plugin> extraBuildPlugins,
+                                 List<ReportPlugin> mainReporting) {
+            return new VersionSources(profileManaged, rawManaged, effectiveManaged,
+                    combine(buildPlugins, extraBuildPlugins), inheritedBuild, mainReporting, inheritedReporting);
+        }
+
+        boolean hasPinnedVersion(String ga) {
+            return isManagedByUser(profileManaged, ga)
+                    || isManagedByUser(rawManaged, ga)
+                    || isManagedByUser(effectiveManaged, ga)
+                    || hasExplicitVersion(buildPlugins, ga)
+                    || isFromParentPom(find(inheritedBuild, ga))
+                    || hasExplicitReportVersion(reportingPlugins, ga)
+                    || isFromParentPom(findReport(inheritedReporting, ga));
+        }
+
+        boolean isManagedByMaven(String ga) {
+            return findManaged(effectiveManaged, ga) != null;
+        }
+    }
+
     @Override
     public List<Finding> validate(ValidationContext context) {
         Model raw = PomModels.raw(context.getProject());
@@ -51,23 +91,27 @@ public final class PluginVersionPinningValidator implements HygieneValidator {
 
         List<Finding> findings = new ArrayList<>();
 
-        checkBuildPlugins(context, mainBuildPlugins, null, rawManaged, effectiveManaged,
-                inheritedBuild, null, "", findings);
-        checkReportPlugins(context, mainReportingPlugins, null, rawManaged, effectiveManaged,
-                inheritedReporting, null, " (in <reporting>)", findings);
+        VersionSources buildSources = VersionSources.forMainBuild(rawManaged, effectiveManaged, inheritedBuild);
+        // maven resolves reporting plugin versions from <build><plugins> before <pluginManagement>
+        VersionSources reportingSources = buildSources.forReporting(mainBuildPlugins, inheritedReporting);
+
+        checkBuildPlugins(context, mainBuildPlugins, buildSources, "", findings);
+        checkReportPlugins(context, mainReportingPlugins, reportingSources, " (in <reporting>)", findings);
 
         if (raw.getProfiles() != null) {
             for (Profile profile : raw.getProfiles()) {
                 String label = profileLabel(profile);
                 BuildBase profileBuild = profile.getBuild();
                 PluginManagement profileManaged = profileBuild != null ? profileBuild.getPluginManagement() : null;
+                List<Plugin> profileBuildPlugins = profileBuild != null ? profileBuild.getPlugins() : null;
                 if (profileBuild != null) {
-                    checkBuildPlugins(context, profileBuild.getPlugins(), profileManaged, rawManaged, effectiveManaged,
-                            inheritedBuild, mainBuildPlugins, " (in " + label + ")", findings);
+                    VersionSources profileSources = buildSources.inProfile(profileManaged, mainBuildPlugins, null);
+                    checkBuildPlugins(context, profileBuildPlugins, profileSources, " (in " + label + ")", findings);
                 }
                 if (profile.getReporting() != null) {
-                    checkReportPlugins(context, profile.getReporting().getPlugins(), profileManaged, rawManaged,
-                            effectiveManaged, inheritedReporting, mainReportingPlugins,
+                    VersionSources profileSources = reportingSources.inProfile(
+                            profileManaged, profileBuildPlugins, mainReportingPlugins);
+                    checkReportPlugins(context, profile.getReporting().getPlugins(), profileSources,
                             " (in " + label + " <reporting>)", findings);
                 }
             }
@@ -77,55 +121,38 @@ public final class PluginVersionPinningValidator implements HygieneValidator {
     }
 
     private void checkBuildPlugins(ValidationContext context, List<Plugin> plugins,
-                                   PluginManagement profileManaged, PluginManagement rawManaged,
-                                   PluginManagement effectiveManaged, List<Plugin> inherited,
-                                   List<Plugin> mainPlugins, String where, List<Finding> findings) {
+                                   VersionSources sources, String where, List<Finding> findings) {
         if (plugins == null) return;
         for (Plugin plugin : plugins) {
-            String ga = coordinates(plugin.getGroupId(), plugin.getArtifactId());
-            boolean inheritedOrPinnedInMain = isFromParentPom(find(inherited, ga))
-                    || hasExplicitVersion(find(mainPlugins, ga));
-            checkPlugin(context, plugin.getGroupId(), plugin.getArtifactId(), plugin.getVersion(),
-                    plugin, profileManaged, rawManaged, effectiveManaged, inheritedOrPinnedInMain, where, findings);
+            Finding finding = checkPlugin(context, plugin.getGroupId(), plugin.getArtifactId(),
+                    plugin.getVersion(), plugin, sources, where);
+            if (finding != null) findings.add(finding);
         }
     }
 
     private void checkReportPlugins(ValidationContext context, List<ReportPlugin> plugins,
-                                    PluginManagement profileManaged, PluginManagement rawManaged,
-                                    PluginManagement effectiveManaged, List<ReportPlugin> inherited,
-                                    List<ReportPlugin> mainPlugins, String where, List<Finding> findings) {
+                                    VersionSources sources, String where, List<Finding> findings) {
         if (plugins == null) return;
         for (ReportPlugin plugin : plugins) {
-            String ga = coordinates(plugin.getGroupId(), plugin.getArtifactId());
-            ReportPlugin fromEffective = findReport(inherited, ga);
-            ReportPlugin fromMain = findReport(mainPlugins, ga);
-            boolean inheritedOrPinnedInMain = isFromParentPom(fromEffective)
-                    || (fromMain != null && !isBlank(fromMain.getVersion()));
-            checkPlugin(context, plugin.getGroupId(), plugin.getArtifactId(), plugin.getVersion(),
-                    plugin, profileManaged, rawManaged, effectiveManaged, inheritedOrPinnedInMain, where, findings);
+            Finding finding = checkPlugin(context, plugin.getGroupId(), plugin.getArtifactId(),
+                    plugin.getVersion(), plugin, sources, where);
+            if (finding != null) findings.add(finding);
         }
     }
 
-    private void checkPlugin(ValidationContext context, String rawGroupId, String artifactId, String version,
-                             InputLocationTracker locationElement, PluginManagement profileManaged,
-                             PluginManagement rawManaged, PluginManagement effectiveManaged,
-                             boolean inheritedFromParentOrMain, String where, List<Finding> findings) {
-        if (!isBlank(version)) return;
+    private Finding checkPlugin(ValidationContext context, String rawGroupId, String artifactId, String version,
+                                InputLocationTracker locationElement, VersionSources sources, String where) {
+        if (!isBlank(version)) return null;
 
         String groupId = isBlank(rawGroupId) ? DEFAULT_GROUP : rawGroupId;
         String ga = groupId + ":" + artifactId;
 
-        if (isManagedByUser(profileManaged, ga)
-                || isManagedByUser(rawManaged, ga)
-                || isManagedByUser(effectiveManaged, ga)) {
-            return;
-        }
-        if (inheritedFromParentOrMain) return;
+        if (sources.hasPinnedVersion(ga)) return null;
 
-        boolean fromMaven = findManaged(effectiveManaged, ga) != null
+        boolean fromMaven = sources.isManagedByMaven(ga)
                 || (DEFAULT_GROUP.equals(groupId) && LIFECYCLE_PLUGINS.contains(artifactId));
 
-        findings.add(Finding.of(
+        return Finding.of(
                 fromMaven ? Severity.INFO : Severity.WARNING,
                 getClass().getSimpleName(),
                 "Plugin without explicit version: " + ga + where
@@ -134,7 +161,7 @@ public final class PluginVersionPinningValidator implements HygieneValidator {
                             : " — Maven resolves whatever is newest, pin the version for reproducible builds."),
                 RULE_ID,
                 PomLocations.of(context, locationElement, "")
-        ));
+        );
     }
 
     private static String profileLabel(Profile profile) {
@@ -151,8 +178,33 @@ public final class PluginVersionPinningValidator implements HygieneValidator {
         return managedPlugin != null && !isBlank(managedPlugin.getVersion()) && !isFromSuperPom(managedPlugin);
     }
 
-    private static boolean hasExplicitVersion(Plugin plugin) {
-        return plugin != null && !isBlank(plugin.getVersion());
+    private static boolean hasExplicitVersion(List<Plugin> plugins, String ga) {
+        if (plugins == null) return false;
+        for (Plugin p : plugins) {
+            if (coordinates(p.getGroupId(), p.getArtifactId()).equals(ga) && !isBlank(p.getVersion())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasExplicitReportVersion(List<ReportPlugin> plugins, String ga) {
+        if (plugins == null) return false;
+        for (ReportPlugin p : plugins) {
+            if (coordinates(p.getGroupId(), p.getArtifactId()).equals(ga) && !isBlank(p.getVersion())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static List<Plugin> combine(List<Plugin> first, List<Plugin> second) {
+        if (first == null || first.isEmpty()) return second;
+        if (second == null || second.isEmpty()) return first;
+        List<Plugin> merged = new ArrayList<>(first.size() + second.size());
+        merged.addAll(first);
+        merged.addAll(second);
+        return merged;
     }
 
     private static Plugin findManaged(PluginManagement pm, String ga) {

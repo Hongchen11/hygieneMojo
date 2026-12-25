@@ -311,4 +311,118 @@ class PluginVersionPinningValidatorTest {
 
         assertThat(validator.validate(context(project))).isEmpty();
     }
+
+    @Test
+    void reportingPluginVersionFromMainBuildPasses() {
+        raw.getBuild().addPlugin(plugin(null, "maven-javadoc-plugin", "3.12.0"));
+        Reporting reporting = new Reporting();
+        reporting.addPlugin(reportPlugin(null, "maven-javadoc-plugin", null));
+        raw.setReporting(reporting);
+
+        assertThat(validator.validate(context(project))).isEmpty();
+    }
+
+    @Test
+    void profileReportingPluginVersionFromMainBuildPasses() {
+        raw.getBuild().addPlugin(plugin(null, "maven-javadoc-plugin", "3.12.0"));
+
+        Profile site = new Profile();
+        site.setId("site");
+        Reporting reporting = new Reporting();
+        reporting.addPlugin(reportPlugin(null, "maven-javadoc-plugin", null));
+        site.setReporting(reporting);
+        raw.addProfile(site);
+
+        assertThat(validator.validate(context(project))).isEmpty();
+    }
+
+    @Test
+    void profileReportingPluginVersionFromSameProfileBuildPasses() {
+        raw.setBuild(null);
+
+        Profile site = new Profile();
+        site.setId("site");
+        BuildBase build = new BuildBase();
+        build.addPlugin(plugin(null, "maven-javadoc-plugin", "3.12.0"));
+        site.setBuild(build);
+        Reporting reporting = new Reporting();
+        reporting.addPlugin(reportPlugin(null, "maven-javadoc-plugin", null));
+        site.setReporting(reporting);
+        raw.addProfile(site);
+
+        assertThat(validator.validate(context(project))).isEmpty();
+    }
+
+    @Test
+    void profileReportingPluginFindsVersionInMainBuildWhenProfileBuildHasNoVersion() {
+        raw.getBuild().addPlugin(plugin(null, "maven-javadoc-plugin", "3.12.0"));
+
+        Profile site = new Profile();
+        site.setId("site");
+        BuildBase build = new BuildBase();
+        build.addPlugin(plugin(null, "maven-javadoc-plugin", null));
+        site.setBuild(build);
+        Reporting reporting = new Reporting();
+        reporting.addPlugin(reportPlugin(null, "maven-javadoc-plugin", null));
+        site.setReporting(reporting);
+        raw.addProfile(site);
+
+        assertThat(validator.validate(context(project))).isEmpty();
+    }
+
+    @Test
+    void profileBuildPluginDoesNotCoverOtherProfilesOrMainReporting() {
+        raw.setBuild(null);
+
+        Profile release = new Profile();
+        release.setId("release");
+        BuildBase releaseBuild = new BuildBase();
+        releaseBuild.addPlugin(plugin(null, "maven-javadoc-plugin", "3.12.0"));
+        release.setBuild(releaseBuild);
+        raw.addProfile(release);
+
+        Reporting mainReporting = new Reporting();
+        mainReporting.addPlugin(reportPlugin(null, "maven-javadoc-plugin", null));
+        raw.setReporting(mainReporting);
+
+        Profile site = new Profile();
+        site.setId("site");
+        Reporting siteReporting = new Reporting();
+        siteReporting.addPlugin(reportPlugin(null, "maven-javadoc-plugin", null));
+        site.setReporting(siteReporting);
+        raw.addProfile(site);
+
+        assertThat(validator.validate(context(project)))
+                .hasSize(2)
+                .allSatisfy(f -> assertThat(f.severity()).isEqualTo(Severity.WARNING));
+    }
+
+    @Test
+    void reportingPluginVersionFromParentBuildPasses() {
+        Plugin fromParent = plugin("org.apache.maven.plugins", "maven-javadoc-plugin", "3.12.0");
+        fromParent.setLocation("version", versionIn("com.example:parent:1.0"));
+        project.getBuild().addPlugin(fromParent);
+
+        Reporting reporting = new Reporting();
+        reporting.addPlugin(reportPlugin(null, "maven-javadoc-plugin", null));
+        raw.setReporting(reporting);
+
+        assertThat(validator.validate(context(project))).isEmpty();
+    }
+
+    @Test
+    void profileReportingPluginVersionFromMainReportingPasses() {
+        Reporting mainReporting = new Reporting();
+        mainReporting.addPlugin(reportPlugin(null, "maven-javadoc-plugin", "3.12.0"));
+        raw.setReporting(mainReporting);
+
+        Profile site = new Profile();
+        site.setId("site");
+        Reporting siteReporting = new Reporting();
+        siteReporting.addPlugin(reportPlugin(null, "maven-javadoc-plugin", null));
+        site.setReporting(siteReporting);
+        raw.addProfile(site);
+
+        assertThat(validator.validate(context(project))).isEmpty();
+    }
 }
