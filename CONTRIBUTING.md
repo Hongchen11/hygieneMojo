@@ -117,7 +117,10 @@ All of these have to pass:
 | Commit messages | every commit follows Conventional Commits | `git log --oneline` |
 | Changelog | the entry is in `changelog.d` and has the right name | `python3 .github/scripts/changelog.py check` |
 | Workflows | the files in `.github/workflows` have no known security mistakes | `uvx zizmor --offline .github` |
+| Docs | the spelling, the links between the pages and the website | `uvx typos` and `uvx zensical build --strict` |
 | Dependency review | the PR adds no dependency with a known high or critical vulnerability | |
+
+To see the website while you write, run `uvx zensical serve`. `uvx` belongs to [uv](https://docs.astral.sh/uv/).
 
 CodeQL also scans the code and the workflows for security problems.
 

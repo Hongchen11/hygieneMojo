@@ -21,6 +21,20 @@ updates:
       - dependency-name: 'org.codehaus.plexus:plexus-utils'
         update-types: [ 'version-update:semver-major' ]
 
+  # the tools for the docs
+  - package-ecosystem: pip
+    directory: /.github
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      docs:
+        patterns: [ '*' ]
+
   - package-ecosystem: github-actions
     directory: /
     schedule:

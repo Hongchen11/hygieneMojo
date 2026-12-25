@@ -275,11 +275,43 @@ jobs:
           annotations: true
           online-audits: false
 
+  docs:
+    name: Docs
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the tools
+        run: |
+          python3 -m venv "$RUNNER_TEMP/tools"
+          "$RUNNER_TEMP/tools/bin/pip" install -q --require-hashes -r .github/docs-requirements.txt
+
+      - name: Spelling
+        run: |
+          "$RUNNER_TEMP/tools/bin/typos" ||
+            { echo "::error::Please fix the words above. If one of them is right, add it to _typos.toml"; exit 1; }
+
+      - name: Numbers on the accuracy page
+        run: python3 .github/scripts/accuracy.py check
+
+      - name: Website
+        run: '"$RUNNER_TEMP/tools/bin/zensical" build --strict'
+
+      # only between our own pages, links.yml looks at other websites once a week
+      - name: Links
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          args: --config .github/lychee.toml --offline --no-progress './**/*.md'
+          fail: true
+
   # the only check the branch ruleset has to require, so jobs can change without touching the settings
   ci-passed:
     name: CI passed
     if: always()
-    needs: [ build, oldest-maven, self-check, release-build, fuzz-tests, commits, changelog, dependency-review, workflows ]
+    needs: [ build, oldest-maven, self-check, release-build, fuzz-tests, commits, changelog, dependency-review, workflows, docs ]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
