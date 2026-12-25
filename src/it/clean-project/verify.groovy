@@ -9,6 +9,7 @@ def report = new JsonSlurper().parse(new File(basedir, 'target/hygiene-report.js
 assert report.passed == true
 assert report.summary.errors == 0
 assert report.summary.warnings == 0 : "unexpected warnings: ${report.findings}"
+assert report.findings.every { it.ruleId != 'HM-BLD-001' }
 
 def sarif = new JsonSlurper().parse(new File(basedir, 'target/hygiene-report.sarif'))
 assert sarif.version == '2.1.0'
