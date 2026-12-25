@@ -367,7 +367,7 @@ Regex matches are high-confidence and fail the build. Entropy is probabilistic (
 
 ## Database Migrations
 
-`MigrationValidator` compares the versioned Flyway migrations with the merge base, to find edited and deleted ones, and with the tip of the branch, to find a version that somebody else merged in the meantime. Versions are compared per `db/migration` folder, subfolders included, as Flyway reads them too. A folder named after a database (`h2`, `postgresql`, the names Spring Boot uses for `{vendor}`) and the `db/migration` of another module keep their own versions, because a project can have the same migrations for several databases. Repeatable (`R__`) and undo (`U1__`) migrations are left out.
+`MigrationValidator` compares the versioned Flyway migrations with the merge base, to find edited and deleted ones, and with the tip of the branch, to find a version that somebody else merged in the meantime. Versions are compared per `db/migration` folder, subfolders included, as Flyway reads them too. A folder named after a database (`h2`, `postgresql`, the names Spring Boot uses for `{vendor}`, and the short names `postgres` and `mssql`) and the `db/migration` of another module keep their own versions, because a project can have the same migrations for several databases. So do folders such as `master/` and `tenant/` that already share a version on the branch: Flyway would not start if it read them together, so they must be run separately. The message names each file with its subfolder. Repeatable (`R__`) and undo (`U1__`) migrations are left out.
 
 ## SNAPSHOT Dependencies
 
