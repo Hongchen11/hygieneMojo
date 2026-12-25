@@ -9,12 +9,14 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.List;
 
 import static io.github.hygienelabs.hygiene.TestProjects.context;
 import static io.github.hygienelabs.hygiene.TestProjects.write;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 // the characters are written as escapes, so that this file does not contain them
 class HiddenCharacterValidatorTest {
@@ -46,11 +48,29 @@ class HiddenCharacterValidatorTest {
     @ParameterizedTest
     @CsvSource({"messages_ar.properties, WARNING", "README.md, WARNING", "AGENTS.md, ERROR", "pom.xml, ERROR",
             ".cursor/rules/java.mdc, ERROR", ".github/copilot-instructions.md, ERROR", ".mcp.json, ERROR",
-            ".github/workflows/ci.yml, ERROR", "Dockerfile, ERROR"})
+            ".github/workflows/ci.yml, ERROR", "Dockerfile, ERROR", "Jenkinsfile, ERROR", "Makefile, ERROR",
+            "src/App.vue, ERROR", "src/style.css, ERROR", ".env, ERROR", ".env.dev, ERROR"})
     void directionOverrideCanBelongToTextButNotToInstructions(String file, Severity expected) throws Exception {
         write(root, file, "text " + OVERRIDE + "\n");
 
         assertThat(run()).extracting(Finding::severity).containsExactly(expected);
+    }
+
+    @Test
+    void hiddenCharacterInAFileNameIsShownAsItsCode() throws Exception {
+        write(root, "src/main/java/Payment.java", "class Payment {}\n");
+        try {
+            write(root, "src/main/java/Pay\u200Bment.java", "class Payment2 {}\n");
+        } catch (InvalidPathException e) {
+            assumeTrue(false, "the file system of this machine can't store the name");
+        }
+
+        assertThat(run()).singleElement().satisfies(f -> {
+            assertThat(f.severity()).isEqualTo(Severity.WARNING);
+            assertThat(f.message()).contains("src/main/java/Pay<U+200B>ment.java", "U+200B ZERO WIDTH SPACE")
+                    .doesNotContain("\u200B");
+            assertThat(f.location()).isEqualTo(FindingLocation.file("src/main/java/Pay\u200Bment.java"));
+        });
     }
 
     @Test

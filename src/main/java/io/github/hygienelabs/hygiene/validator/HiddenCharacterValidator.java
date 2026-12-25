@@ -20,7 +20,9 @@ public final class HiddenCharacterValidator implements HygieneValidator {
     // nothing in these needs text that runs from right to left, comments included
     private static final Set<String> CODE_EXTENSIONS = Set.of(
             ".java", ".kt", ".kts", ".groovy", ".gradle", ".scala", ".sh", ".bat", ".cmd", ".ps1", ".sql",
-            ".py", ".js", ".ts", ".jsx", ".tsx", ".go", ".tf", ".yml", ".yaml");
+            ".py", ".js", ".ts", ".jsx", ".tsx", ".go", ".tf", ".yml", ".yaml", ".vue", ".css");
+    // files without an extension that run as code; a Jenkinsfile runs with the rights of the CI server
+    private static final Set<String> CODE_NAMES = Set.of("Jenkinsfile", "Makefile", "makefile", "GNUmakefile");
     private static final Set<String> TEXT_EXTENSIONS = Set.of(
             ".xml", ".json", ".properties", ".toml", ".md", ".mdc", ".txt", ".html", ".adoc");
 
@@ -46,11 +48,40 @@ public final class HiddenCharacterValidator implements HygieneValidator {
         List<Finding> findings = new ArrayList<>();
         for (String path : RepositoryFiles.list(context)) {
             String name = ValidatorFileUtils.fileName(path);
+            checkName(path, findings);
             boolean strict = ValidatorFileUtils.hasExtension(name, CODE_EXTENSIONS) || name.equals("pom.xml")
-                    || name.startsWith("Dockerfile") || AgentFiles.isInstruction(path) || AgentFiles.isMcpConfig(path);
+                    || name.startsWith("Dockerfile") || CODE_NAMES.contains(name) || isEnvFile(name)
+                    || AgentFiles.isInstruction(path) || AgentFiles.isMcpConfig(path);
             if (strict || ValidatorFileUtils.hasExtension(name, text)) scanFile(context, path, strict, findings);
         }
         return List.copyOf(findings);
+    }
+
+    // a shell or docker compose reads .env files as commands and settings
+    private static boolean isEnvFile(String name) {
+        return name.equals(".env") || name.startsWith(".env.");
+    }
+
+    // Pay<U+200B>ment.java next to Payment.java looks like the same file in a review
+    private void checkName(String path, List<Finding> findings) {
+        Hidden hidden = find(path, true, false);
+        if (hidden == null) return;
+        StringBuilder shown = new StringBuilder();
+        for (int i = 0, c; i < path.length(); i += Character.charCount(c)) {
+            c = path.codePointAt(i);
+            if (hidden.characters().contains(c)) shown.append(String.format("<U+%04X>", c));
+            else shown.appendCodePoint(c);
+        }
+        findings.add(Finding.of(hidden.severity(), getClass().getSimpleName(),
+                "Hidden characters in the name of " + shown + " — " + names(hidden)
+                        + ". The name looks like another one in a review.",
+                RULE_ID, FindingLocation.file(path)));
+    }
+
+    private static String names(Hidden hidden) {
+        return hidden.characters().stream()
+                .map(c -> String.format("U+%04X %s", c, Character.getName(c)))
+                .collect(Collectors.joining(", "));
     }
 
     private void scanFile(ValidationContext context, String path, boolean strict, List<Finding> findings) {
@@ -62,11 +93,8 @@ public final class HiddenCharacterValidator implements HygieneValidator {
             Hidden hidden = find(line, strict, ValidatorFileUtils.isBundledScript(path, line));
             if (hidden == null) continue;
 
-            String names = hidden.characters().stream()
-                    .map(c -> String.format("U+%04X %s", c, Character.getName(c)))
-                    .collect(Collectors.joining(", "));
             findings.add(Finding.of(hidden.severity(), getClass().getSimpleName(),
-                    "Hidden characters at " + path + ":" + (i + 1) + " — " + names
+                    "Hidden characters at " + path + ":" + (i + 1) + " — " + names(hidden)
                             + ". They don't show up in a review, so the line may not say what it seems to say.",
                     RULE_ID, FindingLocation.at(path, i + 1)));
         }
