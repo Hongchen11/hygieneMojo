@@ -124,7 +124,7 @@ To see the website while you write, run `uvx zensical serve`. `uvx` belongs to [
 
 CodeQL also scans the code and the workflows for security problems.
 
-When you change the plugin itself, **Real projects** runs it on some well-known projects and shows which findings appear or disappear. Open the summary of the job to see them. A difference doesn't fail the check, but please say in the pull request why it is right.
+When you change the plugin itself, **Real projects** runs it on some well-known projects and shows which findings appear or disappear. Open the summary of the job to see them. A difference doesn't fail the check, but please say in the pull request why it is right. It also measures the time and warns when the plugin gets much slower.
 
 A pull request that waits for changes from you gets a reminder after two weeks without news. It is closed 30 days later and can be reopened at any time.
 

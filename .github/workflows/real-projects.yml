@@ -1,7 +1,7 @@
 name: Real projects
 
 # shows which findings a change adds or removes in well-known projects. a better rule finds more,
-# so a difference doesn't fail anything, a person has to look at it
+# so a difference doesn't fail anything, a person has to look at it. also warns when the plugin gets slower
 on:
   pull_request:
     paths:
@@ -54,10 +54,10 @@ jobs:
           before=HEAD^1
           [ "$GITHUB_EVENT_NAME" = pull_request ] || before=$(git describe --tags --abbrev=0)
           git worktree add -q "$RUNNER_TEMP/before" "$before"
-          .github/scripts/collect-findings.sh run "$RUNNER_TEMP/projects" "$RUNNER_TEMP/before" "$RUNNER_TEMP/findings/before"
+          .github/scripts/collect-findings.sh run "$RUNNER_TEMP/projects" "$RUNNER_TEMP/before" "$RUNNER_TEMP/findings/before" 3
 
       - name: Collect the findings after it
-        run: .github/scripts/collect-findings.sh run "$RUNNER_TEMP/projects" "$PWD" "$RUNNER_TEMP/findings/after"
+        run: .github/scripts/collect-findings.sh run "$RUNNER_TEMP/projects" "$PWD" "$RUNNER_TEMP/findings/after" 3
 
       - name: Compare
         run: python3 .github/scripts/compare-findings.py "$RUNNER_TEMP/findings/before" "$RUNNER_TEMP/findings/after" | tee -a "$GITHUB_STEP_SUMMARY"
