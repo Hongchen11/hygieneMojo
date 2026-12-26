@@ -176,7 +176,7 @@ Everyone who takes part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ### Contributors
 
-Thank you to everyone whose work is in HygieneMojo. The [contributors page](https://hygienelabs.github.io/hygieneMojo/contributors/) shows who they are, and after your first merged pull request you are on it too.
+Thank you to everyone whose work is in HygieneMojo. The [contributors page](https://hygienelabs.github.io/hygieneMojo/contributors/) shows who they are, and after your first merged pull request you are on it too. You also get a [badge](https://hygienelabs.github.io/hygieneMojo/contributors/#your-badge) for your GitHub profile.
 
 [![The pictures of the maintainer and the contributors](https://hygienelabs.github.io/hygieneMojo/images/contributors.svg)](https://hygienelabs.github.io/hygieneMojo/contributors/)
 
