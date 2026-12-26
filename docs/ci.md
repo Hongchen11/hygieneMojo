@@ -69,6 +69,18 @@ The output `sarif-file` has the path of the report, for a later step.
 
 It needs Java 17 or newer and Maven, which GitHub's own runners have. Settings from the `<configuration>` of the plugin in your `pom.xml` are used too. Maven runs code from the project, so don't use the action with `pull_request_target`.
 
+## Badge for your README
+
+![checked with HygieneMojo](images/badge.svg)
+
+If your project uses HygieneMojo, copy this line into its README:
+
+```markdown
+[![checked with HygieneMojo](https://hygienelabs.github.io/hygieneMojo/images/badge.svg)](https://hygienelabs.github.io/hygieneMojo/)
+```
+
+The badge says that the project uses the plugin. It doesn't change with the result of the last build.
+
 ## Pull request checks
 
 Two checks compare your branch with `baselineBranch`. Both are off by default.

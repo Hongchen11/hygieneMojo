@@ -143,6 +143,16 @@ From 0.9.0 on, the checks also run without a change in the pom, and the findings
 
 [docs/ci.md](docs/ci.md#github-action) has the whole workflow and all inputs.
 
+## Badge
+
+![checked with HygieneMojo](docs/images/badge.svg)
+
+If your project uses HygieneMojo, you can show it in your README:
+
+```markdown
+[![checked with HygieneMojo](https://hygienelabs.github.io/hygieneMojo/images/badge.svg)](https://hygienelabs.github.io/hygieneMojo/)
+```
+
 ## Documentation
 
 The [website](https://hygienelabs.github.io/hygieneMojo/) has all pages, with a search and a menu for the rules. The same pages are here in the repository:
