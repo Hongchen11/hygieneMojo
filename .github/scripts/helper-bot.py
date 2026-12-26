@@ -133,9 +133,11 @@ def message(pr, now, repo):
                      " in the description. It makes the review faster.")
     text += "\n\n" + {
         "conflict": lambda: conflict(pr, repo),
-        "start": lambda: "**Our turn:** the checks haven't started yet. For new contributors a maintainer has to start them,"
-                         " so this can take a while. There is nothing to do for you.",
+        "start": lambda: "**Our turn:** the checks wait for a maintainer, who has to start them. GitHub asks for that when an"
+                         " account is new. This can take a while, and there is nothing to do for you.",
         "running": lambda: "The checks are running, this takes a few minutes.",
+        "merging": lambda: "This is approved, thank you! GitHub merges it by itself as soon as all checks have passed. There is"
+                           " nothing to do for you. If you push again, it needs a new approval.",
         "restarted": lambda: "**Our turn:** Maven Central refused a download, so some checks failed. That has nothing to do"
                              " with your change. I have started them again, there is nothing to do for you.",
         "refused": lambda: "**Our turn:** Maven Central refused downloads several times in a row, so some checks failed. That has"
