@@ -40,8 +40,10 @@ final class SecretPatterns {
     private static final Set<String> MAKE_EXTENSIONS = Set.of(".mk");
     // set /p NAME=text asks for the value, the text is the question
     private static final Pattern BATCH_PROMPT = Pattern.compile("(?i)@?set\\s+/p\\s");
+    // %NAME% and !NAME! read a variable in a batch file, %NAME:~0,8% a part of it
+    private static final Pattern BATCH_REFERENCE = Pattern.compile("%[A-Za-z_][^%\\s]*%|![A-Za-z_]\\w*!");
     // reset-password: docker-compose-up is a target with what it needs, NAME := x is an assignment
-    private static final Pattern MAKE_RULE = Pattern.compile("[^:=\\s#][^:=#]*:(?![:=])[^=]*");
+    private static final Pattern MAKE_RULE = Pattern.compile("[^:=\\s#][^:=#]*:(?![:=])[^=#]*(#.*)?");
     // keys that hold a credential, and how long a value must be to count as one
     // only a password is looked for as the argument of a call, secret("name") is mostly a name
     private static final String PASSWORD_KEYS = "password|passwd|pwd";
@@ -174,12 +176,12 @@ final class SecretPatterns {
         String fileName = ValidatorFileUtils.fileName(path);
         if (isComment(fileName, line.trim()) || ANT_REPLACE.matcher(line).find()) return null;
         if (isMakefile(fileName) && MAKE_RULE.matcher(line).matches()) return null;
-        if (ValidatorFileUtils.hasExtension(fileName, BATCH_EXTENSIONS) && BATCH_PROMPT.matcher(line.trim()).lookingAt()) {
-            return null;
-        }
+        boolean batch = ValidatorFileUtils.hasExtension(fileName, BATCH_EXTENSIONS);
+        if (batch && BATCH_PROMPT.matcher(line.trim()).lookingAt()) return null;
 
         String match = matchToken(line);
         if (match != null || ValidatorFileUtils.isBundledScript(fileName, line)) return match;
+        if (batch) line = BATCH_REFERENCE.matcher(line).replaceAll("\\${VARIABLE}");
 
         boolean code = isCode(fileName);
         // code that parses or writes keys mentions the header too, a real key has its body next to it
