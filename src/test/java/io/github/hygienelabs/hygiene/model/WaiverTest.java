@@ -97,6 +97,52 @@ class WaiverTest {
         assertThat(new Waiver("HM-VLN-001", "pom.xml", null, "r", DAY).covers(finding, null)).isFalse();
     }
 
+    private static final Finding PRINTED = Finding.of(Severity.ERROR, "V", "prints to the console",
+            "HM-SRC-002", FindingLocation.file("src/legacy/old/Printer.java"));
+
+    @Test
+    void patternCoversFilesInSubfoldersToo() {
+        Waiver waiver = new Waiver("HM-SRC-002", "src/legacy/**", null, "r", DAY);
+
+        assertThat(waiver.covers(PRINTED, "src/legacy/Printer.java")).isTrue();
+        assertThat(waiver.covers(PRINTED, "src/legacy/old/Printer.java")).isTrue();
+        assertThat(waiver.covers(PRINTED, "src/Printer.java")).isFalse();
+    }
+
+    @Test
+    void oneStarStaysInTheFolder() {
+        Waiver waiver = new Waiver("HM-SRC-002", "src/legacy/*", null, "r", DAY);
+
+        assertThat(waiver.covers(PRINTED, "src/legacy/Printer.java")).isTrue();
+        assertThat(waiver.covers(PRINTED, "src/legacy/old/Printer.java")).isFalse();
+    }
+
+    @Test
+    void aPathWithoutAStarIsStillTheExactPath() {
+        Waiver waiver = new Waiver("HM-SRC-002", "src/legacy/old/Printer.java", null, "r", DAY);
+
+        assertThat(waiver.covers(PRINTED, "src/legacy/old/Printer.java")).isTrue();
+        assertThat(waiver.covers(PRINTED, "src/legacy/Printer.java")).isFalse();
+    }
+
+    @Test
+    void aPatternIsWrittenWithForwardSlashesOnEverySystem() throws Exception {
+        Waiver waiver = read("""
+                {"waivers": [{"ruleId": "HM-SRC-002", "file": "src\\\\legacy\\\\**", "reason": "r", "expires": "2027-03-31"}]}
+                """).get(0);
+
+        assertThat(waiver.covers(PRINTED, "src/legacy/old/Printer.java")).isTrue();
+    }
+
+    @Test
+    void aPatternThatCoversEveryFileIsRejected() throws Exception {
+        assertThatThrownBy(() -> read("""
+                {"waivers": [{"ruleId": "HM-SRC-002", "file": "**", "reason": "r", "expires": "2027-03-31"}]}
+                """))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("disabledRules");
+    }
+
     @Test
     void lastDayStillCounts() {
         Waiver waiver = new Waiver("X", null, null, "r", DAY);
