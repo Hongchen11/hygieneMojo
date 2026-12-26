@@ -33,6 +33,17 @@ final class SecretPatterns {
     private static final Pattern PEM_BODY = Pattern.compile("[A-Za-z0-9+/=]{40,}");
 
     private static final String TOKEN_ASSIGNMENT = "token assignment";
+    private static final Set<String> SQL_EXTENSIONS = Set.of(".sql");
+    private static final Set<String> BATCH_EXTENSIONS = Set.of(".bat", ".cmd");
+    // REM and :: start a comment in a batch file, @REM too
+    private static final Pattern BATCH_COMMENT = Pattern.compile("(?i)(@?rem(\\s|$)|::)");
+    private static final Set<String> MAKE_EXTENSIONS = Set.of(".mk");
+    // set /p NAME=text asks for the value, the text is the question
+    private static final Pattern BATCH_PROMPT = Pattern.compile("(?i)@?set\\s+/p\\s");
+    // %NAME% and !NAME! read a variable in a batch file, %NAME:~0,8% a part of it
+    private static final Pattern BATCH_REFERENCE = Pattern.compile("%[A-Za-z_][^%\\s]*%|![A-Za-z_]\\w*!");
+    // reset-password: docker-compose-up is a target with what it needs, NAME := x is an assignment
+    private static final Pattern MAKE_RULE = Pattern.compile("[^:=\\s#][^:=#]*:(?![:=])[^=#]*(#.*)?");
     // keys that hold a credential, and how long a value must be to count as one
     // only a password is looked for as the argument of a call, secret("name") is mostly a name
     private static final String PASSWORD_KEYS = "password|passwd|pwd";
@@ -64,6 +75,8 @@ final class SecretPatterns {
     private static final Set<String> CODE_EXTENSIONS = Set.of(
             ".java", ".gradle", ".groovy", ".kt", ".kts", ".scala", ".py", ".js", ".ts", ".go",
             ".tsx", ".jsx", ".mjs", ".cjs", ".vue",
+            // in sql a value is a string literal, u.password = l.password_hash compares two columns
+            ".sql",
             // in powershell a word without quotes is a command, $p = Read-Host is not a password
             ".ps1",
             // not code, but a value without quotes is a reference there and not a secret
@@ -116,7 +129,7 @@ final class SecretPatterns {
         Credential(String label, String keys, int minLength) {
             this(label,
                     // password=x, password: "x"
-                    Pattern.compile("(?i)(" + keys + ")\\s*[:=]\\s*['\"]?((?![<`$])[^\\s'\"{}]{" + minLength + ",})"),
+                    Pattern.compile("(?i)(" + keys + ")\\s*(?:[:?]=|[:=])\\s*['\"]?((?![<`$])[^\\s'\"{}]{" + minLength + ",})"),
                     // in json "password": "x", the whole value. only before a colon, [ "$TOKEN" = "x" ] is a comparison
                     Pattern.compile("(?i)(" + keys + ")['\"]\\s*:\\s*(['\"])([^'\"]*)\\2"),
                     Pattern.compile("(?![<`$])[^\\s'\"{}]{" + minLength + ",}"),
@@ -142,9 +155,18 @@ final class SecretPatterns {
         return fileName.equals("Jenkinsfile") || ValidatorFileUtils.hasExtension(fileName, CODE_EXTENSIONS);
     }
 
+    static boolean isMakefile(String fileName) {
+        return fileName.equals("Makefile") || fileName.equals("makefile") || fileName.equals("GNUmakefile")
+                || ValidatorFileUtils.hasExtension(fileName, MAKE_EXTENSIONS);
+    }
+
     static boolean isComment(String fileName, String trimmed) {
         // //registry.npmjs.org/:_authToken=x is a setting
         if (trimmed.startsWith("//")) return !fileName.equals(".npmrc");
+        if (trimmed.startsWith("--")) return ValidatorFileUtils.hasExtension(fileName, SQL_EXTENSIONS);
+        if (ValidatorFileUtils.hasExtension(fileName, BATCH_EXTENSIONS) && BATCH_COMMENT.matcher(trimmed).lookingAt()) {
+            return true;
+        }
         return trimmed.startsWith("#") || trimmed.startsWith("*") || trimmed.startsWith("<!--");
     }
 
@@ -153,9 +175,13 @@ final class SecretPatterns {
     static String match(String path, String line, String nextLine, boolean inTextBlock) {
         String fileName = ValidatorFileUtils.fileName(path);
         if (isComment(fileName, line.trim()) || ANT_REPLACE.matcher(line).find()) return null;
+        if (isMakefile(fileName) && MAKE_RULE.matcher(line).matches()) return null;
+        boolean batch = ValidatorFileUtils.hasExtension(fileName, BATCH_EXTENSIONS);
+        if (batch && BATCH_PROMPT.matcher(line.trim()).lookingAt()) return null;
 
         String match = matchToken(line);
         if (match != null || ValidatorFileUtils.isBundledScript(fileName, line)) return match;
+        if (batch) line = BATCH_REFERENCE.matcher(line).replaceAll("\\${VARIABLE}");
 
         boolean code = isCode(fileName);
         // code that parses or writes keys mentions the header too, a real key has its body next to it
