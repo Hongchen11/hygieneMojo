@@ -24,6 +24,8 @@ public final class HardcodedSecretValidator implements HygieneValidator {
     // uses: action@<commit> and FROM image@sha256:<digest>, pinning is good practice
     private static final Pattern PIN = Pattern.compile("@(sha256:)?[0-9a-f]{40,64}\\b");
     private static final Pattern CHECKSUM_KEY = Pattern.compile("(?i)^[^=:]*(sha-?(1|256|384|512)|checksum)[^=:]*[=:]");
+    // strip scheme/host/path of urls before entropy scanning, keeping query and fragment for tokens
+    private static final Pattern URL_PREFIX = Pattern.compile("https?://[^\\s\"'<>?#]+");
 
     private static final Set<String> DEFAULT_SCANNED_EXTENSIONS = Set.of(
             ".java", ".kt", ".kts", ".xml", ".yml", ".yaml", ".properties",
@@ -99,7 +101,7 @@ public final class HardcodedSecretValidator implements HygieneValidator {
                         FindingLocation.at(path, i + 1)
                 ));
             } else if (entropy && canHoldRandomSecret(name, line.trim())) {
-                checkEntropy(file, path, i + 1, line.trim(), cfg.getEntropyThreshold(), findings);
+                checkEntropy(file, path, name, i + 1, line.trim(), cfg.getEntropyThreshold(), findings);
             }
         }
     }
@@ -183,10 +185,12 @@ public final class HardcodedSecretValidator implements HygieneValidator {
                 && !CHECKSUM_KEY.matcher(line).find();
     }
 
-    private void checkEntropy(File file, String relative, int lineNo, String line,
+    private void checkEntropy(File file, String relative, String fileName, int lineNo, String line,
                               double threshold, List<Finding> findings) {
         String value = assignedValue(line);
         if (value == null) return;
+        if (SecretPatterns.isCode(fileName)) value = stripTrailingComment(fileName, value);
+        value = URL_PREFIX.matcher(value).replaceAll(" ");
 
         List<String> candidates = new ArrayList<>(EntropyUtils.findHighEntropyBase64(value, threshold));
         candidates.addAll(EntropyUtils.findHighEntropyHex(value, threshold));
@@ -202,6 +206,22 @@ public final class HardcodedSecretValidator implements HygieneValidator {
                 ENTROPY_RULE_ID,
                 FindingLocation.at(relative, lineNo)
         ));
+    }
+
+    private static String stripTrailingComment(String fileName, String value) {
+        boolean hashComments = ValidatorFileUtils.hasExtension(fileName, HASH_COMMENT_EXTENSIONS);
+        int i = 0;
+        while (i < value.length()) {
+            char c = value.charAt(i);
+            if (c == '"' || c == '\'') {
+                i = endOfString(value, i);
+            } else if (hashComments ? c == '#' : value.startsWith("//", i)) {
+                return value.substring(0, i);
+            } else {
+                i++;
+            }
+        }
+        return value;
     }
 
     // only the right-hand side of key=value / key: value, so the key name doesn't skew entropy
