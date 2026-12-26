@@ -23,6 +23,21 @@ An MCP configuration such as `.mcp.json` starts a server from a package registry
 }
 ```
 
+### With a Docker image
+
+`.mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "docs": {
+      "command": "docker",
+      "args": ["run", "-i", "--rm", "example/docs-mcp"]
+    }
+  }
+}
+```
+
 ## Not reported
 
 `.mcp.json`:
@@ -33,6 +48,21 @@ An MCP configuration such as `.mcp.json` starts a server from a package registry
     "docs": {
       "command": "npx",
       "args": ["-y", "@example/docs-mcp@1.2.3"]
+    }
+  }
+}
+```
+
+### With a Docker image
+
+`.mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "docs": {
+      "command": "docker",
+      "args": ["run", "-i", "--rm", "example/docs-mcp:1.2.3"]
     }
   }
 }
