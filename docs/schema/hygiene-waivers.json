@@ -33,7 +33,7 @@
             "pattern": "^\\s*\\d{4}-\\d{2}-\\d{2}\\s*$"
           },
           "file": {
-            "description": "Only findings in this file. Path from the directory Maven is started from",
+            "description": "Only findings in this file, or in the files a pattern matches. Path from the directory Maven is started from",
             "type": "string",
             "pattern": "\\S"
           },
