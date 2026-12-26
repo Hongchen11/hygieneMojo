@@ -1,4 +1,4 @@
-package io.github.hygienelabs.hygiene.report;
+package io.github.hygienelabs.hygiene.json;
 
 public final class Json {
 

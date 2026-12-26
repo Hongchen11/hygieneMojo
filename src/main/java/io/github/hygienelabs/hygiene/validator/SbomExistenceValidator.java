@@ -3,7 +3,7 @@ package io.github.hygienelabs.hygiene.validator;
 import io.github.hygienelabs.hygiene.model.Finding;
 import io.github.hygienelabs.hygiene.model.Severity;
 import io.github.hygienelabs.hygiene.model.ValidationContext;
-import io.github.hygienelabs.hygiene.report.JsonReader;
+import io.github.hygienelabs.hygiene.json.JsonReader;
 
 import java.io.File;
 import java.io.IOException;

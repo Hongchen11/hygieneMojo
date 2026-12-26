@@ -1,4 +1,4 @@
-package io.github.hygienelabs.hygiene.report;
+package io.github.hygienelabs.hygiene.json;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;

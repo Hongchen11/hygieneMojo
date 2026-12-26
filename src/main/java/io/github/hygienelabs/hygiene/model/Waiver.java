@@ -1,6 +1,6 @@
 package io.github.hygienelabs.hygiene.model;
 
-import io.github.hygienelabs.hygiene.report.JsonReader;
+import io.github.hygienelabs.hygiene.json.JsonReader;
 
 import java.io.File;
 import java.io.IOException;

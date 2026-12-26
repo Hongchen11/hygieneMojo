@@ -2,8 +2,8 @@ package io.github.hygienelabs.hygiene.validator;
 
 import com.code_intelligence.jazzer.api.FuzzedDataProvider;
 import com.code_intelligence.jazzer.junit.FuzzTest;
-import io.github.hygienelabs.hygiene.report.Json;
-import io.github.hygienelabs.hygiene.report.JsonReader;
+import io.github.hygienelabs.hygiene.json.Json;
+import io.github.hygienelabs.hygiene.json.JsonReader;
 
 import java.time.Duration;
 import java.util.List;
