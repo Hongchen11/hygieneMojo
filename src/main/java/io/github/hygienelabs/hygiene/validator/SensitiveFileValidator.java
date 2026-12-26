@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 public final class SensitiveFileValidator implements HygieneValidator {
 
@@ -45,6 +46,10 @@ public final class SensitiveFileValidator implements HygieneValidator {
      * reported only when it holds something else as well, or when it cannot be read as text.
      */
     private static final Set<String> CERTIFICATE_EXTENSIONS = Set.of(".pem", ".cer", ".der");
+
+    /** A public certificate: base64 text between the markers, and nothing else. */
+    private static final Pattern PUBLIC_CERTIFICATE = Pattern.compile(
+            "-----BEGIN CERTIFICATE-----[A-Za-z0-9+/\\s]+={0,2}\\s*-----END CERTIFICATE-----");
 
     // these are committed on purpose: templates, shared defaults, and .env.vault is encrypted
     private static final Set<String> COMMITTED_ENV_EXTENSIONS = Set.of(
@@ -107,11 +112,27 @@ public final class SensitiveFileValidator implements HygieneValidator {
                 // tls tests need certificates and keys, they protect nothing
                 if (ValidatorFileUtils.isTestSourceDirectory(projectRoot, entry)) continue;
                 scanDirectory(projectRoot, entry, filenames, extensions, userExtensions, candidates, context);
-            } else if (isSensitive(entry.getName(), filenames, extensions)
-                    && !isPublicCertificateOnly(entry, userExtensions)) {
+            } else if (isReportable(entry, filenames, extensions, userExtensions)) {
                 candidates.add(ValidatorFileUtils.relativePath(projectRoot, entry));
             }
         }
+    }
+
+    /**
+     * @return true when the file has to be reported. A name the user listed in
+     * {@code additionalSensitiveFilenames} is always reported, whatever the file holds. Any other file with a
+     * certificate extension is skipped when it holds only public certificates.
+     */
+    private static boolean isReportable(File entry,
+                                        Set<String> filenames, Set<String> extensions,
+                                        List<String> userExtensions) {
+        if (!isSensitive(entry.getName(), filenames, extensions)) {
+            return false;
+        }
+        if (filenames.contains(entry.getName().toLowerCase(Locale.ROOT))) {
+            return true;
+        }
+        return !isPublicCertificateOnly(entry, userExtensions);
     }
 
     private static boolean isSensitive(String fileName,
@@ -128,8 +149,8 @@ public final class SensitiveFileValidator implements HygieneValidator {
     /**
      * @return true when the file is a built-in certificate extension that holds one or more public certificates and
      * nothing else, so there is nothing secret in it. An extension the user added to
-     * {@code additionalSensitiveExtensions} is always reported by name, and so is a file that cannot be read as text
-     * or that also holds a private key.
+     * {@code additionalSensitiveExtensions} is always reported by name, and so is a file that cannot be read as text,
+     * that also holds a private key, or that holds anything besides base64 between the certificate markers.
      */
     private static boolean isPublicCertificateOnly(File file, List<String> userExtensions) {
         String name = file.getName().toLowerCase(Locale.ROOT);
@@ -143,7 +164,8 @@ public final class SensitiveFileValidator implements HygieneValidator {
         if (text == null || text.contains("PRIVATE KEY")) {
             return false;
         }
-        return text.contains("-----BEGIN CERTIFICATE-----") && withoutCertificates(text).isBlank();
+        String withoutCertificates = withoutCertificates(text);
+        return !withoutCertificates.equals(text) && withoutCertificates.isBlank();
     }
 
     private static String readText(File file) {
@@ -161,7 +183,7 @@ public final class SensitiveFileValidator implements HygieneValidator {
     }
 
     private static String withoutCertificates(String text) {
-        return text.replaceAll("(?s)-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----", "");
+        return PUBLIC_CERTIFICATE.matcher(text).replaceAll("");
     }
 
     private static List<String> lower(List<String> names) {
