@@ -22,6 +22,20 @@ Maven picks the newest version that fits, at the moment of the build. A new rele
 </dependencies>
 ```
 
+### With `LATEST`
+
+`pom.xml`:
+
+```xml
+<dependencies>
+    <dependency>
+        <groupId>com.example</groupId>
+        <artifactId>client</artifactId>
+        <version>LATEST</version>
+    </dependency>
+</dependencies>
+```
+
 ## Not reported
 
 `pom.xml`:
@@ -31,6 +45,20 @@ Maven picks the newest version that fits, at the moment of the build. A new rele
     <dependency>
         <groupId>com.example</groupId>
         <artifactId>parser</artifactId>
+        <version>1.2.0</version>
+    </dependency>
+</dependencies>
+```
+
+### With `LATEST`
+
+`pom.xml`:
+
+```xml
+<dependencies>
+    <dependency>
+        <groupId>com.example</groupId>
+        <artifactId>client</artifactId>
         <version>1.2.0</version>
     </dependency>
 </dependencies>
