@@ -137,6 +137,9 @@ Reports are written before the policy is enforced, so a failed build still leave
 ```text
 io.github.hygienelabs.hygiene
 ├── HygieneMojo                     the `check` goal, orchestration and build policy
+├── json
+│   ├── Json                        string escaping shared by everything that writes JSON
+│   └── JsonReader                  minimal parser for OSV responses and SBOM files
 ├── model
 │   ├── Finding                     severity, validator, message, ruleId, location
 │   ├── FindingLocation             file path (module-relative) + optional line range
@@ -150,9 +153,7 @@ io.github.hygienelabs.hygiene
 │   ├── HygieneReport               findings + summary counts
 │   ├── HygieneReportWriter         target/hygiene-report.json
 │   ├── SarifReportWriter           target/hygiene-report.sarif
-│   ├── ReactorFindings             findings of all modules, for the SARIF file of the root
-│   ├── Json                        string escaping shared by everything that writes JSON
-│   └── JsonReader                  minimal parser for OSV responses and SBOM files
+│   └── ReactorFindings             findings of all modules, for the SARIF file of the root
 ├── spi
 │   ├── HygieneRule                 the contract for custom rules
 │   ├── AbstractHygieneRule         base class, runs per module by default
@@ -632,6 +633,7 @@ hygieneMojo
 ├── website
 ├── src
 │   ├── main/java/io/github/hygienelabs/hygiene
+│   │   ├── json
 │   │   ├── model
 │   │   ├── report
 │   │   ├── spi
