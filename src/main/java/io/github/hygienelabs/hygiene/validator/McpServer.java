@@ -11,9 +11,9 @@ import java.util.regex.Pattern;
 final class McpServer {
 
     private static final Pattern NPM_VERSION = Pattern.compile(".+@\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?");
-    private static final Pattern PYTHON_VERSION = Pattern.compile(".+(?:==|@)\\d+(?:\\.\\d+)*(?:\\.?(?:a|b|c|rc|alpha|beta|pre|preview|dev|post)\\d*)?(?:\\+[0-9A-Za-z.-]+)?");
+    private static final Pattern PYTHON_VERSION = Pattern.compile(".+(?:==|@)\\d[^*,]*");
     private static final Pattern GIT_COMMIT = Pattern.compile(".*[#@][0-9a-f]{40}");
-    private static final Pattern IMAGE_VERSION = Pattern.compile(".*(?:@sha256:[0-9a-f]{64}|:v?\\d+(?:\\.\\d+)+(?:[-+][0-9A-Za-z.-]+)?)");
+    private static final Pattern IMAGE_VERSION = Pattern.compile(".*(?:@sha256:[0-9a-f]{64}|:(?!latest)(?=[^:/]*\\d)[^:/]+)");
 
     // https:acme.com and https:/acme.com work in npm and uv as well
     private static final Pattern ADDRESS = Pattern.compile(
