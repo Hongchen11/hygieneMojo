@@ -88,6 +88,8 @@ class HardcodedSecretValidatorTest {
         write(root, "src/main/resources/application.yml", "ssh:\n  passphrase: ${SSH_PASSPHRASE}\n");
         write(root, "src/main/java/Keys.java",
                 "class Keys {\n    static final String PASSPHRASE = \"ssh.passphrase\";\n}\n");
+        write(root, ".github/workflows/release.yml",
+                "with:\n  server-password: MAVEN_PASSWORD\n  gpg-passphrase: MAVEN_GPG_PASSPHRASE\n");
 
         assertThat(validator.validate(context(root))).isEmpty();
     }

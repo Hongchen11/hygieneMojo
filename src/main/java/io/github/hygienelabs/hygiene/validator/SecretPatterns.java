@@ -183,7 +183,9 @@ final class SecretPatterns {
         for (Credential c : CREDENTIALS) {
             Matcher matcher = c.assignment().matcher(line);
             while (matcher.find()) {
+                // the action setup-java wants the name of a variable, gpg-passphrase: MAVEN_GPG_PASSPHRASE
                 if (!isPlaceholder(matcher.group(2)) && !isContinued(line, matcher.end(2))
+                        && !CONSTANT_NAME.matcher(matcher.group(2)).matches()
                         && !madeAtRunTime(templates, c, matcher.group(2))) return c.label();
             }
             Matcher quoted = c.quotedKey().matcher(line);
