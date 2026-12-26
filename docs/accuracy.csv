@@ -17,7 +17,7 @@ gson,HM-GOV-003,INFO,.gitignore,,harmless,the project has no Spring configuratio
 gson,HM-SRC-002,WARNING,extras/src/main/java/com/google/gson/extras/examples/rawcollections/RawCollectionsExample.java,49,harmless,example program
 gson,HM-SRC-002,WARNING,extras/src/main/java/com/google/gson/extras/examples/rawcollections/RawCollectionsExample.java,54,harmless,example program
 gson,HM-SRC-003,INFO,,,right,18 lines
-guava,HM-BLD-001,INFO,pom.xml,,wrong,"the version is set in the compiler plugin, see issue 65"
+guava,HM-BLD-001,INFO,pom.xml,,wrong,"the version is set in pluginManagement, see issue 274"
 guava,HM-GOV-003,WARNING,.gitignore,,harmless,"*.class is missing, but the build only writes them to target, which is ignored"
 guava,HM-GOV-003,WARNING,.gitignore,,right,.env files would be committed
 guava,HM-GOV-003,INFO,.gitignore,,right,keys would be committed
@@ -70,7 +70,7 @@ guava,HM-SRC-002,WARNING,guava-tests/test/com/google/common/util/concurrent/JSR1
 guava,HM-SRC-002,WARNING,guava/src/com/google/common/util/concurrent/UncaughtExceptionHandlers.java,83,harmless,"on purpose, because logging has just failed"
 guava,HM-SRC-002,WARNING,guava/src/com/google/common/util/concurrent/UncaughtExceptionHandlers.java,84,harmless,"on purpose, because logging has just failed"
 guava,HM-SRC-003,WARNING,,,right,1670 lines
-jsoup,HM-BLD-001,INFO,pom.xml,,wrong,"the version is set in the compiler plugin, see issue 65"
+jsoup,HM-BLD-001,INFO,pom.xml,,wrong,"the version is set in a compiler plugin execution, see issue 274"
 jsoup,HM-GOV-003,WARNING,.gitignore,,harmless,"*.class is missing, but the build only writes them to target, which is ignored"
 jsoup,HM-GOV-003,WARNING,.gitignore,,harmless,"*.iml is missing, but the one file of this project is ignored by its name"
 jsoup,HM-GOV-003,WARNING,.gitignore,,right,.env files would be committed

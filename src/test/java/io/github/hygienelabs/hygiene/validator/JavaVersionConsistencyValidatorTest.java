@@ -4,10 +4,13 @@ import io.github.hygienelabs.hygiene.model.Finding;
 import io.github.hygienelabs.hygiene.model.Severity;
 import org.apache.maven.model.Plugin;
 import org.apache.maven.model.PluginExecution;
+import org.apache.maven.model.PluginManagement;
 import org.apache.maven.project.MavenProject;
 import org.codehaus.plexus.util.xml.Xpp3Dom;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.nio.file.Path;
 import java.util.List;
@@ -32,6 +35,19 @@ class JavaVersionConsistencyValidatorTest {
         if (plugin != null) {
             project.getBuild().addPlugin(plugin);
         }
+        return run(project, keyValues);
+    }
+
+    private List<Finding> runWithManagedPlugin(Plugin plugin, String... keyValues) {
+        MavenProject project = project(root);
+        project.setPackaging("pom");
+        PluginManagement management = new PluginManagement();
+        management.addPlugin(plugin);
+        project.getBuild().setPluginManagement(management);
+        return run(project, keyValues);
+    }
+
+    private List<Finding> run(MavenProject project, String... keyValues) {
         for (int i = 0; i < keyValues.length; i += 2) {
             project.getProperties().setProperty(keyValues[i], keyValues[i + 1]);
         }
@@ -117,8 +133,73 @@ class JavaVersionConsistencyValidatorTest {
                 .isEmpty();
 
         plugin.setConfiguration(null);
+        assertThat(runWithPlugin(plugin)).isEmpty();
+    }
+
+    private static Plugin compilerExecution(String... keyValues) {
+        Plugin plugin = compilerPlugin();
+        PluginExecution execution = new PluginExecution();
+        execution.setId("default-compile");
+        execution.setConfiguration(configuration(keyValues));
+        plugin.addExecution(execution);
+        return plugin;
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"release", "source", "target"})
+    void executionVersionAlonePasses(String parameter) {
+        assertThat(runWithPlugin(compilerExecution(parameter, "17"))).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"release", "source", "target"})
+    void managedCompilerVersionAlonePasses(String parameter) {
+        assertThat(runWithManagedPlugin(compilerPlugin(parameter, "17"))).isEmpty();
+    }
+
+    @Test
+    void managedExecutionVersionAlonePasses() {
+        assertThat(runWithManagedPlugin(compilerExecution("release", "17"))).isEmpty();
+    }
+
+    @Test
+    void blankOrUnrelatedExecutionSettingsStillGiveInfo() {
+        Plugin plugin = compilerExecution("release", " ", "encoding", "UTF-8", "source", "");
+        plugin.addExecution(new PluginExecution());
         assertThat(runWithPlugin(plugin)).singleElement().satisfies(f ->
                 assertThat(f.severity()).isEqualTo(Severity.INFO));
+        assertThat(runWithManagedPlugin(plugin)).singleElement().satisfies(f ->
+                assertThat(f.severity()).isEqualTo(Severity.INFO));
+    }
+
+    @Test
+    void blankOrUnrelatedManagedSettingsStillGiveInfo() {
+        assertThat(runWithManagedPlugin(compilerPlugin("target", " ", "encoding", "UTF-8")))
+                .singleElement().satisfies(f -> assertThat(f.severity()).isEqualTo(Severity.INFO));
+    }
+
+    @Test
+    void ignoresExecutionsAndManagedVersionsOfOtherPlugins() {
+        Plugin other = compilerExecution("release", "17");
+        other.setGroupId("com.example");
+        assertThat(runWithPlugin(other)).singleElement().satisfies(f ->
+                assertThat(f.severity()).isEqualTo(Severity.INFO));
+        assertThat(runWithManagedPlugin(other)).singleElement().satisfies(f ->
+                assertThat(f.severity()).isEqualTo(Severity.INFO));
+    }
+
+    @Test
+    void executionAndManagedVersionsDoNotCreateOrHideWarnings() {
+        Plugin execution = compilerExecution("release", "21");
+        Plugin managed = compilerPlugin("release", "21");
+        assertThat(runWithPlugin(execution, "maven.compiler.source", "17", "maven.compiler.target", "17"))
+                .isEmpty();
+        assertThat(runWithManagedPlugin(managed, "maven.compiler.source", "17", "maven.compiler.target", "17"))
+                .isEmpty();
+        assertThat(runWithPlugin(execution, "maven.compiler.source", "17", "maven.compiler.target", "21"))
+                .singleElement().satisfies(f -> assertThat(f.severity()).isEqualTo(Severity.WARNING));
+        assertThat(runWithManagedPlugin(managed, "maven.compiler.source", "17", "maven.compiler.target", "21"))
+                .singleElement().satisfies(f -> assertThat(f.severity()).isEqualTo(Severity.WARNING));
     }
 
     @Test

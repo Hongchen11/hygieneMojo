@@ -35,7 +35,7 @@ Set only `maven.compiler.release`. With Spring Boot's parent, set only `java.ver
 
 ## Good to know
 
-The rule reads `source`, `target` and `release` from the effective `maven-compiler-plugin` configuration. A value there overrides the corresponding property. Execution-specific configuration is ignored, since an execution may intentionally use a different Java version.
+The rule reads `source`, `target` and `release` from the effective `maven-compiler-plugin` configuration. A value there overrides the corresponding property. Versions found only in an execution or in `pluginManagement` also prevent the missing-version INFO. The rule does not compare those declarations independently, since an execution may intentionally use a different Java version.
 
 ## Accept a finding or turn the rule off
 
