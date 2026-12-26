@@ -31,7 +31,8 @@ These files are meant to be shared, so they are committed. Everybody who can rea
 {
   "mcpServers": {
     "docs": {
-      "command": "docs-mcp",
+      "type": "http",
+      "url": "https://docs.example.com/mcp",
       "headers": {
         "Authorization": "Bearer hunter2hunter2"
       }
@@ -63,7 +64,8 @@ These files are meant to be shared, so they are committed. Everybody who can rea
 {
   "mcpServers": {
     "docs": {
-      "command": "docs-mcp",
+      "type": "http",
+      "url": "https://docs.example.com/mcp",
       "headers": {
         "Authorization": "Bearer ${DOCS_TOKEN}"
       }
