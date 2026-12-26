@@ -66,13 +66,9 @@ public final class HardcodedSecretValidator implements HygieneValidator {
 
         String name = ValidatorFileUtils.fileName(path);
         if (name.startsWith(".env.")) return !ValidatorFileUtils.hasExtension(name, ENV_TEMPLATES);
-        return name.equals(".npmrc") || isDockerfile(name) || name.equals("Jenkinsfile")
+        return name.equals(".npmrc") || SecretPatterns.isDockerfile(name) || name.equals("Jenkinsfile")
                 || ValidatorFileUtils.hasExtension(name,
                 HygieneConfiguration.merge(DEFAULT_SCANNED_EXTENSIONS, cfg.getAdditionalScannedExtensions()));
-    }
-
-    private static boolean isDockerfile(String name) {
-        return name.equals("Dockerfile") || name.startsWith("Dockerfile.") || name.endsWith(".Dockerfile");
     }
 
     private void scanFile(ValidationContext context, String path, List<Finding> findings) {

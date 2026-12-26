@@ -282,7 +282,7 @@ final class SecretPatterns {
                 || ("/" + path).contains("/.github/workflows/");
     }
 
-    private static boolean isDockerfile(String fileName) {
+    static boolean isDockerfile(String fileName) {
         return fileName.equals("Dockerfile") || fileName.startsWith("Dockerfile.") || fileName.endsWith(".Dockerfile");
     }
 
