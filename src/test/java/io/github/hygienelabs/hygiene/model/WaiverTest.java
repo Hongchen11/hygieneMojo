@@ -118,6 +118,25 @@ class WaiverTest {
     }
 
     @Test
+    void twoStarsInTheMiddleAlsoCoverTheFolderItself() {
+        Waiver waiver = new Waiver("HM-SRC-002", "src/**/*.java", null, "r", DAY);
+
+        assertThat(waiver.covers(PRINTED, "src/A.java")).isTrue();
+        assertThat(waiver.covers(PRINTED, "src/legacy/A.java")).isTrue();
+        assertThat(waiver.covers(PRINTED, "src/legacy/old/A.java")).isTrue();
+        assertThat(waiver.covers(PRINTED, "other/A.java")).isFalse();
+    }
+
+    @Test
+    void twoStarsAtTheStartCoverAFolderAndTheTopLevel() {
+        Waiver waiver = new Waiver("HM-SRC-002", "**/*.sql", null, "r", DAY);
+
+        assertThat(waiver.covers(PRINTED, "top.sql")).isTrue();
+        assertThat(waiver.covers(PRINTED, "db/top.sql")).isTrue();
+        assertThat(waiver.covers(PRINTED, "db/old/top.sql")).isTrue();
+    }
+
+    @Test
     void aPathWithoutAStarIsStillTheExactPath() {
         Waiver waiver = new Waiver("HM-SRC-002", "src/legacy/old/Printer.java", null, "r", DAY);
 
