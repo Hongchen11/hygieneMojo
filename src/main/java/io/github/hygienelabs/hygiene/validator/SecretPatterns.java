@@ -45,8 +45,9 @@ final class SecretPatterns {
     // reset-password: docker-compose-up is a target with what it needs, NAME := x is an assignment
     private static final Pattern MAKE_RULE = Pattern.compile("[^:=\\s#][^:=#]*:(?![:=])[^=#]*(#.*)?");
     // keys that hold a credential, and how long a value must be to count as one
-    // only a password is looked for as the argument of a call, secret("name") is mostly a name
-    private static final String PASSWORD_KEYS = "password|passwd|pwd";
+    // only a password is looked for as the argument of a call, secret("name") is mostly a name.
+    // a passphrase opens a key: passphrase: x, keyPassphrase = "x", setPassphrase("x")
+    private static final String PASSWORD_KEYS = "password|passwd|pwd|passphrase";
     // pass alone often means "passed" (result.pass=passed), so it counts only after a word that names
     // what the password is for: db.pass, DB_PASS, dbPass, smtp-pass. bypass and pass-through stay quiet
     private static final String PREFIXED_PASS = "(?:db|database|datasource|jdbc|mysql|postgres|pg|mongo|redis"
@@ -105,7 +106,7 @@ final class SecretPatterns {
     private static final Pattern WORD_BOUNDARY = Pattern.compile("[._-]+|(?<=[a-z0-9])(?=[A-Z])");
     private static final Pattern WORD = Pattern.compile("[A-Za-z]+[0-9]?");
     private static final Set<String> CREDENTIAL_WORDS = Set.of(
-            "password", "passwd", "pwd", "pass", "secret", "token", "key",
+            "password", "passwd", "pwd", "pass", "passphrase", "secret", "token", "key",
             "apikey", "secretkey", "privatekey", "accesstoken", "authtoken"
     );
 
@@ -208,7 +209,9 @@ final class SecretPatterns {
         for (Credential c : CREDENTIALS) {
             Matcher matcher = c.assignment().matcher(line);
             while (matcher.find()) {
+                // the action setup-java wants the name of a variable, gpg-passphrase: MAVEN_GPG_PASSPHRASE
                 if (!isPlaceholder(matcher.group(2)) && !isContinued(line, matcher.end(2))
+                        && !CONSTANT_NAME.matcher(matcher.group(2)).matches()
                         && !madeAtRunTime(templates, c, matcher.group(2))) return c.label();
             }
             Matcher quoted = c.quotedKey().matcher(line);

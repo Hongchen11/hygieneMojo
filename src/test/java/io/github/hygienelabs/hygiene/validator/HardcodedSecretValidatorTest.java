@@ -71,6 +71,30 @@ class HardcodedSecretValidatorTest {
     }
 
     @Test
+    void passphraseIsErrorInEveryFormat() throws Exception {
+        write(root, "src/main/resources/application.yml", "ssh:\n  passphrase: hunter2hunter2\n");
+        write(root, "src/main/java/Keys.java", "class Keys {\n    String keyPassphrase = \"hunter2hunter2\";\n}\n");
+        write(root, "src/main/java/Signer.java",
+                "class Signer {\n    void sign(Gpg gpg) {\n        gpg.setPassphrase(\"hunter2hunter2\");\n    }\n}\n");
+
+        assertThat(validator.validate(context(root))).hasSize(3).allSatisfy(f -> {
+            assertThat(f.ruleId()).isEqualTo("HM-SEC-001");
+            assertThat(f.message()).doesNotContain("hunter2hunter2");
+        });
+    }
+
+    @Test
+    void passphraseReferenceAndNameAreSkipped() throws Exception {
+        write(root, "src/main/resources/application.yml", "ssh:\n  passphrase: ${SSH_PASSPHRASE}\n");
+        write(root, "src/main/java/Keys.java",
+                "class Keys {\n    static final String PASSPHRASE = \"ssh.passphrase\";\n}\n");
+        write(root, ".github/workflows/release.yml",
+                "with:\n  server-password: MAVEN_PASSWORD\n  gpg-passphrase: MAVEN_GPG_PASSPHRASE\n");
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @Test
     void wordsThatContainPassAreSkipped() throws Exception {
         write(root, "src/main/resources/application.properties",
                 "proxy.bypass=internal-hosts-only\ncompass=north-north-east\npass-through=enabled-always\ntests.pass=true\n");
