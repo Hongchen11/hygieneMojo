@@ -72,6 +72,8 @@ final class SecretPatterns {
 
     // ant's replace task calls the text it searches for a token
     private static final Pattern ANT_REPLACE = Pattern.compile("<replace(filter)?\\s+token\\s*=");
+    // the old form ENV NAME value in a dockerfile sets NAME, ENV A=1 B=2 is the new one
+    private static final Pattern OLD_ENV = Pattern.compile("(?i)^(\\s*ENV\\s+[^\\s=]+)\\s+(?=\\S)");
 
     private static final Set<String> CODE_EXTENSIONS = Set.of(
             ".java", ".gradle", ".groovy", ".kt", ".kts", ".scala", ".py", ".js", ".ts", ".go",
@@ -191,6 +193,7 @@ final class SecretPatterns {
             return "private key block (PEM header)";
         }
         boolean templates = readsVariables(path, fileName);
+        if (isDockerfile(fileName)) line = OLD_ENV.matcher(line).replaceFirst("$1=");
         return code ? matchCode(fileName, templates, line, inTextBlock) : matchAssignment(templates, line);
     }
 
@@ -303,10 +306,13 @@ final class SecretPatterns {
     // written down: scripts, dockerfiles, compose files, .env, ci pipelines and string templates
     private static boolean readsVariables(String path, String fileName) {
         return ValidatorFileUtils.hasExtension(fileName, DOLLAR_TEMPLATE_EXTENSIONS)
-                || fileName.equals("Dockerfile") || fileName.startsWith("Dockerfile.") || fileName.endsWith(".Dockerfile")
-                || fileName.equals("Jenkinsfile") || COMPOSE_FILE.matcher(fileName).matches()
+                || isDockerfile(fileName) || fileName.equals("Jenkinsfile") || COMPOSE_FILE.matcher(fileName).matches()
                 || fileName.equals(".env") || fileName.startsWith(".env.") || fileName.equals(".gitlab-ci.yml")
                 || ("/" + path).contains("/.github/workflows/");
+    }
+
+    static boolean isDockerfile(String fileName) {
+        return fileName.equals("Dockerfile") || fileName.startsWith("Dockerfile.") || fileName.endsWith(".Dockerfile");
     }
 
     // ci$GITHUB_RUN_ID is made at run time. hunter2hunter2$X is not, the part before the $ is long enough on its own
