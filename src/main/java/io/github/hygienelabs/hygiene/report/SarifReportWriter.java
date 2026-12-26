@@ -1,5 +1,6 @@
 package io.github.hygienelabs.hygiene.report;
 
+import io.github.hygienelabs.hygiene.json.Json;
 import io.github.hygienelabs.hygiene.model.Finding;
 import io.github.hygienelabs.hygiene.model.FindingLocation;
 import io.github.hygienelabs.hygiene.model.Severity;

@@ -1,4 +1,4 @@
-package io.github.hygienelabs.hygiene.report;
+package io.github.hygienelabs.hygiene.json;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;

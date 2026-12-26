@@ -1,4 +1,4 @@
-package io.github.hygienelabs.hygiene.report;
+package io.github.hygienelabs.hygiene.json;
 
 import com.code_intelligence.jazzer.api.FuzzedDataProvider;
 import com.code_intelligence.jazzer.junit.FuzzTest;
