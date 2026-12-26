@@ -822,7 +822,9 @@ class HardcodedSecretValidatorTest {
             "application.yml | contact: someone@example.com",
             "application.yml | url: mongodb://user:password@localhost",
             "app.py | URL = 'redis://app:%(password)s@cache.internal'",
-            "ci.sh | URL=https://app:$TOKEN_VALUE@github.com/shop"
+            "ci.sh | URL=https://app:$TOKEN_VALUE@github.com/shop",
+            "application.yml | url: https://<user>:<password>@git.internal",
+            ".github/workflows/ci.yml | uses: docker://alpine:3.20.3@sha256:3f9a1c7e5b2d8046af13ce97b5d2086e4a1f3c9b3f9a1c7e5b2d8046af13ce97"
     })
     void referencesAndMessagesInOtherLanguagesPass(String file, String line) throws Exception {
         write(root, file, line + "\n");

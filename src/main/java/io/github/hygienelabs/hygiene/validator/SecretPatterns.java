@@ -101,7 +101,7 @@ final class SecretPatterns {
 
     // scheme://user:password@host, the user can be empty: redis://:password@host. a / ends the host,
     // so http://localhost:8080/@scope/name has no password
-    private static final Pattern URL_PASSWORD = Pattern.compile("://[^\\s/?#:@\"']*+:([^\\s/?#@\"']++)@");
+    private static final Pattern URL_PASSWORD = Pattern.compile("://[^\\s/?#:@\"']*+:([^\\s/?#@\"']++)@(?!sha\\d+:)");
 
     private record Token(String label, List<String> hints, Pattern pattern) {
 
@@ -199,7 +199,7 @@ final class SecretPatterns {
         while (matcher.find()) {
             String value = matcher.group(1);
             // %s and %(name)s are filled in later, "password" and "secret" stand for one
-            if (password.value().matcher(value).matches()
+            if (password.quotedValue().matcher(value).matches()
                     && !value.startsWith("%s") && !value.startsWith("%(")
                     && !isPlaceholder(value)
                     && !looksLikeName(value)
