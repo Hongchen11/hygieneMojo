@@ -24,8 +24,10 @@ public final class HardcodedSecretValidator implements HygieneValidator {
     // uses: action@<commit> and FROM image@sha256:<digest>, pinning is good practice
     private static final Pattern PIN = Pattern.compile("@(sha256:)?[0-9a-f]{40,64}\\b");
     private static final Pattern CHECKSUM_KEY = Pattern.compile("(?i)^[^=:]*(sha-?(1|256|384|512)|checksum)[^=:]*[=:]");
-    // strip scheme/host/path of urls before entropy scanning, keeping query and fragment for tokens
-    private static final Pattern URL_PREFIX = Pattern.compile("https?://[^\\s\"'<>?#]+");
+    // strip host/path of urls before assignedValue so standalone urls and : in https: stay intact;
+    // keep https:, leave user:token@host alone, and stop at query/fragment/delimiters
+    private static final Pattern URL_PREFIX =
+            Pattern.compile("(?<=https?:)//(?![^/\\s\"'<>?#]*@)[^\\s\"'<>?#;,]+");
 
     private static final Set<String> DEFAULT_SCANNED_EXTENSIONS = Set.of(
             ".java", ".kt", ".kts", ".xml", ".yml", ".yaml", ".properties",
@@ -101,7 +103,7 @@ public final class HardcodedSecretValidator implements HygieneValidator {
                         FindingLocation.at(path, i + 1)
                 ));
             } else if (entropy && canHoldRandomSecret(name, line.trim())) {
-                checkEntropy(file, path, name, i + 1, line.trim(), cfg.getEntropyThreshold(), findings);
+                checkEntropy(file, path, name, i + 1, line.trim(), textBlockLine, cfg.getEntropyThreshold(), findings);
             }
         }
     }
@@ -186,11 +188,11 @@ public final class HardcodedSecretValidator implements HygieneValidator {
     }
 
     private void checkEntropy(File file, String relative, String fileName, int lineNo, String line,
-                              double threshold, List<Finding> findings) {
+                              boolean textBlockLine, double threshold, List<Finding> findings) {
+        if (SecretPatterns.isCode(fileName) && !textBlockLine) line = stripTrailingComment(fileName, line);
+        line = URL_PREFIX.matcher(line).replaceAll(" ");
         String value = assignedValue(line);
         if (value == null) return;
-        if (SecretPatterns.isCode(fileName)) value = stripTrailingComment(fileName, value);
-        value = URL_PREFIX.matcher(value).replaceAll(" ");
 
         List<String> candidates = new ArrayList<>(EntropyUtils.findHighEntropyBase64(value, threshold));
         candidates.addAll(EntropyUtils.findHighEntropyHex(value, threshold));

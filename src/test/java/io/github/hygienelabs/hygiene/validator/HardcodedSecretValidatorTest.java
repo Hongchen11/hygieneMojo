@@ -268,6 +268,46 @@ class HardcodedSecretValidatorTest {
     }
 
     @Test
+    void standaloneUrlInXmlIsNotFlaggedByEntropy() throws Exception {
+        write(root, "pom.xml",
+                "<project>\n  <url>\n    https://groups.google.com/g/google-web-toolkit-contributors/c/CqYH59Dt_rQ/m/uVGW1QdUsXUJ\n  </url>\n</project>\n");
+
+        assertThat(validator.validate(context(root))).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "client.get(\"https://api.acme.io/?ref=%s\");",
+            "connect(\"https://api.acme.io\", \"%s\");"
+    })
+    void secretsOnLinesWithUrlsInJavaAreStillFlagged(String template) throws Exception {
+        String line = String.format(template, EntropyUtilsTest.RANDOM_40);
+        write(root, "src/main/java/Client.java", "class Client {\n    void call() {\n        " + line + "\n    }\n}\n");
+
+        assertThat(validator.validate(context(root))).singleElement().satisfies(f -> {
+            assertThat(f.severity()).isEqualTo(Severity.WARNING);
+            assertThat(f.ruleId()).isEqualTo("HM-SEC-002");
+            assertThat(f.message()).doesNotContain(EntropyUtilsTest.RANDOM_40);
+        });
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "repo=https://deploy:%s@git.acme.io/x.git",
+            "signalr=Endpoint=https://acme.service.signalr.net;AccessKey=%s"
+    })
+    void secretsInUrlUserInfoAndConnectionStringsAreStillFlagged(String template) throws Exception {
+        String line = String.format(template, EntropyUtilsTest.RANDOM_40);
+        write(root, "src/main/resources/application.properties", line + "\n");
+
+        assertThat(validator.validate(context(root))).singleElement().satisfies(f -> {
+            assertThat(f.severity()).isEqualTo(Severity.WARNING);
+            assertThat(f.ruleId()).isEqualTo("HM-SEC-002");
+            assertThat(f.message()).doesNotContain(EntropyUtilsTest.RANDOM_40);
+        });
+    }
+
+    @Test
     void regexHitIsNotReportedTwice() throws Exception {
         write(root, "app.properties", "api_key=" + EntropyUtilsTest.RANDOM_40 + "\n");
 
