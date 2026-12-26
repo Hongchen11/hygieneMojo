@@ -43,7 +43,7 @@ A waiver accepts a finding until a date. Put a `hygiene-waivers.json` in the dir
 | `match` | no | only findings whose message contains this text |
 | `owner`, `ticket` | no | for your team, the plugin doesn't use them |
 
-A `file` without `*` or `?` is the exact path. A pattern matches the whole path: `*` stays in one folder, `**` covers the folders below it, and `?` matches a single character that is not a slash. So `src/legacy/**` covers `src/legacy/Printer.java` and `src/legacy/old/Printer.java`, while `src/legacy/*` covers only the first. A pattern that covers every file, such as `**`, is refused; use [`disabledRules`](configuration.md) to turn a rule off for the whole project.
+A `file` without `*` or `?` is the exact path. A pattern matches the whole path: `*` stays in one folder, `**` crosses folders and, as in git, `**/` also matches when there is no folder in between, and `?` matches a single character that is not a slash. So `src/legacy/**` covers `src/legacy/Printer.java` and `src/legacy/old/Printer.java`, while `src/legacy/*` covers only the first. A pattern that covers every file, such as `**`, is refused; use [`disabledRules`](configuration.md) to turn a rule off for the whole project.
 
 After that day the finding is back and says which waiver ended. Waived findings are listed in the log but not in the reports. A mistake in the file stops the build, so a typo can't hide anything.
 
