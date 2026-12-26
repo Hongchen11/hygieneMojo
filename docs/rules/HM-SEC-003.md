@@ -42,6 +42,8 @@ These files are meant to be committed and aren't reported: `.env.example`, `.env
 
 Files below `src/test` are fine, because tests need certificates and keys. `additionalSensitiveFilenames` and `additionalSensitiveExtensions` add your own.
 
+A `.pem`, `.cer` or `.der` file that holds only public certificates isn't reported either: a certificate is public, only the private key is a secret. The file is still reported when it holds a private key or anything besides base64 between the certificate markers, and a name you list in `additionalSensitiveFilenames` is always reported.
+
 ## Accept a finding or turn the rule off
 
 To accept one finding until a date, add a [waiver](../existing-projects.md#waivers) with `"ruleId": "HM-SEC-003"`. To turn the rule off, use `-Dhygiene.disabledRules=HM-SEC-003` or `<disabledRules>` in the [pom](../configuration.md).
