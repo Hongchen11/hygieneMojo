@@ -22,6 +22,22 @@ A SNAPSHOT can change every day. Today's build and tomorrow's build of the same 
 </dependencies>
 ```
 
+### In a plugin
+
+`pom.xml`:
+
+```xml
+<build>
+    <plugins>
+        <plugin>
+            <groupId>com.example</groupId>
+            <artifactId>demo-maven-plugin</artifactId>
+            <version>2.0.0-SNAPSHOT</version>
+        </plugin>
+    </plugins>
+</build>
+```
+
 ## Not reported
 
 `pom.xml`:
@@ -34,6 +50,22 @@ A SNAPSHOT can change every day. Today's build and tomorrow's build of the same 
         <version>1.2.0</version>
     </dependency>
 </dependencies>
+```
+
+### In a plugin
+
+`pom.xml`:
+
+```xml
+<build>
+    <plugins>
+        <plugin>
+            <groupId>com.example</groupId>
+            <artifactId>demo-maven-plugin</artifactId>
+            <version>2.0.0</version>
+        </plugin>
+    </plugins>
+</build>
 ```
 
 ## How to fix it
