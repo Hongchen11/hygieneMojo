@@ -23,6 +23,24 @@ These files are meant to be shared, so they are committed. Everybody who can rea
 }
 ```
 
+### In headers
+
+`.mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "docs": {
+      "type": "http",
+      "url": "https://docs.example.com/mcp",
+      "headers": {
+        "Authorization": "Bearer hunter2hunter2"
+      }
+    }
+  }
+}
+```
+
 ## Not reported
 
 `.mcp.json`:
@@ -33,6 +51,24 @@ These files are meant to be shared, so they are committed. Everybody who can rea
     "docs": {
       "command": "docs-mcp",
       "args": ["--api-key", "${DOCS_API_KEY}"]
+    }
+  }
+}
+```
+
+### In headers
+
+`.mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "docs": {
+      "type": "http",
+      "url": "https://docs.example.com/mcp",
+      "headers": {
+        "Authorization": "Bearer ${DOCS_TOKEN}"
+      }
     }
   }
 }
