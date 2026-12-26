@@ -10,6 +10,14 @@ You find them on the [website](https://hygienelabs.github.io/hygieneMojo/contrib
 
 The contributors are in the order in which their first pull request was merged.
 
+## Your badge
+
+Everyone on this page has a badge for their GitHub profile. It is made automatically after your first merged pull request, and the helper bot shows it to you. To use it, copy this line and replace `YOUR-NAME` with your GitHub name, with the same capital letters:
+
+```markdown
+[![HygieneMojo contributor](https://hygienelabs.github.io/hygieneMojo/badges/YOUR-NAME.svg)](https://github.com/HygieneLabs/hygieneMojo)
+```
+
 ## Your name here
 
 Once a pull request of yours is merged, you're on this page too. You don't have to do anything for it.

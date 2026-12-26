@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fills docs/contributors.md with everyone who has a merged pull request, and draws the picture for the README.
+"""Fills docs/contributors.md with everyone who has a merged pull request, and draws the picture for the README and the badges.
 
   GH_REPO=HygieneLabs/hygieneMojo contributors.py
 
@@ -12,13 +12,17 @@ import re
 import sys
 import time
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 from html import escape
 from pathlib import Path
 
+from badge import badge
 from pulls import gh
 
 PAGE = Path("docs/contributors.md")
 PICTURE = Path("docs/images/contributors.svg")
+BADGES = Path("docs/badges")
 START, END = "<!-- people -->\n", "<!-- end -->"
 
 QUERY = """query($owner: String!, $name: String!, $after: String) { repository(owner: $owner, name: $name) {
@@ -86,7 +90,7 @@ def avatar(person):
 
 
 def face(person, x, y, size, ring):
-    picture, half = avatar(person), size / 2
+    picture, half = person["picture"], size / 2
     inside = (f'<image href="{picture}" width="{size}" height="{size}" clip-path="url(#c{size})"/>' if picture else
               f'<circle cx="{half}" cy="{half}" r="{half}" fill="#2a1a2c"/>'
               f'<text x="{half}" y="{half}" dy=".35em" text-anchor="middle" font-size="{half}">{person["login"][0].upper()}</text>')
@@ -126,11 +130,24 @@ def picture(leading, others):
             + "\n".join(parts) + "\n</svg>\n")
 
 
+def write_badges(leading, others):
+    """One for each person, always the same kind. The first merge counts, a number on it would only reward quantity."""
+    BADGES.mkdir(exist_ok=True)
+    for role, group in (("Maintainer", leading), ("Contributor", others)):
+        for person in group:
+            name = person["name"] if role == "Maintainer" and person["name"] else person["login"]
+            since = f"{datetime.fromisoformat(min(person['merged']).replace('Z', '+00:00')):%B %Y}"
+            (BADGES / f"{person['login']}.svg").write_text(badge(name, role, since, person["picture"]), encoding="utf-8", newline="\n")
+
+
 def main():
     if len(sys.argv) > 1:
         sys.exit(__doc__)
     repo, leads = os.environ["GH_REPO"], maintainers()
     everyone = people(repo)
+    with ThreadPoolExecutor(8) as pool:
+        for person, found in zip(everyone, pool.map(avatar, everyone)):
+            person["picture"] = found
     leading = [p for p in everyone if p["login"].lower() in leads]
     others = [p for p in everyone if p["login"].lower() not in leads]
 
@@ -140,6 +157,7 @@ def main():
     text = text.partition(START)[0] + START + "\n" + cards(leading, others, repo) + "\n\n" + END + text.partition(END)[2]
     PAGE.write_text(text, encoding="utf-8", newline="\n")
     PICTURE.write_text(picture(leading, others), encoding="utf-8", newline="\n")
+    write_badges(leading, others)
     print(f"{len(leading)} maintainers, {len(others)} contributors")
 
 

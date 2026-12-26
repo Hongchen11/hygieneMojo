@@ -77,7 +77,7 @@ The workflow **Website** publishes the pages in `docs` after each merge to `main
 2. Run `gh variable set PUBLISH_WEBSITE --body true`.
 3. Start the workflow once: **Actions → Website → Run workflow**.
 
-Before it builds the pages, `.github/scripts/contributors.py` fills the contributors page and draws the picture for the README, so both are new after each merge. The maintainers on it are the people in `.github/CODEOWNERS`.
+Before it builds the pages, `.github/scripts/contributors.py` fills the contributors page and draws the picture for the README and the badges, so they are new after each merge. The maintainers on it are the people in `.github/CODEOWNERS`.
 
 The text is in `docs`. The start page, the footer and the look are in `website`. To see it while you work, run `uvx zensical serve`.
 

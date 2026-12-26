@@ -11,6 +11,8 @@ import os
 import re
 import subprocess
 import sys
+import time
+import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -101,15 +103,43 @@ def impact(pr, repo):
     return text + f"It makes a difference: {' and '.join(changes)}."
 
 
+def ago(**units):
+    return f"{datetime.now(timezone.utc) - timedelta(**units):%Y-%m-%dT%H:%M:%SZ}"
+
+
+def exists(url):
+    # github pages remembers for some minutes that a file is missing, but not for a new address
+    question = urllib.request.Request(f"{url}?{time.time():.0f}", method="HEAD")
+    try:
+        with urllib.request.urlopen(question, timeout=20):
+            return True
+    except OSError:
+        return False
+
+
+def badge(address, repo):
+    line = f"[![HygieneMojo contributor]({address})](https://github.com/{repo})"
+    return f"\n\nThis badge is yours:\n\n{line}\n\nTo show it on your GitHub profile, copy this line:\n\n```markdown\n{line}\n```"
+
+
 def merged(pr, repo):
+    """The thanks. For a first pull request None as long as the website doesn't have the badge, then a later run says them."""
     login = pr["author"]["login"]
-    count = gh("graphql", "-f", "query=query($q: String!) { search(type: ISSUE, query: $q) { issueCount } }",
-               "-f", f"q=repo:{repo} is:pr is:merged author:{login}")["data"]["search"]["issueCount"]
+    # several can be merged at the same time, so only the ones before this one count
+    earlier = gh("graphql", "-f", "query=query($q: String!) { search(type: ISSUE, query: $q) { issueCount } }",
+                 "-f", f"q=repo:{repo} is:pr is:merged author:{login} merged:<{pr['mergedAt']}")["data"]["search"]["issueCount"]
     text = "Merged, thank you!"
-    if count > 1:
-        text += f" You have {count} merged pull requests here now."
+    if earlier:
+        text += f" You have {earlier + 1} merged pull requests here now."
     else:
         text += " This is your first merged pull request here, congratulations!"
+        # website.yml makes the badge right after the merge, that takes a minute or two
+        owner, name = repo.split("/")
+        address = f"https://{owner.lower()}.github.io/{name}/badges/{login}.svg"
+        if exists(address):
+            text += badge(address, repo)
+        elif pr["mergedAt"] > ago(hours=1):
+            return None
     try:
         text += impact(pr, repo)
     except subprocess.CalledProcessError as error:
@@ -122,7 +152,8 @@ def message(pr, now, repo):
     files = f"https://github.com/{repo}/blob/HEAD"
     login = pr["author"]["login"]
     if now == "merged":
-        return f"@{login} " + merged(pr, repo)
+        thanks = merged(pr, repo)
+        return thanks and f"@{login} {thanks}"
 
     text = f"Hi @{login}, I'm console-mojoAdmin, the helper bot of this project."
     if pr["authorAssociation"] in NEWCOMERS:
@@ -167,10 +198,14 @@ def update(pr, repo, refused, token, dry_run):
     if now == "merged" and before in ("none", "merged"):
         return
 
+    text = message(pr, now, repo)
+    if text is None:
+        print(f"#{pr['number']}: waits for the badge")
+        return
     loud = now in LOUD and now != told
     # after good news, the next problem is a new one
     told = now if now in LOUD else "none" if now in ("green", "answered", "approved") else told
-    body = f"<!-- helper-bot {now} {told} -->\n" + message(pr, now, repo)
+    body = f"<!-- helper-bot {now} {told} -->\n" + text
     if mine and mine[-1]["body"].strip() == body.strip():
         return
 
@@ -191,12 +226,11 @@ def main():
     if sys.argv[1:] not in ([], ["--dry-run"]):
         sys.exit(__doc__)
     repo = os.environ["GH_REPO"]
-    yesterday = f"{datetime.now(timezone.utc) - timedelta(days=1):%Y-%m-%dT%H:%M:%SZ}"
     dry_run = bool(sys.argv[1:])
     opened, done = pull_requests(repo)
     refused = restart_refused(repo, {pr["headRefOid"] for pr in opened}, dry_run)
     problems = 0
-    for pr in opened + [pr for pr in done if pr["mergedAt"] > yesterday]:
+    for pr in opened + [pr for pr in done if pr["mergedAt"] > ago(days=1)]:
         author = pr["author"]
         if not author or author["__typename"] != "User" or pr["authorAssociation"] in MAINTAINERS:
             continue
