@@ -36,7 +36,8 @@ public record Waiver(String ruleId, String file, String match, String reason, Lo
 
     /**
      * Turns a path pattern into a regular expression: {@code *} matches within one folder, {@code **} across folders
-     * and {@code ?} matches a single character that is not a slash.
+     * and {@code ?} matches a single character that is not a slash. As in git, {@code **}{@code /} also matches when
+     * there is no folder in between, so {@code src/**}{@code /*.java} covers {@code src/A.java} too.
      */
     private static String pattern(String glob) {
         StringBuilder regex = new StringBuilder();
@@ -44,8 +45,14 @@ public record Waiver(String ruleId, String file, String match, String reason, Lo
             char c = glob.charAt(i);
             if (c == '*') {
                 if (i + 1 < glob.length() && glob.charAt(i + 1) == '*') {
-                    regex.append(".*");
-                    i++;
+                    if (i + 2 < glob.length() && glob.charAt(i + 2) == '/') {
+                        // like git, **/ also matches when there is no folder in between
+                        regex.append("(?:.*/)?");
+                        i += 2;
+                    } else {
+                        regex.append(".*");
+                        i++;
+                    }
                 } else {
                     regex.append("[^/]*");
                 }
