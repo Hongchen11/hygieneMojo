@@ -19,6 +19,18 @@ spring:
     password: hunter2hunter2
 ```
 
+### In a Compose file
+
+`docker-compose.yml`:
+
+```yaml
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_PASSWORD: hunter2hunter2
+```
+
 ## Not reported
 
 `src/main/resources/application.yml`:
@@ -28,6 +40,18 @@ spring:
   datasource:
     username: shop
     password: ${DB_PASSWORD}
+```
+
+### In a Compose file
+
+`docker-compose.yml`:
+
+```yaml
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
 ```
 
 ## How to fix it
