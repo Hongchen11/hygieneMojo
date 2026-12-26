@@ -616,6 +616,34 @@ class HardcodedSecretValidatorTest {
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', quoteCharacter = '~', value = {
+            "Dockerfile | ENV DB_PASSWORD hunter2hunter2",
+            "Dockerfile.dev | env API_KEY \"hunter2hunter2\"",
+            "docker/api.Dockerfile | ENV  SPRING_DATASOURCE_PASSWORD  hunter2hunter2"
+    })
+    void oldEnvFormInADockerfileIsFound(String file, String line) throws Exception {
+        write(root, file, line + "\n");
+
+        assertThat(validator.validate(context(root))).singleElement()
+                .satisfies(f -> assertThat(f.ruleId()).isEqualTo("HM-SEC-001"));
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '~', value = {
+            "Dockerfile | ENV DB_PASSWORD $DB_PASSWORD",
+            "Dockerfile | ENV DB_PASSWORD ${DB_PASSWORD}",
+            "Dockerfile | ENV DB_PASSWORD_FILE /run/secrets/db_password",
+            "Dockerfile | # ENV DB_PASSWORD hunter2hunter2",
+            "Dockerfile | RUN echo password hunter2hunter2 > /dev/null",
+            "deploy.sh | ENV DB_PASSWORD hunter2hunter2"
+    })
+    void oldEnvFormIsOnlyReadInDockerfiles(String file, String line) throws Exception {
+        write(root, file, line + "\n");
+
+        assertThat(validator.validate(context(root))).extracting(f -> f.ruleId()).doesNotContain("HM-SEC-001");
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '~', value = {
             "application.properties | db.password=Pa$$w0rd123",
             "settings.json | {\"password\": \"S3$cretValue99\"}",
             "Db.java | String password = \"Pa$$w0rd123\";",
