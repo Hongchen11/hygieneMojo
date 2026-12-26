@@ -133,6 +133,28 @@ class SensitiveFileValidatorTest {
     }
 
     @Test
+    void sensitiveFilenameTheUserListedIsReportedEvenWithOnlyACertificate() throws Exception {
+        write(root, "certs/company-ca.pem", CERTIFICATE);
+        HygieneConfiguration cfg = new HygieneConfiguration();
+        cfg.setAdditionalSensitiveFilenames(List.of("company-ca.pem"));
+
+        assertThat(validator.validate(context(root, cfg))).singleElement()
+                .satisfies(f -> assertThat(f.location().filePath()).isEqualTo("certs/company-ca.pem"));
+    }
+
+    @Test
+    void textThatIsNotBase64BetweenTheCertificateMarkersIsReported() throws Exception {
+        write(root, "certs/ca.pem", """
+                -----BEGIN CERTIFICATE-----
+                password=hunter2hunter2
+                -----END CERTIFICATE-----
+                """);
+
+        assertThat(validator.validate(context(root))).singleElement()
+                .satisfies(f -> assertThat(f.location().filePath()).isEqualTo("certs/ca.pem"));
+    }
+
+    @Test
     void customSensitiveFilenameIsChecked() throws Exception {
         write(root, "db-credentials.conf", "x");
         HygieneConfiguration cfg = new HygieneConfiguration();
