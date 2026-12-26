@@ -11,7 +11,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Pattern;
 
 // a finding that is accepted for a while. file and match are null when they don't matter
 public record Waiver(String ruleId, String file, String match, String reason, LocalDate expires) {
@@ -45,7 +44,7 @@ public record Waiver(String ruleId, String file, String match, String reason, Lo
             char c = glob.charAt(i);
             if (c == '*') {
                 if (i + 1 < glob.length() && glob.charAt(i + 1) == '*') {
-                    if (i + 2 < glob.length() && glob.charAt(i + 2) == '/') {
+                    if (glob.startsWith("/", i + 2) && (i == 0 || glob.charAt(i - 1) == '/')) {
                         // like git, **/ also matches when there is no folder in between
                         regex.append("(?:.*/)?");
                         i += 2;
@@ -68,7 +67,7 @@ public record Waiver(String ruleId, String file, String match, String reason, Lo
 
     // a waiver for every file hides every finding, disabledRules is the way to turn a rule off for the whole project
     private static void checkPattern(String file, String where) {
-        boolean blanket = file.chars().allMatch(c -> c == '*' || c == '?' || c == '/');
+        boolean blanket = file.contains("**") && file.chars().allMatch(c -> c == '*' || c == '?' || c == '/');
         if (blanket) {
             throw new IllegalArgumentException(where + ": '" + file
                     + "' covers every file, use disabledRules to turn a rule off for the whole project");
