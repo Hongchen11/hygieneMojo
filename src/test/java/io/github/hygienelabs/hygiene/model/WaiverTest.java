@@ -118,6 +118,24 @@ class WaiverTest {
     }
 
     @Test
+    void oneStarAloneCoversOnlyTheTopLevel() throws Exception {
+        Waiver waiver = read("""
+                {"waivers": [{"ruleId": "HM-SRC-002", "file": "*", "reason": "r", "expires": "2027-03-31"}]}
+                """).get(0);
+
+        assertThat(waiver.covers(PRINTED, "Printer.java")).isTrue();
+        assertThat(waiver.covers(PRINTED, "src/Printer.java")).isFalse();
+    }
+
+    @Test
+    void twoStarsCountOnlyAsAWholeFolderName() {
+        Waiver waiver = new Waiver("HM-SRC-002", "src/gen**/A.java", null, "r", DAY);
+
+        assertThat(waiver.covers(PRINTED, "src/genA.java")).isFalse();
+        assertThat(waiver.covers(PRINTED, "src/gen/A.java")).isTrue();
+    }
+
+    @Test
     void twoStarsInTheMiddleAlsoCoverTheFolderItself() {
         Waiver waiver = new Waiver("HM-SRC-002", "src/**/*.java", null, "r", DAY);
 
