@@ -293,7 +293,6 @@ class HardcodedSecretValidatorTest {
 
     @ParameterizedTest
     @ValueSource(strings = {
-            "repo=https://deploy:%s@git.acme.io/x.git",
             "signalr=Endpoint=https://acme.service.signalr.net;AccessKey=%s"
     })
     void secretsInUrlUserInfoAndConnectionStringsAreStillFlagged(String template) throws Exception {
@@ -303,6 +302,18 @@ class HardcodedSecretValidatorTest {
         assertThat(validator.validate(context(root))).singleElement().satisfies(f -> {
             assertThat(f.severity()).isEqualTo(Severity.WARNING);
             assertThat(f.ruleId()).isEqualTo("HM-SEC-002");
+            assertThat(f.message()).doesNotContain(EntropyUtilsTest.RANDOM_40);
+        });
+    }
+
+    @Test
+    void randomPasswordInUrlIsError() throws Exception {
+        write(root, "src/main/resources/application.properties",
+                "repo=https://deploy:" + EntropyUtilsTest.RANDOM_40 + "@git.acme.io/x.git\n");
+
+        assertThat(validator.validate(context(root))).singleElement().satisfies(f -> {
+            assertThat(f.severity()).isEqualTo(Severity.ERROR);
+            assertThat(f.ruleId()).isEqualTo("HM-SEC-001");
             assertThat(f.message()).doesNotContain(EntropyUtilsTest.RANDOM_40);
         });
     }
@@ -756,7 +767,12 @@ class HardcodedSecretValidatorTest {
             "build.groovy | def password = 'hunter2hunter2'",
             "Jenkinsfile | def password = \"hunter2hunter2\"",
             "deploy.ps1 | $password = \"hunter2hunter2\"",
-            "Db.scala | val password = \"hunter2hunter2\""
+            "Db.scala | val password = \"hunter2hunter2\"",
+            "application.properties | spring.data.mongodb.uri=mongodb://app:hunter2hunter2@db.internal/shop",
+            "application.yml | url: amqp://app:hunter2hunter2@mq.internal",
+            ".env | REDIS_URL=redis://:hunter2hunter2@cache.internal:6379",
+            "App.java | String url = \"postgres://app:hunter2hunter2@db.internal/shop\";",
+            "app.py | URL = 'https://app:hunter2hunter2@example.com/shop'"
     })
     void otherLanguagesAndSettingsAreScanned(String file, String line) throws Exception {
         write(root, file, line + "\n");
@@ -799,7 +815,16 @@ class HardcodedSecretValidatorTest {
             "deploy.ps1 | $password = $env:DB_PASSWORD",
             "Jenkinsfile | environment { PASSWORD = credentials('db-password') }",
             "App.vue | <input type=\"password\" v-model=\"password\">",
-            "App.test.tsx | apiKey: 'hunter2hunter2',"
+            "App.test.tsx | apiKey: 'hunter2hunter2',",
+            "application.yml | url: amqp://app:${MQ_PASS}@mq.internal",
+            "application.yml | url: https://app@example.com/shop",
+            "application.yml | url: http://localhost:8080/@scope/name",
+            "application.yml | contact: someone@example.com",
+            "application.yml | url: mongodb://user:password@localhost",
+            "app.py | URL = 'redis://app:%(password)s@cache.internal'",
+            "ci.sh | URL=https://app:$TOKEN_VALUE@github.com/shop",
+            "application.yml | url: https://<user>:<password>@git.internal",
+            ".github/workflows/ci.yml | uses: docker://alpine:3.20.3@sha256:3f9a1c7e5b2d8046af13ce97b5d2086e4a1f3c9b3f9a1c7e5b2d8046af13ce97"
     })
     void referencesAndMessagesInOtherLanguagesPass(String file, String line) throws Exception {
         write(root, file, line + "\n");

@@ -99,6 +99,10 @@ final class SecretPatterns {
     // how much of the code in front of a literal is looked at. bundled scripts have lines of 700,000 characters
     private static final int MAX_BEFORE = 100;
 
+    // scheme://user:password@host, the user can be empty: redis://:password@host. a / ends the host,
+    // so http://localhost:8080/@scope/name has no password
+    private static final Pattern URL_PASSWORD = Pattern.compile("://[^\\s/?#:@\"']*+:([^\\s/?#@\"']++)@(?!sha\\d+:)");
+
     private record Token(String label, List<String> hints, Pattern pattern) {
 
         Token(String label, List<String> hints, String regex) {
@@ -186,6 +190,23 @@ final class SecretPatterns {
                 if (isQuotedSecret(templates, c, quoted.group(3))) return c.label();
             }
         }
+        return matchUrlPassword(templates, line);
+    }
+
+    private static String matchUrlPassword(boolean templates, String text) {
+        Credential password = CREDENTIALS.get(0);
+        Matcher matcher = URL_PASSWORD.matcher(text);
+        while (matcher.find()) {
+            String value = matcher.group(1);
+            // %s and %(name)s are filled in later, "password" and "secret" stand for one
+            if (password.quotedValue().matcher(value).matches()
+                    && !value.startsWith("%s") && !value.startsWith("%(")
+                    && !isPlaceholder(value)
+                    && !looksLikeName(value)
+                    && !madeAtRunTime(templates, password, value)) {
+                return "password in a URL";
+            }
+        }
         return null;
     }
 
@@ -202,7 +223,7 @@ final class SecretPatterns {
 
     // in code only a string literal can be a hardcoded secret, password = request.getParameter("x") is not one
     private static String matchCode(String fileName, boolean templates, String line, boolean inTextBlock) {
-        if (inTextBlock) return matchInsideLiteral(line);
+        if (inTextBlock) return matchInsideLiteral(templates, line);
 
         for (Literal literal : literals(line)) {
             boolean assigned = literal.before().endsWith("=") || literal.before().endsWith(":");
@@ -223,13 +244,13 @@ final class SecretPatterns {
                     return c.label();
                 }
             }
-            String match = matchInsideLiteral(literal.content());
+            String match = matchInsideLiteral(templates, literal.content());
             if (match != null) return match;
         }
         return null;
     }
 
-    private static String matchInsideLiteral(String content) {
+    private static String matchInsideLiteral(boolean templates, String content) {
         for (Credential c : CREDENTIALS) {
             Matcher matcher = c.insideLiteral().matcher(content);
             while (matcher.find()) {
@@ -240,7 +261,7 @@ final class SecretPatterns {
                 }
             }
         }
-        return null;
+        return matchUrlPassword(templates, content);
     }
 
     private static boolean isText(String fileName, Credential credential, String value) {
