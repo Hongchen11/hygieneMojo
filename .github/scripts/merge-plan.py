@@ -24,7 +24,7 @@ READY = {"approved": "approved", "green": "needs a review", "answered": "needs a
 OURS = {"start": "the checks wait for a click on **Approve and run**",
         "refused": "Maven Central refused downloads, the checks have to be started again"}
 THEIRS = {"conflict": "has a conflict with `main` in {}", "failed": "a check fails", "review": "the review asks for changes"}
-RUNNING = {"running", "restarted", None}
+RUNNING = {"running", "merging", "restarted", None}
 
 
 def git(*args, ok=(0,)):

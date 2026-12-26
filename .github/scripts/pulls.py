@@ -10,11 +10,13 @@ FINE = {"SUCCESS", "SKIPPED", "NEUTRAL"}
 
 FIELDS = """number title isDraft mergeable reviewDecision authorAssociation mergedAt body headRefOid
   author { login __typename }
+  autoMergeRequest { enabledAt }
   labels(first: 20) { nodes { name } }
   files(first: 100) { nodes { path } }
   comments(last: 100) { nodes { databaseId body createdAt author { login __typename } } }
   reviews(last: 50) { nodes { state submittedAt commit { oid } author { login __typename } } }
-  commits(last: 1) { nodes { commit { committedDate statusCheckRollup { contexts(first: 100) { nodes {
+  commits(last: 1) { nodes { commit { committedDate checkSuites(first: 50) { nodes { conclusion } }
+    statusCheckRollup { contexts(first: 100) { nodes {
     ... on CheckRun { databaseId name status conclusion detailsUrl checkSuite { workflowRun { workflow { name } } } } } } } } } }"""
 QUERY = """query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) {
   open: pullRequests(states: OPEN, last: 50) { nodes { %s } }
@@ -53,6 +55,11 @@ def pull_requests(repo):
 def checks(pr):
     rollup = pr["commits"]["nodes"][0]["commit"]["statusCheckRollup"]
     return [c for c in rollup["contexts"]["nodes"] if c.get("name")] if rollup else []
+
+
+def waits_for_start(pr):
+    """Checks that a maintainer has to start don't show up in checks(), only their suites are there."""
+    return any(suite["conclusion"] == "ACTION_REQUIRED" for suite in pr["commits"]["nodes"][0]["commit"]["checkSuites"]["nodes"])
 
 
 def of_ci(check):
@@ -110,10 +117,10 @@ def state(pr, refused):
         return None
     if pr["mergeable"] == "CONFLICTING":
         return "conflict"
-    if not ci:
-        return "start" if pr["authorAssociation"] in NEWCOMERS else "running"
-    if any(c["status"] != "COMPLETED" for c in ci):
-        return "running"
+    if not ci and waits_for_start(pr):
+        return "start"
+    if not ci or any(c["status"] != "COMPLETED" for c in ci):
+        return "merging" if pr["autoMergeRequest"] and pr["reviewDecision"] == "APPROVED" else "running"
     if failed(pr):
         only_ci = all(of_ci(c) for c in failed(pr))
         # with a wrong address in there, the download of maven fails too
