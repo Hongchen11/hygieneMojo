@@ -40,6 +40,9 @@ final class Commands {
 
     static ProcessBuilder git(File dir, List<String> args) {
         ProcessBuilder builder = new ProcessBuilder("git").directory(dir);
+        // Rediscover the worktree from dir, but keep the index selected by a commit hook.
+        builder.environment().remove("GIT_DIR");
+        builder.environment().remove("GIT_WORK_TREE");
         builder.command().addAll(args);
         return builder;
     }
