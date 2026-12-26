@@ -55,6 +55,17 @@ final class EntropyUtils {
         return false;
     }
 
+    // slash-separated paths of ordinary words merge into one base64 candidate because '/' is in the charset
+    static boolean looksLikePath(String s) {
+        int slashes = 0;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c == '/') slashes++;
+            else if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '-' || c == '_')) return false;
+        }
+        return slashes >= 2;
+    }
+
     private static List<String> findHighEntropySubstrings(String text, String charset, double threshold) {
         List<String> results = new ArrayList<>();
         if (text == null) return results;
@@ -68,7 +79,9 @@ final class EntropyUtils {
             }
             if (current.length() >= MIN_LENGTH) {
                 String candidate = current.toString();
-                if (shannonEntropy(candidate) >= threshold && !looksLikeAlphabet(candidate)) {
+                if (shannonEntropy(candidate) >= threshold
+                        && !looksLikeAlphabet(candidate)
+                        && !looksLikePath(candidate)) {
                     results.add(candidate);
                 }
             }

@@ -82,4 +82,14 @@ class EntropyUtilsTest {
         assertThat(EntropyUtils.looksLikeAlphabet(RANDOM_40)).isFalse();
         assertThat(EntropyUtils.looksLikeAlphabet(HEX_40)).isFalse();
     }
+
+    @Test
+    void wordPathIsNotFlaggedButBase64WithSlashIs() {
+        String path = "org/springframework/boot/task/SimpleAsyncTaskExecutorBuilder.class";
+        assertThat(EntropyUtils.findHighEntropyBase64(path, 4.5)).isEmpty();
+
+        String base64WithSlash = "Zt8q/Lm3+Vb7NcX2kR9sWd4Fh6Jp1Ty5Ug0Ae8Qo";
+        assertThat(EntropyUtils.findHighEntropyBase64(base64WithSlash, 4.5))
+                .containsExactly(base64WithSlash);
+    }
 }
