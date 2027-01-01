@@ -85,19 +85,6 @@ the waiver format and how patterns match paths.
 
 **Fix:** add the permission to the job, as shown in [CI integration](ci.md). On a fork pull request the token is read-only, so guard the upload step with a condition if you accept contributions from forks.
 
-## The same finding appears in every module
-
-**Symptom:** in a multi-module build, the same repository-wide finding (for
-example a missing README or LICENSE) seems to be reported once per module.
-
-**Cause:** the plugin is declared in the parent pom, so it runs in every
-module, but repository-wide checks only need to run once, in the root.
-
-**Fix:** with a current version this should not happen: repository-wide
-checks run once in the root module. If you still see duplicates, check that
-you are not also declaring the plugin separately in each module. [Reports
-and CI](ci.md) describes multi-module builds in more detail.
-
 ## Java version errors when the plugin starts
 
 **Symptom:** the build fails before scanning with a class-file or unsupported-version error.
