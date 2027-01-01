@@ -1,6 +1,6 @@
 # Troubleshooting
 
-Common problems when adding hygieneMojo to a project, and how to fix each one. If your problem is not listed here, check [CI integration](ci.md) and [Configuration](configuration.md) first, then open an issue with the exact command you ran and the full error output.
+Common problems when adding HygieneMojo to a project, and how to fix each one. If your problem is not listed here, check [CI integration](ci.md) and [Configuration](configuration.md) first, then open an issue with the exact command you ran and the full error output.
 
 ## The build fails with findings I did not expect
 
@@ -8,7 +8,7 @@ Common problems when adding hygieneMojo to a project, and how to fix each one. I
 
 **Cause:** `hygiene:check` fails on error-severity findings by default (`failOnError` is `true`), and a project that has never been scanned usually has some.
 
-**Fix:** look at the report under `target/` to see which rules fired, then either fix the findings or adopt hygieneMojo gradually: set `failOnError` to `false` while you work through the backlog, or use a [baseline](existing-projects.md) so only new findings fail the build. See the failure behaviour options in [Configuration](configuration.md).
+**Fix:** look at the report under `target/` to see which rules fired, then either fix the findings or adopt HygieneMojo gradually: set `failOnError` to `false` while you work through the backlog, or use a [baseline](existing-projects.md) so only new findings fail the build. See the failure behaviour options in [Configuration](configuration.md).
 
 ## Warnings fail my build
 
@@ -18,9 +18,9 @@ Common problems when adding hygieneMojo to a project, and how to fix each one. I
 
 **Fix:** remove that setting or set it back to `false` (the default) if warnings should be advisory only. Keep it `true` only when the project is ready to treat warnings as errors.
 
-## hygieneMojo does not run at all
+## HygieneMojo does not run at all
 
-**Symptom:** the build succeeds but no hygieneMojo output or report appears.
+**Symptom:** the build succeeds but no HygieneMojo output or report appears.
 
 **Possible causes and fixes:**
 
@@ -28,19 +28,54 @@ Common problems when adding hygieneMojo to a project, and how to fix each one. I
 - `skip` is set to `true` in the configuration, or `-Dhygiene.skip=true` is passed on the command line. Remove it to re-enable the check.
 - The build only ran up to an earlier phase (for example `mvn test`), so a `verify`-bound execution never fired. Run `mvn verify` instead.
 
-## "baselineBranch" cannot find the base branch in CI
+## The baseline branch is not found
 
-**Symptom:** the changed-files or baseline comparison fails in CI with an error about a missing ref, while it works locally.
+**Symptom:** with baseline mode on, the log shows a warning like
+`HygieneMojo: baseline mode could not compare with 'main', ...` and findings
+you expected baseline mode to hide are reported anyway. This is not an
+error: the build continues and reports all findings.
 
-**Cause:** most CI checkouts are shallow and do not fetch other branches, so the baseline branch is not present in the clone.
+**Cause:** baseline mode compares your working tree with the branch named by
+`baselineBranch` (default `main`). In CI the checkout is often shallow, or
+the branch was never fetched, so there is nothing to compare with.
+HygieneMojo then logs the warning and reports every finding.
 
-**Fix:** fetch the full history. On GitHub Actions, set `fetch-depth: 0` on `actions/checkout`, as in the example in [CI integration](ci.md).
+**Fix:** fetch the branch before the build. In GitHub Actions, check out the
+full history:
 
-## Findings point at generated or vendored files
+```yaml
+- uses: actions/checkout@v7
+  with:
+    fetch-depth: 0
+```
 
-**Symptom:** violations are reported for files you do not maintain, such as generated sources or vendored code.
+Also check that `baselineBranch` names a branch that exists, for example
+`-Dhygiene.baselineBranch=main`. See [Existing
+projects](existing-projects.md) for how baseline mode works.
 
-**Fix:** first check whether the finding is in a file that should be committed at all: generated output usually belongs in `.gitignore`, not in the repository. For vendored code you must keep, record the existing findings in a [baseline](existing-projects.md) so they do not fail the build, while new findings in your own sources still do.
+## Findings in generated or vendored files
+
+**Symptom:** findings point into generated sources or a vendored directory
+that your team does not maintain by hand.
+
+**Cause:** HygieneMojo scans the files in the repository. Baseline mode does
+not help here: it compares with a git branch and does not record findings,
+so committed vendored files still produce findings.
+
+**Fix:** skip the directory by name with `additionalSkipDirectories`:
+
+```xml
+<configuration>
+  <additionalSkipDirectories>
+    <directory>vendor</directory>
+  </additionalSkipDirectories>
+</configuration>
+```
+
+For a single finding in a file you cannot skip as a whole, use a waiver with
+a `file` pattern, for example `"file": "src/legacy/**"` in
+`hygiene-waivers.json`. See [Existing projects](existing-projects.md) for
+the waiver format and how patterns match paths.
 
 ## The SARIF upload is rejected in GitHub Actions
 
@@ -50,27 +85,111 @@ Common problems when adding hygieneMojo to a project, and how to fix each one. I
 
 **Fix:** add the permission to the job, as shown in [CI integration](ci.md). On a fork pull request the token is read-only, so guard the upload step with a condition if you accept contributions from forks.
 
-## Multi-module build reports the same finding several times
+## The same finding appears in every module
 
-**Symptom:** one violation appears once per module.
+**Symptom:** in a multi-module build, the same repository-wide finding (for
+example a missing README or LICENSE) seems to be reported once per module.
 
-**Cause:** the plugin execution is inherited by every module, so each module scans the whole tree.
+**Cause:** the plugin is declared in the parent pom, so it runs in every
+module, but repository-wide checks only need to run once, in the root.
 
-**Fix:** declare the plugin once in the root `pom.xml` with the execution bound there, and avoid re-declaring it in child modules. If a child module needs different settings, override only the options that differ. See the multi-module note in [CI integration](ci.md).
+**Fix:** with a current version this should not happen: repository-wide
+checks run once in the root module. If you still see duplicates, check that
+you are not also declaring the plugin separately in each module. [Reports
+and CI](ci.md) describes multi-module builds in more detail.
 
 ## Java version errors when the plugin starts
 
 **Symptom:** the build fails before scanning with a class-file or unsupported-version error.
 
-**Cause:** hygieneMojo needs Java 17 or newer, but Maven is running on an older JDK.
+**Cause:** HygieneMojo needs Java 17 or newer, but Maven is running on an older JDK.
 
 **Fix:** run `mvn -v` to see which JDK Maven uses, then point `JAVA_HOME` at a JDK 17+ installation. In CI, set the Java version explicitly, for example with `actions/setup-java` as in [CI integration](ci.md).
+
+## Building one module with `-pl`, or resuming with `-rf`
+
+**Symptom:** `mvn verify -pl app -am` or a resumed build with `-rf :app`
+reports findings for modules you did not ask to build, or misses the
+repository-wide checks.
+
+**Cause:** Maven only runs the lifecycle for the modules in the reactor you
+selected. HygieneMojo runs in each of those modules; repository-wide checks
+run in the root, so if the root is not part of the selected reactor they do
+not run at all, and with `-am` the modules your selection depends on are
+checked too.
+
+**Fix:** include the root when you want the repository-wide checks, for
+example `mvn verify -pl .,app -am`. When you resume with `-rf`, the modules
+before the resume point are skipped, including their checks; run a full
+`mvn verify` before merging so every module is checked once.
+
+## No SBOM is found, although the build creates one
+
+**Symptom:** HM-GOV-004 reports `No SBOM found in the build output`, even
+though your build does generate an SBOM.
+
+**Cause:** the `check` goal runs in the `validate` phase by default, which
+is before the phase in which an SBOM plugin (for example CycloneDX or SPDX)
+writes the SBOM. On a clean build there is no SBOM yet when HygieneMojo
+looks.
+
+**Fix:** bind the SBOM check to a phase after the SBOM is created, or run
+HygieneMojo in a later phase for that execution. [Supply chain
+checks](supply-chain.md) explains which phase each supply-chain check
+needs. Also make sure the SBOM is written to the build directory (`target`
+by default), where HM-GOV-004 looks.
+
+## HM-GOV-006 says the README shows an old version
+
+**Symptom:** HM-GOV-006 reports that the README mentions an older version
+of your project than the pom, although you have no version tags.
+
+**Cause:** the rule does not need tags. It compares the version numbers
+that appear in the README with the version in the pom, and reports when
+the README only shows an older one.
+
+**Fix:** update the version in the README, or write `${project.version}`
+instead of a fixed number so it cannot go stale. If the old number is a
+deliberate migration note, accept the finding with a waiver until the note
+can go; see [Existing projects](existing-projects.md).
+
+## The vulnerability check cannot reach OSV
+
+**Symptom:** with `checkVulnerabilities` on, the report contains an INFO
+finding like `Dependencies were not checked for known vulnerabilities:
+OSV could not be queried (...)`, or the check is skipped because Maven is
+running offline.
+
+**Cause:** the vulnerability check queries OSV.dev. Without internet
+access, behind a proxy that Maven does not know about, or with Maven's
+`-o` offline flag, the query cannot run. HygieneMojo then reports that the
+dependencies were not checked and lets the build continue.
+
+**Fix:** configure the proxy in `~/.m2/settings.xml` so Maven can reach
+the internet through it, or point `osvApiUrl` at an internal mirror. In an
+environment that must stay offline, turn the check off there with
+`-Dhygiene.checkVulnerabilities=false` and run it in CI instead. See
+[Supply chain checks](supply-chain.md).
+
+## A finding is wrong
+
+**Symptom:** a finding does not apply to your code, or the reported
+problem is not really there.
+
+**Cause:** some rules are heuristics and can misjudge unusual code.
+
+**Fix:** first check the rule page linked from the finding; it explains
+how the check decides and often shows the intended fix. If the finding is
+correct but accepted for now, record a waiver with a reason and an expiry
+date (see [Existing projects](existing-projects.md)). If it is simply
+wrong, please open a false-positive report with the smallest example that
+triggers it, so the rule can be fixed.
 
 ## Still stuck?
 
 Open an issue and include:
 
-- the hygieneMojo and Maven versions (`mvn -v` output),
+- the HygieneMojo and Maven versions (`mvn -v` output),
 - the exact command or CI step that failed,
 - the relevant part of your `pom.xml` plugin configuration, and
 - the full error message, with any secrets removed.
