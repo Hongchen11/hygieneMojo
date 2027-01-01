@@ -83,6 +83,30 @@ class JavaVersionConsistencyValidatorTest {
     }
 
     @Test
+    void aQuotedArgDefaultIsRead() throws Exception {
+        write(root, "Dockerfile", "ARG JAVA_VERSION=\"17\"\nFROM eclipse-temurin:${JAVA_VERSION}-jre\n");
+        assertThat(run("maven.compiler.release", "21")).singleElement()
+                .satisfies(finding -> assertThat(finding.message()).contains("runs Java 17"));
+    }
+
+    @Test
+    void anArgDefaultCanUseAnEarlierArg() throws Exception {
+        write(
+                root,
+                "Dockerfile",
+                "ARG JAVA_VERSION=17\nARG BASE_IMAGE=eclipse-temurin:${JAVA_VERSION}-jre\nFROM ${BASE_IMAGE}\n");
+        assertThat(run("maven.compiler.release", "21")).singleElement()
+                .satisfies(finding -> assertThat(finding.message()).contains("runs Java 17"));
+    }
+
+    @Test
+    void adoptOpenJdkInTheImageNameIsJava11() throws Exception {
+        write(root, "Dockerfile", "FROM adoptopenjdk-11:1.2\n");
+        assertThat(run("maven.compiler.release", "21")).singleElement()
+                .satisfies(finding -> assertThat(finding.message()).contains("runs Java 11"));
+    }
+
+    @Test
     void aDistrolessJavaVersionInTheImageNameIsRead() throws Exception {
         write(root, "Dockerfile", "FROM gcr.io/distroless/java17-debian12\n");
         assertThat(run("maven.compiler.release", "21")).singleElement()

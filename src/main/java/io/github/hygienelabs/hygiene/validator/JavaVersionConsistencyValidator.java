@@ -30,13 +30,13 @@ public final class JavaVersionConsistencyValidator implements HygieneValidator {
     private static final Pattern FIRST_NUMBER = Pattern.compile("(\\d+)");
     // a tag such as 17-jre or 21-alpine starts with the version. alpine3.19 and ol8-java17 do not, and their numbers
     // are not the Java version.
-    private static final Pattern ARG_LINE = Pattern.compile(
-            "^ARG\\s+([A-Za-z_][A-Za-z0-9_]*)(?:=(\\S+))?$", Pattern.CASE_INSENSITIVE);
     private static final Pattern JAVA_IN_TAG = Pattern.compile("(?:open-)?(?:jdk|jre)?-?(\\d{1,2})(?!\\d)");
     // Red Hat images name the version in the image, as in ubi9/openjdk-17-runtime:1.20, where the tag is only the
     // version of the image itself
-    private static final Pattern JAVA_IN_NAME = Pattern.compile("(?:^|[/._-])(?:openjdk|java)-?(\\d{1,2})(?!\\d)");
+    private static final Pattern JAVA_IN_NAME = Pattern.compile("(?:openjdk|(?:^|[/._-])java)-?(\\d{1,2})(?!\\d)");
     // a tag such as 17-jre or 21-alpine only means a Java version on an image that is a JDK or a JRE
+    private static final Pattern ARG_LINE = Pattern.compile(
+            "^ARG\\s+([A-Za-z_][A-Za-z0-9_]*)=([\"']?)(\\S+?)\\2$", Pattern.CASE_INSENSITIVE);
     private static final Set<String> JAVA_IMAGE_MARKERS = Set.of(
             "jdk", "jre", "openjdk", "temurin", "corretto", "zulu", "liberica", "semeru", "graalvm", "distroless/java");
 
@@ -111,9 +111,9 @@ public final class JavaVersionConsistencyValidator implements HygieneValidator {
                 findings.add(Finding.of(
                         Severity.WARNING,
                         getClass().getSimpleName(),
-                        "The Dockerfile runs Java " + image.java() + " (" + image.reference()
+                        image.file() + " runs Java " + image.java() + " (" + image.reference()
                                 + ") but the project is built for Java " + projectJava
-                                + " in " + image.file() + ". An application started from that image will not run.",
+                                + ". An application started from that image will not run.",
                         RULE_ID, FindingLocation.file(image.file())
                 ));
             }
@@ -141,7 +141,7 @@ public final class JavaVersionConsistencyValidator implements HygieneValidator {
     }
 
     private static void addDockerfiles(Map<File, String> candidates, File directory, String prefix) {
-        File[] files = directory.listFiles((dir, name) -> name.equals("Dockerfile") || name.startsWith("Dockerfile."));
+        File[] files = directory.listFiles((dir, name) -> SecretPatterns.isDockerfile(name));
         if (files == null) {
             return;
         }
@@ -164,8 +164,8 @@ public final class JavaVersionConsistencyValidator implements HygieneValidator {
                 String trimmed = line.trim();
                 Matcher arg = ARG_LINE.matcher(trimmed);
                 if (arg.matches()) {
-                    if (lastImage == null && arg.group(2) != null) {
-                        buildArgs.put(arg.group(1), arg.group(2));
+                    if (lastImage == null) {
+                        buildArgs.put(arg.group(1), withBuildArgs(arg.group(3), buildArgs));
                     }
                     continue;
                 }
@@ -190,11 +190,7 @@ public final class JavaVersionConsistencyValidator implements HygieneValidator {
                 if (image == null) {
                     continue;
                 }
-                for (Map.Entry<String, String> buildArg : buildArgs.entrySet()) {
-                    image = image.replace("${" + buildArg.getKey() + "}", buildArg.getValue())
-                            .replaceAll("\\$" + Pattern.quote(buildArg.getKey()) + "(?![A-Za-z0-9_])",
-                                    Matcher.quoteReplacement(buildArg.getValue()));
-                }
+                image = withBuildArgs(image, buildArgs);
                 // a stage that starts from an earlier one names it, so the earlier image is the one that runs
                 String resolved = stages.getOrDefault(image, image);
                 if (stageName != null) {
@@ -215,6 +211,17 @@ public final class JavaVersionConsistencyValidator implements HygieneValidator {
     // eclipse-temurin:17-jre, amazoncorretto:21-alpine and openjdk:11 name the version at the start of the tag, and
     // ubi9/openjdk-17-runtime:1.20 names it in the image, so the tag is left alone there. An image that is not a JDK,
     // a tag without a version at its start, and a digest after @ are left alone.
+    private static String withBuildArgs(String value, Map<String, String> buildArgs) {
+        String resolved = value;
+        for (Map.Entry<String, String> buildArg : buildArgs.entrySet()) {
+            resolved = resolved.replace("${" + buildArg.getKey() + "}", buildArg.getValue())
+                    .replaceAll(
+                            "\\$" + Pattern.quote(buildArg.getKey()) + "(?![A-Za-z0-9_])",
+                            Matcher.quoteReplacement(buildArg.getValue()));
+        }
+        return resolved;
+    }
+
     private static DockerImage javaImage(String from) {
         String reference = from.split("@")[0];
         // a colon before the last slash belongs to the registry, as in localhost:5000/openjdk-17-runtime
