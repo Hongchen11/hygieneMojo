@@ -156,8 +156,8 @@ OSV could not be queried (...)`, or the check is skipped because Maven is
 running offline.
 
 **Cause:** the vulnerability check queries OSV.dev. Without internet
-access, behind a proxy that Maven does not know about, or with Maven's
-`-o` offline flag, the query cannot run. HygieneMojo then reports that the
+access, behind a proxy, or with Maven's `-o` offline flag, the query
+cannot run. HygieneMojo then reports that the
 dependencies were not checked and lets the build continue.
 
 **Fix:** the check does not use the proxy from `settings.xml`. Pass the
