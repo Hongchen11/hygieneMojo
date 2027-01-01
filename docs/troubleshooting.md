@@ -20,13 +20,17 @@ Common problems when adding HygieneMojo to a project, and how to fix each one. I
 
 ## HygieneMojo does not run at all
 
-**Symptom:** the build succeeds but no HygieneMojo output or report appears.
+**Symptom:** the build passes and there is no HygieneMojo report in the
+log.
 
-**Possible causes and fixes:**
+**Cause:** the plugin is only declared in `pluginManagement`, or the
+`check` goal is bound to a phase the build does not reach.
 
-- The plugin is declared but no execution is bound to a lifecycle phase. Bind `hygiene:check` to the `verify` phase as shown in [CI integration](ci.md), or run the goal directly with `mvn hygiene:check`.
-- `skip` is set to `true` in the configuration, or `-Dhygiene.skip=true` is passed on the command line. Remove it to re-enable the check.
-- The build only ran up to an earlier phase (for example `mvn test`), so a `verify`-bound execution never fired. Run `mvn verify` instead.
+**Fix:** add the plugin to the `build` section as in the
+[quick start](https://github.com/HygieneLabs/hygieneMojo#quick-start).
+When no phase is set, `check` runs in `validate`, so it runs first in
+every `mvn verify`. Declaring the plugin only in `pluginManagement`
+does not run it.
 
 ## The baseline branch is not found
 
@@ -58,9 +62,11 @@ projects](existing-projects.md) for how baseline mode works.
 **Symptom:** findings point into generated sources or a vendored directory
 that your team does not maintain by hand.
 
-**Cause:** HygieneMojo scans the files in the repository. Baseline mode does
-not help here: it compares with a git branch and does not record findings,
-so committed vendored files still produce findings.
+**Cause:** HygieneMojo scans the files in the repository, including
+vendored and generated code. Baseline mode does help here: files that
+did not change since the baseline branch are left out, so an old
+finding in unchanged vendored code is suppressed (the log says
+"1 finding(s) in unchanged code suppressed").
 
 **Fix:** skip the directory by name with `additionalSkipDirectories`:
 
@@ -104,6 +110,8 @@ selected. HygieneMojo runs in each of those modules; repository-wide checks
 run in the root, so if the root is not part of the selected reactor they do
 not run at all, and with `-am` the modules your selection depends on are
 checked too.
+The log warns: "the other repository-wide checks did not run in this
+build, because the project Maven was started from is not part of it".
 
 **Fix:** include the root when you want the repository-wide checks, for
 example `mvn verify -pl .,app -am`. When you resume with `-rf`, the modules
@@ -126,19 +134,19 @@ checks](supply-chain.md) explains which phase each supply-chain check
 needs. Also make sure the SBOM is written to the build directory (`target`
 by default), where HM-GOV-004 looks.
 
-## HM-GOV-006 says the README shows an old version
+## The README shows an old version, but HM-GOV-006 reports nothing
 
-**Symptom:** HM-GOV-006 reports that the README mentions an older version
-of your project than the pom, although you have no version tags.
+**Symptom:** the README shows an old version, but HM-GOV-006 reports
+nothing, often only in CI.
 
-**Cause:** the rule does not need tags. It compares the version numbers
-that appear in the README with the version in the pom, and reports when
-the README only shows an older one.
+**Cause:** HM-GOV-006 compares the README with the newest release tag,
+not with the pom. Without tags it reports nothing. A shallow CI
+checkout usually does not fetch tags, so the rule has no release
+version to compare with.
 
-**Fix:** update the version in the README, or write `${project.version}`
-instead of a fixed number so it cannot go stale. If the old number is a
-deliberate migration note, accept the finding with a waiver until the note
-can go; see [Existing projects](existing-projects.md).
+**Fix:** fetch the tags in CI, for example with `fetch-depth: 0` in
+`actions/checkout`, then update the version in the README if the rule
+reports it.
 
 ## The vulnerability check cannot reach OSV
 
@@ -152,9 +160,15 @@ access, behind a proxy that Maven does not know about, or with Maven's
 `-o` offline flag, the query cannot run. HygieneMojo then reports that the
 dependencies were not checked and lets the build continue.
 
-**Fix:** configure the proxy in `~/.m2/settings.xml` so Maven can reach
-the internet through it, or point `osvApiUrl` at an internal mirror. In an
-environment that must stay offline, turn the check off there with
+**Fix:** the check does not use the proxy from `settings.xml`. Pass the
+proxy on the command line instead:
+
+```bash
+mvn verify -Dhttps.proxyHost=proxy.example.com -Dhttps.proxyPort=8080
+```
+
+You can also point `osvApiUrl` at an internal mirror. In an environment
+that must stay offline, turn the check off there with
 `-Dhygiene.checkVulnerabilities=false` and run it in CI instead. See
 [Supply chain checks](supply-chain.md).
 
