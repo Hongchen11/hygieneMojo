@@ -68,6 +68,52 @@ class JavaVersionConsistencyValidatorTest {
     }
 
     @Test
+    void aJavaVersionFromAnArgDefaultIsRead() throws Exception {
+        write(root, "Dockerfile", "ARG JAVA_VERSION=17\nFROM eclipse-temurin:${JAVA_VERSION}-jre\n");
+        assertThat(run("maven.compiler.release", "21")).singleElement().satisfies(finding -> {
+            assertThat(finding.message()).contains("Java 17").contains("Java 21");
+            assertThat(finding.location().filePath()).isEqualTo("Dockerfile");
+        });
+
+        write(root, "Dockerfile", "ARG JAVA_VERSION=21\nFROM eclipse-temurin:${JAVA_VERSION}-jre\n");
+        assertThat(run("maven.compiler.release", "21")).isEmpty();
+
+        write(root, "Dockerfile", "ARG JAVA_VERSION\nFROM eclipse-temurin:${JAVA_VERSION}-jre\n");
+        assertThat(run("maven.compiler.release", "21")).isEmpty();
+    }
+
+    @Test
+    void aDistrolessJavaVersionInTheImageNameIsRead() throws Exception {
+        write(root, "Dockerfile", "FROM gcr.io/distroless/java17-debian12\n");
+        assertThat(run("maven.compiler.release", "21")).singleElement()
+                .satisfies(finding -> assertThat(finding.message()).contains("Java 17").contains("Java 21"));
+
+        write(root, "Dockerfile", "FROM gcr.io/distroless/java21-debian12\n");
+        assertThat(run("maven.compiler.release", "21")).isEmpty();
+    }
+
+    @Test
+    void dockerfilesUnderSrcMainDockerAreRead() throws Exception {
+        write(root, "src/main/docker/Dockerfile.jvm", "FROM eclipse-temurin:17-jre\n");
+        assertThat(run("maven.compiler.release", "21")).singleElement().satisfies(finding -> {
+            assertThat(finding.message()).contains("Java 17").contains("src/main/docker/Dockerfile.jvm");
+            assertThat(finding.location().filePath()).isEqualTo("src/main/docker/Dockerfile.jvm");
+        });
+
+        write(root, "src/main/docker/Dockerfile.jvm", "FROM eclipse-temurin:21-jre\n");
+        assertThat(run("maven.compiler.release", "21")).isEmpty();
+    }
+
+    @Test
+    void alpineAndOracleLinuxTagsGiveNoWrongVersion() throws Exception {
+        write(root, "Dockerfile", "FROM eclipse-temurin:21-jre-alpine3.19\n");
+        assertThat(run("maven.compiler.release", "21")).isEmpty();
+
+        write(root, "Dockerfile", "FROM ghcr.io/graalvm/graalvm-community:ol8-java17-22.3.3\n");
+        assertThat(run("maven.compiler.release", "21")).isEmpty();
+    }
+
+    @Test
     void anImageOfTheSameOrANewerVersionIsLeftAlone() throws Exception {
         write(root, "Dockerfile", "FROM amazoncorretto:21-alpine\n");
         assertThat(run("maven.compiler.release", "21")).isEmpty();
